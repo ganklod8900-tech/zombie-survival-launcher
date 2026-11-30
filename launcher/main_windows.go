@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	_ "embed"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -19,6 +20,9 @@ import (
 
 //go:embed assets/server.zip
 var serverArchive []byte
+
+//go:embed server.json
+var defaultProfile []byte
 var user32 = syscall.NewLazyDLL("user32.dll")
 var kernel32 = syscall.NewLazyDLL("kernel32.dll")
 var gdi32 = syscall.NewLazyDLL("gdi32.dll")
@@ -432,19 +436,28 @@ func main() {
 	title := control("STATIC", "ZOMBIE SURVIVAL · CO-OP", 0, 24, 20, 810, 36, 0)
 	sendMessage.Call(title, 0x30, headerFont, 1)
 	label("До 10 игроков · общие зомби · прогресс и машины хранятся на сервере", 24, 61, 810)
+	profile := defaultProfile
 	if executable, e := os.Executable(); e == nil {
-		var sourceErr error
-		updateSource, sourceErr = readSource(filepath.Join(filepath.Dir(executable), "server.json"))
-		if sourceErr != nil {
-			errorBox(sourceErr)
+		if external, e := os.ReadFile(filepath.Join(filepath.Dir(executable), "server.json")); e == nil {
+			var test UpdateSource
+			if e = json.Unmarshal(external, &test); e != nil {
+				errorBox(e)
+			} else {
+				profile = external
+			}
 		}
+	}
+	if e := json.Unmarshal(profile, &updateSource); e != nil {
+		errorBox(e)
 	}
 	s := loadSettings(stateFile)
 	if _, e := os.Stat(stateFile); os.IsNotExist(e) {
-		if executable, e := os.Executable(); e == nil {
-			s = loadSettings(filepath.Join(filepath.Dir(executable), "server.json"))
+		s = defaults()
+		if e = json.Unmarshal(profile, &s); e != nil {
+			errorBox(e)
 		}
 	}
+
 	label("Папка классической GTA San Andreas", 24, 96, 700)
 	gameField = field(s.Game, 24, 121, 650, false)
 	button("Выбрать GTA", 688, 120, 145, 32, chooseID)

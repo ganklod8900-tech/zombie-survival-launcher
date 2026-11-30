@@ -1,8 +1,12 @@
-# Zombie Survival Co-op
+# zombie-survival-launcher
 
 Windows launcher and open.mp server core for up to 10 human players.
 
 No GTA game files are included. Use your own classic GTA San Andreas copy and the official open.mp client.
+
+## Download
+
+[Windows launcher and server packages](https://github.com/ganklod8900-tech/zombie-survival-launcher/releases/latest). The initial build is a preview: Windows UI and ten real clients have not yet been tested.
 
 ## Projects
 

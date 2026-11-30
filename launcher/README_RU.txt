@@ -113,4 +113,4 @@ ZOMBIE SURVIVAL — WINDOWS-ЛАУНЧЕР
 https://github.com/openmultiplayer/launcher/releases/tag/v1.7.0
 
 ОБНОВЛЕНИЕ 2
-Добавлена кнопка обновления подписанного серверного пакета. Настройка источника, GitHub Releases и публикация описаны в UPDATES_RU.md. Без updates_url/updates_key загрузка выключена; источник пока не опубликован.
+Добавлена кнопка обновления подписанного серверного пакета. Настройка источника, GitHub Releases и публикация описаны в UPDATES_RU.md. Источник и публичный ключ настроены для ganklod8900-tech/zombie-survival-launcher и встроены в EXE; отдельный server.json необязателен.
