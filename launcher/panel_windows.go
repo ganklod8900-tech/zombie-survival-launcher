@@ -13,6 +13,7 @@ import (
 
 var panel, installField, cacheField, speedField, serverField, autoField, newsField, hostStatusField uintptr
 var accountField, friendsField, credentialsField uintptr
+var toolField, portSettingsField uintptr
 var panelButtonsStart int
 var preferences Settings
 var hostManager HostController
@@ -71,16 +72,21 @@ func openPanel() {
 	btn("Сохранить настройки", 20, 191, 240, applyID)
 	btn("Очистить кэш", 275, 191, 210, cleanID)
 	btn("Отчёт диагностики…", 500, 191, 230, diagID)
-	btn("Новости GitHub", 20, 233, 240, newsID)
-	btn("Инструкция", 275, 233, 210, helpID)
-	newsField = ctl("EDIT", "", 0x00A00844, 500, 233, 360, 44, 0)
+	toolField = ctl("COMBOBOX", "", 0x00210003, 20, 233, 645, 250, 0)
+	for _, item := range []string{"Выбрать GTA", "Установить свою GTA из ZIP", "Открыть свой установщик GTA", "Проверить файлы", "Открыть настройку open.mp", "Скачать пакет мода", "Экспортировать пакет сервера", "Открыть папку лаунчера", "Новости GitHub"} {
+		sendMessage.Call(toolField, 0x143, 0, up(item))
+	}
+	sendMessage.Call(toolField, 0x14E, 0, 0)
+	btn("Выполнить", 680, 233, 180, toolRunID)
 	lab("Папка своего сервера — установка и запуск без Python", 280)
 	serverField = edit(preferences.HostDir, 305, 700)
 	btn("Выбрать…", 735, 305, 125, hostBrowseID)
-	friendsField = ctl("BUTTON", "Друзья: LAN/VPN (порт из главного окна)", 0x10003, 20, 345, 600, 28, 0)
+	friendsField = ctl("BUTTON", "Разрешить подключение друзей через LAN/VPN", 0x10003, 20, 345, 590, 28, 0)
 	if preferences.HostFriends {
 		sendMessage.Call(friendsField, 0xF1, 1, 0)
 	}
+	ctl("STATIC", "Порт:", 0, 640, 347, 65, 25, 0)
+	portSettingsField = ctl("EDIT", settings().Port, 0x00810080, 710, 343, 150, 30, 0)
 	btn("Подготовить", 20, 380, 155, prepareID)
 	btn("Запустить", 185, 380, 135, startID)
 	btn("Остановить", 330, 380, 155, stopID)
@@ -114,6 +120,11 @@ func refreshHostLabel() {
 }
 func panelSettings() error {
 	s := settings()
+	s.Port = strings.TrimSpace(text(portSettingsField))
+	if e := validateEndpoint(Settings{Host: "127.0.0.1", Port: s.Port, Name: s.Name}, ""); e != nil {
+		return e
+	}
+	setText.Call(portField, up(s.Port))
 	s.InstallDir = strings.TrimSpace(text(installField))
 	s.CacheDir = strings.TrimSpace(text(cacheField))
 	s.HostDir = strings.TrimSpace(text(serverField))
@@ -227,7 +238,7 @@ func panelCommand(id int) bool {
 			message := ""
 			switch id {
 			case prepareID, startID:
-				e = prepareHostUI(s)
+				e = prepareHostUI(rootContext, s)
 				if e == nil && id == startID {
 					e = hostManager.Start(rootContext, root)
 				}
@@ -251,4 +262,12 @@ func panelCommand(id int) bool {
 		return false
 	}
 	return true
+}
+
+func toolCommand() {
+	n, _, _ := sendMessage.Call(toolField, 0x147, 0, 0)
+	ids := []int{chooseID, zipID, installerID, checkID, clientID, updateID, serverID, folderID, newsID}
+	if int(n) >= 0 && int(n) < len(ids) {
+		command(ids[n])
+	}
 }

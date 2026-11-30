@@ -44,11 +44,13 @@ type Settings struct {
 	HostDir     string `json:"host_dir"`
 	LimitMiB    int    `json:"download_limit_mib"`
 	HostFriends bool   `json:"host_friends"`
+	PlayMode    string `json:"play_mode,omitempty"`
+	InviteHost  string `json:"invite_host,omitempty"`
 	AutoStatus  bool   `json:"auto_status"`
 }
 
 func defaults() Settings {
-	return Settings{Host: "127.0.0.1", Port: "7777", Name: "Your_Name", AutoStatus: true}
+	return Settings{Host: "127.0.0.1", Port: "7777", Name: "Survivor", AutoStatus: true}
 }
 func loadSettings(file string) Settings {
 	s := defaults()
@@ -112,29 +114,8 @@ func launchArgs(s Settings, password string) ([]string, error) {
 	if e := validateGame(s.Game); e != nil {
 		return nil, e
 	}
-	if !regexp.MustCompile(`^[A-Za-z0-9_]{3,24}$`).MatchString(s.Name) {
-		return nil, errors.New("Ник: 3–24 латинских буквы, цифры или _")
-	}
-	if len(s.Host) == 0 || len(s.Host) > 253 {
-		return nil, errors.New("Укажи IPv4 или DNS-имя сервера")
-	}
-	if ip := net.ParseIP(s.Host); ip != nil {
-		if ip.To4() == nil {
-			return nil, errors.New("Для этого клиента укажи IPv4, не IPv6")
-		}
-	} else {
-		for _, label := range strings.Split(s.Host, ".") {
-			if !regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$`).MatchString(label) {
-				return nil, errors.New("Некорректный адрес сервера")
-			}
-		}
-	}
-	var port int
-	if _, e := fmt.Sscanf(s.Port, "%d", &port); e != nil || port < 1 || port > 65535 || fmt.Sprint(port) != s.Port {
-		return nil, errors.New("Порт должен быть числом от 1 до 65535")
-	}
-	if strings.ContainsAny(password, "\x00\r\n") {
-		return nil, errors.New("В пароле есть недопустимые символы")
+	if e := validateEndpoint(s, password); e != nil {
+		return nil, e
 	}
 	a := []string{"--host", s.Host, "--port", s.Port, "--name", s.Name, "--gamepath", s.Game}
 	if password != "" {
@@ -142,6 +123,34 @@ func launchArgs(s Settings, password string) ([]string, error) {
 	}
 	return a, nil
 }
+func validateEndpoint(s Settings, password string) error {
+	if !regexp.MustCompile(`^[A-Za-z0-9_]{3,24}$`).MatchString(s.Name) {
+		return errors.New("Ник: 3–24 латинских буквы, цифры или _")
+	}
+	if len(s.Host) == 0 || len(s.Host) > 253 {
+		return errors.New("Укажи IPv4 или DNS-имя сервера")
+	}
+	if ip := net.ParseIP(s.Host); ip != nil {
+		if ip.To4() == nil {
+			return errors.New("Для этого клиента укажи IPv4, не IPv6")
+		}
+	} else {
+		for _, label := range strings.Split(s.Host, ".") {
+			if !regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$`).MatchString(label) {
+				return errors.New("Некорректный адрес сервера")
+			}
+		}
+	}
+	var port int
+	if _, e := fmt.Sscanf(s.Port, "%d", &port); e != nil || port < 1 || port > 65535 || fmt.Sprint(port) != s.Port {
+		return errors.New("Порт должен быть числом от 1 до 65535")
+	}
+	if strings.ContainsAny(password, "\x00\r\n") {
+		return errors.New("В пароле есть недопустимые символы")
+	}
+	return nil
+}
+
 func hashFile(file string) (string, error) {
 	f, e := os.Open(file)
 	if e != nil {

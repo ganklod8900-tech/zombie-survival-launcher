@@ -29,3 +29,5 @@ server/tests/last_server_test.txt
 .credential.key
 .zs-worker.json
 .zs-stop-*
+
+.zs-connection.dat

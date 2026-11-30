@@ -514,3 +514,19 @@ func configureHost(root string, port int, friends bool) error {
 	}
 	return atomicWrite(filepath.Join(root, "config.json"), append(b, '\n'))
 }
+
+func hostAllowsFriends(root string) bool {
+	b, e := os.ReadFile(filepath.Join(root, "config.json"))
+	if e != nil {
+		return false
+	}
+	var config struct {
+		Network struct {
+			Bind string `json:"bind"`
+		} `json:"network"`
+	}
+	if json.Unmarshal(b, &config) != nil {
+		return false
+	}
+	return config.Network.Bind == "0.0.0.0"
+}

@@ -1,3 +1,7 @@
+# Обновление v0.8.0
+
+Новый простой экран: «Мой мир» / «У друга» и одна кнопка **«Играть»**. Автоматическая подготовка и запуск, персональные приглашения, сохранение мира при выходе. [Инструкция](launcher/README_RU.txt) · [Скачать EXE](https://github.com/ganklod8900-tech/zombie-survival-launcher/releases/latest/download/ZS-Launcher.exe).
+
 # Обновление v0.7.0
 
 Один `ZS-Launcher.exe` запускает свой сервер и игру без Python. Кнопка «Свой сервер и играть», аккаунты и сохранения в панели. [Инструкция](launcher/README_RU.txt) · [Скачать EXE](https://github.com/ganklod8900-tech/zombie-survival-launcher/releases/latest/download/ZS-Launcher.exe).
@@ -26,7 +30,7 @@ No GTA game files are included. Use your own classic GTA San Andreas copy and th
 
 ## Download
 
-[Windows launcher and server packages](https://github.com/ganklod8900-tech/zombie-survival-launcher/releases/latest). The current v0.7.0 build is a preview: Windows UI and ten real clients have not yet been tested.
+[Windows launcher and server packages](https://github.com/ganklod8900-tech/zombie-survival-launcher/releases/latest). The current v0.8.0 build is a preview: Windows UI and ten real clients have not yet been tested.
 
 ## v0.2.0
 

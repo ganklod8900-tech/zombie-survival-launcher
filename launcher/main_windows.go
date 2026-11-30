@@ -6,6 +6,7 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -62,6 +63,9 @@ const helpID = 108
 type result struct {
 	Text, Game, News, ServerStatus, Code string
 	Credentials                          string
+	Clipboard                            string
+	CopyAck                              chan error
+	InviteCode                           string
 	Done                                 bool
 }
 
@@ -152,7 +156,7 @@ func persist() {
 	}
 }
 func post(r result) {
-	if r.Done || r.ServerStatus != "" {
+	if r.Done || r.ServerStatus != "" || r.CopyAck != nil {
 		select {
 		case messages <- r:
 		case <-rootContext.Done():
@@ -172,6 +176,11 @@ func startTask(initial string, fn func() (string, string, error)) {
 		return
 	}
 	busy = true
+	setText.Call(playButton, up("ПОДГОТОВКА…"))
+	showControl(cancelButton, operationCancel != nil)
+	for _, h := range []uintptr{nameField, invitationField} {
+		user32.NewProc("EnableWindow").Call(h, 0)
+	}
 	status(initial)
 	for _, b := range buttons {
 		user32.NewProc("EnableWindow").Call(b, 0)
@@ -181,13 +190,13 @@ func startTask(initial string, fn func() (string, string, error)) {
 		defer tasks.Done()
 		message, game, e := fn()
 		if e != nil {
-			message = "Ошибка: " + e.Error()
+			message = "Не получилось: " + e.Error()
+			if errors.Is(e, context.Canceled) {
+				message = "Подготовка отменена. Нажми «Играть», когда будешь готов."
+			}
 		}
 		code := diagnosticCode(e)
 		recordDiagnostic(code)
-		if e != nil {
-			message = "[" + code + "] " + message
-		}
 		post(result{Text: message, Game: game, Done: true, Code: code})
 	}()
 }
@@ -258,28 +267,21 @@ func ready(s Settings) error {
 	return clientComponents(s.Game, os.Getenv("LOCALAPPDATA"))
 }
 func probeStatus() {
-	if !preferences.AutoStatus {
-		setText.Call(serverStatusField, up("Автопроверка статуса отключена в настройках."))
-		return
-	}
-	if probing || busy {
-		return
-	}
-	s := settings()
-	probing = true
-	tasks.Add(1)
-	go func() {
-		defer tasks.Done()
-		info, e := queryServer(rootContext, s.Host, s.Port)
-		message := "Статус недоступен: нет UDP-ответа (подключение можно попробовать)."
-		if e == nil {
-			message = statusText(info)
+	if preferences.PlayMode != "friend" {
+		message := "Твой мир сохранится здесь, на этом компьютере."
+		if hostManager.Running() {
+			message = "Твой мир запущен · сохранения включены"
 		}
-		post(result{ServerStatus: message})
-	}()
+		setText.Call(serverStatusField, up(message))
+		return
+	}
+	setText.Call(serverStatusField, up(invitationSummary(text(invitationField))))
 }
 
 func command(id int) {
+	if handleSimpleCommand(id) {
+		return
+	}
 	if panelCommand(id) {
 		return
 	}
@@ -294,7 +296,7 @@ func command(id int) {
 			}
 			setText.Call(gameField, up(dir))
 			persist()
-			status("Копия GTA выбрана. Следующий шаг — подготовка клиента open.mp.")
+			status("GTA выбрана. Теперь нажми «Играть» — остальное выполнится автоматически.")
 		}
 	case zipID:
 		file := pick("ZIP с твоей полной чистой копией GTA SA", "ZIP-архив\x00*.zip\x00", false)
@@ -360,33 +362,6 @@ func command(id int) {
 			e := startDetached(exec.Command(clientFile))
 			return "Открылся официальный open.mp. Выбери в нём ту же GTA, дождись установки компонентов и вернись сюда.", "", e
 		})
-	case playID:
-		if settings().Game == "" {
-			command(chooseID)
-			if settings().Game == "" {
-				return
-			}
-		}
-		s := settings()
-		password := text(passwordField)
-		args, e := launchArgs(s, password)
-		if e != nil {
-			errorBox(e)
-			return
-		}
-		persist()
-		startTask("Проверяю клиент и запускаю подключение…", func() (string, string, error) {
-			if e := ensureClient(); e != nil {
-				return "", "", e
-			}
-			if e := ready(s); e != nil {
-				return "Открылся официальный open.mp. Заверши подготовку и снова нажми «Играть».", "", startDetached(exec.Command(clientFile))
-			}
-			cmd := exec.Command(clientFile, args...)
-			cmd.Dir = s.Game
-			e := startDetached(cmd)
-			return "Запрос запуска отправлен open.mp. В игре введи личный токен аккаунта. Сервер должен быть запущен у хоста.", "", e
-		})
 	case updateID:
 		if updateSource.URL == "" {
 			status("Источник обновлений ещё не опубликован. Владелец должен задать updates_url и updates_key в server.json.")
@@ -426,12 +401,26 @@ func command(id int) {
 			errorBox(e)
 		}
 	case helpID:
-		user32.NewProc("MessageBoxW").Call(hwnd, up("1. Выбери свою чистую GTA SA или установи её из локального ZIP/установщика.\n2. Подготовь клиент через официальный open.mp, выбрав ту же папку GTA.\n3. Укажи адрес, порт и ник, созданный хостом.\n4. Пароль сервера введи здесь, личный токен — в игре.\n\nМод работает на сервере. Старые одиночные Lua-моды не устанавливаются. GTA и её лицензия в комплект не входят.\n\nСвой сервер: нажми «Свой сервер и играть». Лаунчер скачает сервер open.mp, создаст аккаунт и сохранения. Python не нужен. Токен появится в панели; введи его в игре. Для друзей добавь аккаунты в панели и включи LAN/VPN. Перед закрытием останови сервер в панели."), up("Как начать играть"), 0x40)
+		user32.NewProc("MessageBoxW").Call(hwnd, up("МОЙ МИР: нажми «Играть». Лаунчер сам подготовит игру, запустит сервер и подключится. GTA нужно выбрать один раз.\n\nУ ДРУГА: вставь личное приглашение, полученное от хоста, и нажми «Играть». Приглашение запомнится.\n\nПри первом запуске выбери ту же GTA в окне open.mp. Наш лаунчер дождётся установки и продолжит сам.\n\nВ игровом окне входа нажми Ctrl+V и Enter: токен уже скопирован.\n\n«Пригласить друга» создаёт персональный код. Для игры через Интернет нужен общий VPN или доступный UDP-порт хоста.\n\nКнопка «Выйти» сохраняет мир и останавливает сервер. Python не нужен. GTA в комплект не входит."), up("Как играть"), 0x40)
 	}
 }
 func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 	switch msg {
+	case 0x400: // DM_GETDEFID for keyboard activation through IsDialogMessage
+		if h == hwnd {
+			return uintptr(playID) | (0x534B << 16)
+		}
+		if h == inviteWindow {
+			return uintptr(makeInviteID) | (0x534B << 16)
+		}
 	case 0x111:
+		if int(w&0xffff) == cancelPlayID {
+			if operationCancel != nil {
+				operationCancel()
+				status("Отменяю подготовку…")
+			}
+			return 0
+		}
 		if !busy {
 			command(int(w & 0xffff))
 		}
@@ -440,6 +429,12 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 		for {
 			select {
 			case r := <-messages:
+				if r.CopyAck != nil {
+					r.CopyAck <- copyClipboard(r.Clipboard)
+				}
+				if r.InviteCode != "" && inviteOutput != 0 {
+					setText.Call(inviteOutput, up(r.InviteCode))
+				}
 				if r.Text != "" {
 					status(r.Text)
 				}
@@ -449,8 +444,8 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 				if r.Credentials != "" && credentialsField != 0 {
 					setText.Call(credentialsField, up(r.Credentials))
 				}
-				if r.News != "" && newsField != 0 {
-					setText.Call(newsField, up(r.News))
+				if r.News != "" {
+					user32.NewProc("MessageBoxW").Call(hwnd, up(r.News), up("Новости"), 0x40)
 				}
 				if r.ServerStatus != "" {
 					probing = false
@@ -464,9 +459,24 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 				if r.Done {
 					busy = false
 					hostOperation = false
+					operationCancel = nil
+					showControl(cancelButton, false)
+					for _, h := range []uintptr{nameField, invitationField} {
+						user32.NewProc("EnableWindow").Call(h, 1)
+					}
 					updatePlayLabel()
 					for _, b := range buttons {
 						user32.NewProc("EnableWindow").Call(b, 1)
+					}
+					if closePending {
+						closePending = false
+						if closingServer && r.Code != "ok" {
+							closingServer = false
+							status("Не удалось завершить сервер. Повтори выход после проверки сохранений.")
+						} else {
+							closingServer = false
+							requestClose()
+						}
 					}
 				}
 			default:
@@ -479,21 +489,27 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 		probeStatus()
 		return 0
 	case 0x10:
-		if h != hwnd {
+		if h == inviteWindow {
+			if busy {
+				return 0
+			}
+			forgetWindowButtons(h)
 			user32.NewProc("DestroyWindow").Call(h)
-			buttons = buttons[:panelButtonsStart]
+			inviteWindow = 0
+			inviteOutput = 0
+			return 0
+		}
+		if h != hwnd {
+			forgetWindowButtons(h)
+			user32.NewProc("DestroyWindow").Call(h)
 			panel = 0
 			newsField = 0
 			hostStatusField = 0
 			credentialsField = 0
+			friendsField = 0
 			return 0
 		}
-		if hostManager.Running() || (busy && hostOperation) {
-			errorBox(fmt.Errorf("Сначала останови сервер в панели, чтобы завершить сохранение"))
-			return 0
-		}
-		cancel()
-		user32.NewProc("DestroyWindow").Call(h)
+		requestClose()
 		return 0
 	case 2:
 		if h != hwnd {
@@ -541,14 +557,11 @@ func main() {
 	if v, _, _ := user32.NewProc("RegisterClassExW").Call(uintptr(unsafe.Pointer(&cls))); v == 0 {
 		return
 	}
-	hwnd, _, _ = createWindow.Call(0, uintptr(unsafe.Pointer(cls.Name)), up("Zombie Survival v0.7.0 — лаунчер кооператива"), 0x00CA0000, 100, 0, 880, 700, 0, 0, instance, 0)
+	hwnd, _, _ = createWindow.Call(0, uintptr(unsafe.Pointer(cls.Name)), up("Zombie Survival — Играть"), 0x00CA0000, 100, 0, 750, 700, 0, 0, instance, 0)
 	bodyFont, _, _ = gdi32.NewProc("CreateFontW").Call(integer(-17), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, up("Segoe UI"))
 	defer gdi32.NewProc("DeleteObject").Call(bodyFont)
 	headerFont, _, _ = gdi32.NewProc("CreateFontW").Call(integer(-26), 0, 0, 0, 700, 0, 0, 0, 1, 0, 0, 5, 0, up("Segoe UI"))
 	defer gdi32.NewProc("DeleteObject").Call(headerFont)
-	title := control("STATIC", "ZOMBIE SURVIVAL · CO-OP", 0, 24, 20, 810, 36, 0)
-	sendMessage.Call(title, 0x30, headerFont, 1)
-	serverStatusField = control("STATIC", "Проверка доступности сервера…", 0, 24, 61, 810, 24, 0)
 	profile := defaultProfile
 	if executable, e := os.Executable(); e == nil {
 		if external, e := os.ReadFile(filepath.Join(filepath.Dir(executable), "server.json")); e == nil {
@@ -585,29 +598,7 @@ func main() {
 	if preferences.LimitMiB >= 0 && preferences.LimitMiB <= 128 {
 		downloadLimit.Store(int64(preferences.LimitMiB) << 20)
 	}
-	label("Папка классической GTA San Andreas", 24, 96, 700)
-	gameField = field(s.Game, 24, 121, 650, false)
-	button("Выбрать GTA", 688, 120, 145, 32, chooseID)
-	button("Установить GTA из ZIP", 24, 165, 260, 38, zipID)
-	button("Открыть установщик GTA", 296, 165, 270, 38, installerID)
-	button("Проверить / восстановить", 578, 165, 255, 38, checkID)
-	label("Адрес сервера (IPv4 / DNS)", 24, 223, 390)
-	label("Порт", 434, 223, 100)
-	label("Ник аккаунта", 550, 223, 280)
-	hostField = field(s.Host, 24, 249, 390, false)
-	portField = field(s.Port, 434, 249, 96, false)
-	nameField = field(s.Name, 550, 249, 283, false)
-	label("Пароль подключения к серверу (не сохраняется)", 24, 296, 440)
-	passwordField = field("", 24, 323, 390, true)
-	label("Личный токен введёшь в игре.", 434, 323, 395)
-	button("Установить клиент open.mp", 24, 375, 395, 40, clientID)
-	button("Обновить пакет сервера мода", 435, 375, 398, 40, updateID)
-	playButton = button("Подключиться к серверу", 24, 430, 395, 46, playID)
-	button("Свой сервер и играть", 435, 430, 398, 46, quickHostID)
-	statusField = control("EDIT", "Начни с выбора своей GTA SA. Файлы игры не входят в комплект.", 0x00800844, 24, 493, 809, 75, 0)
-	button("Сохранить комплект сервера…", 24, 590, 330, 36, serverID)
-	button("Папка лаунчера", 366, 590, 220, 36, folderID)
-	button("Панель и настройки", 598, 590, 235, 36, panelID)
+	buildMainScreen(s)
 	user32.NewProc("ShowWindow").Call(hwnd, 1)
 	user32.NewProc("UpdateWindow").Call(hwnd)
 	user32.NewProc("SetTimer").Call(hwnd, 1, uintptr((10*time.Second)/time.Millisecond), 0)
@@ -618,6 +609,12 @@ func main() {
 		v, _, _ := user32.NewProc("GetMessageW").Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0)
 		if int32(v) <= 0 {
 			break
+		}
+		if inviteWindow != 0 {
+			handled, _, _ := user32.NewProc("IsDialogMessageW").Call(inviteWindow, uintptr(unsafe.Pointer(&m)))
+			if handled != 0 {
+				continue
+			}
 		}
 		if panel != 0 {
 			handled, _, _ := user32.NewProc("IsDialogMessageW").Call(panel, uintptr(unsafe.Pointer(&m)))
@@ -640,12 +637,6 @@ func updatePlayLabel() {
 	if busy {
 		return
 	}
-	s := settings()
-	label := "Подключиться к серверу"
-	if s.Game == "" {
-		label = "Выбрать GTA"
-	} else if ready(s) != nil {
-		label = "Подготовить клиент"
-	}
-	setText.Call(playButton, up(label))
+	setText.Call(playButton, up("ИГРАТЬ"))
+	refreshHome()
 }
