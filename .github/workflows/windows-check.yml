@@ -2,7 +2,7 @@ name: Windows launcher and server check
 on:
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   native-windows:
     runs-on: windows-latest
@@ -41,3 +41,23 @@ jobs:
         with:
           name: windows-launcher-preview
           path: ${{ runner.temp }}/launcher.png
+
+      - name: Save review screenshot on preview branch
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          gh api "repos/$env:GH_REPO/git/ref/heads/launcher-preview" --silent 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            @{ref='refs/heads/launcher-preview';sha='${{ github.sha }}'} | ConvertTo-Json | Out-File -Encoding utf8 (Join-Path $env:RUNNER_TEMP 'preview-ref.json')
+            gh api "repos/$env:GH_REPO/git/refs" --method POST --input (Join-Path $env:RUNNER_TEMP 'preview-ref.json') --silent
+            if ($LASTEXITCODE -ne 0) {throw 'Preview branch creation failed'}
+          }
+          $sha = gh api "repos/$env:GH_REPO/contents/docs/launcher-preview.png?ref=launcher-preview" --jq .sha 2>$null
+          $body = @{message='Update tested Windows launcher screenshot';branch='launcher-preview';content=[Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $env:RUNNER_TEMP 'launcher.png')))}
+          if ($LASTEXITCODE -eq 0) {$body.sha=$sha}
+          $body | ConvertTo-Json | Out-File -Encoding utf8 (Join-Path $env:RUNNER_TEMP 'preview-body.json')
+          gh api "repos/$env:GH_REPO/contents/docs/launcher-preview.png" --method PUT --input (Join-Path $env:RUNNER_TEMP 'preview-body.json') --silent
+          if ($LASTEXITCODE -ne 0) {throw 'Screenshot publication failed'}

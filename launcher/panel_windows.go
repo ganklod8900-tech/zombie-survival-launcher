@@ -46,7 +46,7 @@ func openPanel() {
 	}
 	panelButtonsStart = len(buttons)
 	instance, _, _ := kernel32.NewProc("GetModuleHandleW").Call(0)
-	panel, _, _ = createWindow.Call(0, up("ZSCoopLauncherWindow"), up("Настройки, новости и сервер — v"+launcherVersion), 0x00CA0000, 120, 0, 900, 780, hwnd, 0, instance, 0)
+	panel, _, _ = createWindow.Call(0, up("ZSCoopLauncherWindow"), up("Настройки, новости и сервер — v"+launcherVersion), 0x00CA0000, 120, 0, uintptr(px(900)), uintptr(px(780)), hwnd, 0, instance, 0)
 	if panel == 0 {
 		errorBox(fmt.Errorf("Не удалось открыть панель"))
 		return

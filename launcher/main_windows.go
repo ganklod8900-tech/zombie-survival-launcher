@@ -124,7 +124,7 @@ func control(class, label string, style uint32, x, y, w, h, id int) uintptr {
 	return controlAt(hwnd, class, label, style, x, y, w, h, id)
 }
 func controlAt(parent uintptr, class, label string, style uint32, x, y, w, h, id int) uintptr {
-	v, _, _ := createWindow.Call(0, up(class), up(label), uintptr(style|0x50000000), uintptr(x), uintptr(y), uintptr(w), uintptr(h), parent, uintptr(id), 0, 0)
+	v, _, _ := createWindow.Call(0, up(class), up(label), uintptr(style|0x50000000), uintptr(px(x)), uintptr(px(y)), uintptr(px(w)), uintptr(px(h)), parent, uintptr(id), 0, 0)
 	sendMessage.Call(v, 0x30, bodyFont, 1)
 	if themeReady && parent == hwnd && class == "STATIC" && y >= 198 && y < 570 {
 		cardControls[v] = true
@@ -568,10 +568,11 @@ func main() {
 	if v, _, _ := user32.NewProc("RegisterClassExW").Call(uintptr(unsafe.Pointer(&cls))); v == 0 {
 		return
 	}
-	hwnd, _, _ = createWindow.Call(0, uintptr(unsafe.Pointer(cls.Name)), up("Zombie Survival — Играть"), 0x00CA0000, 100, 0, 950, 830, 0, 0, instance, 0)
-	bodyFont, _, _ = gdi32.NewProc("CreateFontW").Call(integer(-17), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, up("Segoe UI"))
+	fitLauncher()
+	hwnd, _, _ = createWindow.Call(0, uintptr(unsafe.Pointer(cls.Name)), up("Zombie Survival — Играть"), 0x00CA0000, 100, 0, uintptr(px(950)), uintptr(px(830)), 0, 0, instance, 0)
+	bodyFont, _, _ = gdi32.NewProc("CreateFontW").Call(integer(-int32(px(17))), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, up("Segoe UI"))
 	defer gdi32.NewProc("DeleteObject").Call(bodyFont)
-	headerFont, _, _ = gdi32.NewProc("CreateFontW").Call(integer(-26), 0, 0, 0, 700, 0, 0, 0, 1, 0, 0, 5, 0, up("Segoe UI"))
+	headerFont, _, _ = gdi32.NewProc("CreateFontW").Call(integer(-int32(px(26))), 0, 0, 0, 700, 0, 0, 0, 1, 0, 0, 5, 0, up("Segoe UI"))
 	defer gdi32.NewProc("DeleteObject").Call(headerFont)
 	profile := defaultProfile
 	if executable, e := os.Executable(); e == nil {

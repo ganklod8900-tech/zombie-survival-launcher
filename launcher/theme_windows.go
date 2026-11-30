@@ -11,6 +11,27 @@ var backgroundBrush, cardBrush, editBrush, accentBrush uintptr
 var smallFont, heroFont uintptr
 var themedButtons = map[uintptr]bool{}
 var themeReady bool
+var mainScale = 1.0
+
+func px(v int) int { return int(float64(v)*mainScale + 0.5) }
+func fitLauncher() {
+	var area nativeRect
+	ok, _, _ := user32.NewProc("SystemParametersInfoW").Call(0x30, 0, uintptr(unsafe.Pointer(&area)), 0)
+	if ok != 0 {
+		h := float64(area.Bottom-area.Top-35) / 830
+		w := float64(area.Right-area.Left-30) / 950
+		if h < mainScale {
+			mainScale = h
+		}
+		if w < mainScale {
+			mainScale = w
+		}
+		if mainScale < 0.6 {
+			mainScale = 0.6
+		}
+	}
+}
+
 var cardControls = map[uintptr]bool{}
 
 const (
@@ -48,7 +69,7 @@ func initTheme() {
 	editBrush = brush(colorEdit)
 	accentBrush = brush(colorAccent)
 	smallFont = font(14, 400)
-	heroFont = font(38, 700)
+	heroFont = font(int32(px(38)), 700)
 	themeReady = true
 	// Dark title bar on supported Windows versions; failure is harmless on older ones.
 	yes := int32(1)
@@ -91,6 +112,11 @@ func drawThemeScene(h, dc uintptr) {
 	if h != hwnd {
 		return
 	}
+	oldDC, _, _ := gdi32.NewProc("SaveDC").Call(dc)
+	defer gdi32.NewProc("RestoreDC").Call(dc, oldDC)
+	gdi32.NewProc("SetMapMode").Call(dc, 8)
+	gdi32.NewProc("SetWindowExtEx").Call(dc, 1000, 1000, 0)
+	gdi32.NewProc("SetViewportExtEx").Call(dc, uintptr(px(1000)), uintptr(px(1000)), 0)
 	// Soft horizon and abandoned city silhouette, drawn locally without image downloads.
 	for y := 0; y < 190; y++ {
 		r := nativeRect{0, int32(y), client.Right, int32(y + 1)}
@@ -107,7 +133,7 @@ func drawThemeScene(h, dc uintptr) {
 	fill(dc, nativeRect{28, 198, 906, 570}, cardBrush)
 	fill(dc, nativeRect{28, 198, 32, 570}, accentBrush)
 	drawLabel(dc, "COOPERATIVE SURVIVAL", nativeRect{40, 22, 650, 43}, colorAccent, smallFont, 0)
-	drawLabel(dc, "01 / РЕЖИМ ИГРЫ", nativeRect{55, 467, 600, 490}, colorMuted, smallFont, 0)
+	drawLabel(dc, "01 / РЕЖИМ ИГРЫ", nativeRect{55, 201, 600, 220}, colorMuted, smallFont, 0)
 	drawLabel(dc, "02 / ПОДГОТОВКА И ЗАПУСК", nativeRect{55, 583, 650, 606}, colorMuted, smallFont, 0)
 	drawLabel(dc, "v"+launcherVersion+"  ·  WINDOWS", nativeRect{690, 24, 900, 45}, colorMuted, smallFont, 2)
 }

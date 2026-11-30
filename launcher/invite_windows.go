@@ -16,7 +16,7 @@ func openInviteWindow() {
 		return
 	}
 	instance, _, _ := kernel32.NewProc("GetModuleHandleW").Call(0)
-	inviteWindow, _, _ = createWindow.Call(0, up("ZSCoopLauncherWindow"), up("Пригласить друга в мой мир"), 0x00CA0000, 150, 100, 720, 540, hwnd, 0, instance, 0)
+	inviteWindow, _, _ = createWindow.Call(0, up("ZSCoopLauncherWindow"), up("Пригласить друга в мой мир"), 0x00CA0000, 150, 100, uintptr(px(720)), uintptr(px(540)), hwnd, 0, instance, 0)
 	ctl := func(class, label string, style uint32, x, y, w, h, id int) uintptr {
 		return controlAt(inviteWindow, class, label, style, x, y, w, h, id)
 	}

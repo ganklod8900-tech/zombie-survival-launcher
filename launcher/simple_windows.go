@@ -59,7 +59,7 @@ func buildMainScreen(s Settings) {
 	buttons = append(buttons, playButton)
 	sendMessage.Call(playButton, 0x30, headerFont, 1)
 	modeHint = control("STATIC", "", 0, 55, 497, 824, 48, 0)
-	statusField = control("EDIT", "Всё готово к выживанию. Нажми «Играть» — компоненты установятся автоматически.", 0x00800844, 40, 615, 860, 72, 0)
+	statusField = control("EDIT", "Нажми «Играть» — клиент, сервер и необходимые компоненты установятся автоматически.", 0x00800844, 40, 615, 860, 72, 0)
 	cancelButton = control("BUTTON", "Отменить загрузку", 0x10000, 40, 694, 230, 32, cancelPlayID)
 	showControl(cancelButton, false)
 	button("Пригласить друга", 40, 738, 255, 36, inviteID)
