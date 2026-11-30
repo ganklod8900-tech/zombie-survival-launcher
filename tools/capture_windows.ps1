@@ -6,6 +6,7 @@ using System;
 using System.Runtime.InteropServices;
 public class ZSNativeCapture {
  [StructLayout(LayoutKind.Sequential)] public struct Rect {public int L,T,R,B;}
+ [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr h,int id);
  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h,out Rect r);
  [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h,IntPtr dc,uint flags);
  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h,uint msg,IntPtr w,IntPtr l);
@@ -25,6 +26,13 @@ try {
  $graphics=[System.Drawing.Graphics]::FromImage($bitmap)
  $dc=$graphics.GetHdc()
  try {if (-not [ZSNativeCapture]::PrintWindow($p.MainWindowHandle,$dc,2)) {throw 'PrintWindow failed'}} finally {$graphics.ReleaseHdc($dc)}
+ $button=New-Object ZSNativeCapture+Rect
+ [ZSNativeCapture]::GetWindowRect([ZSNativeCapture]::GetDlgItem($p.MainWindowHandle,105),[ref]$button) | Out-Null
+ $face=$bitmap.GetPixel($button.L-$rect.L+10,$button.T-$rect.T+10)
+ if (($face.G-$face.R) -lt 20 -or ($face.G-$face.B) -lt 30) {throw "The main button was not painted green: $face"}
+ $footer=New-Object ZSNativeCapture+Rect
+ [ZSNativeCapture]::GetWindowRect([ZSNativeCapture]::GetDlgItem($p.MainWindowHandle,135),[ref]$footer) | Out-Null
+ if ($footer.B -gt $rect.B) {throw 'Footer is outside the window'}
  $bitmap.Save($Output,[System.Drawing.Imaging.ImageFormat]::Png)
  $graphics.Dispose();$bitmap.Dispose()
  [ZSNativeCapture]::PostMessage($p.MainWindowHandle,0x10,[IntPtr]::Zero,[IntPtr]::Zero) | Out-Null

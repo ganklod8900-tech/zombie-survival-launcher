@@ -52,10 +52,10 @@ type paintInfo struct {
 	Reserved           [32]byte
 }
 type drawInfo struct {
-	Type, ID, Action, State uint32
-	Window, DC              uintptr
-	Rect                    nativeRect
-	Data                    uintptr
+	Type, ID, ItemID, Action, State uint32
+	Window, DC                      uintptr
+	Rect                            nativeRect
+	Data                            uintptr
 }
 
 func brush(color uintptr) uintptr { h, _, _ := gdi32.NewProc("CreateSolidBrush").Call(color); return h }
