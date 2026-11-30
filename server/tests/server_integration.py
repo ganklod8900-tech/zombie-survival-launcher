@@ -32,7 +32,7 @@ with tempfile.TemporaryDirectory(prefix='zs-integration-',dir=a.temp_parent) as 
             assert expected in out and 'SELFTEST FAIL' not in out and 'STORAGE FAILURE' not in out,out
         finally:(server/'scriptfiles'/flag).unlink(missing_ok=True)
     run('selftest.flag','SELFTEST COMPLETE healthy=1')
-    print('PASS actual server: districts, radio jobs, evacuation, upgrades, batteries, backpack claims and special infected natives')
+    print('PASS actual server: permanent keys, break-in/claim separation, tuning natives, garage, wreck recovery and atomic sale')
     run('restartcheck.flag','RESTART COMPLETE healthy=1')
     print('PASS actual server: process restart preserves characters, inventory, money, cars and cooldowns')
     (server/'scriptfiles/crashcheck.flag').touch()
@@ -64,7 +64,7 @@ with tempfile.TemporaryDirectory(prefix='zs-integration-',dir=a.temp_parent) as 
     assert c.execute('SELECT count(*) FROM radio_claims').fetchone()[0]==3
     assert c.execute('SELECT sum(rewarded) FROM evac_members').fetchone()[0]==2
     assert c.execute('SELECT sum(charge) FROM battery_packs').fetchone()[0]==200
-    assert c.execute('SELECT count(*) FROM world_traces WHERE kind=0 AND claimed_by IS NOT NULL').fetchone()[0]==1
+    assert c.execute("SELECT count(*) FROM world_traces WHERE kind=0 AND owner_id=(SELECT id FROM accounts WHERE name='__campaign') AND claimed_by IS NOT NULL").fetchone()[0]==1
     c.close()
     print('PASS actual server: SIGKILL rolls back campaign, evac rewards, battery energy, backpacks and previous survival systems')
     run('restartcheck.flag','RESTART COMPLETE healthy=1')
@@ -114,6 +114,13 @@ with tempfile.TemporaryDirectory(prefix='zs-integration-',dir=a.temp_parent) as 
     c.execute('INSERT INTO inventory VALUES(1,0,4)');c.execute('INSERT INTO vehicles(owner_id,model,x,y,z) VALUES(1,413,2490,-1650,13.5)');c.execute('INSERT INTO vehicle_cargo VALUES(1,5,3)');c.commit();c.close()
     run('v3migrationcheck.flag','ZS MIGRATION REQUIRED');initialize(database);run('v3migrationcheck.flag','MIGRATION COMPLETE healthy=1')
     print('PASS actual server: schema 3 to 4 keeps role and downed deadline with pre-migration backup')
+    for suffix in ('','-wal','-shm'):Path(str(database)+suffix).unlink(missing_ok=True)
+    c=sqlite3.connect(database);c.executescript((ROOT/'tests/fixtures/schema_v4.sql').read_text())
+    c.execute("INSERT INTO accounts(name,salt,token_hash) VALUES('Legacy_Player','salt',?)",('0'*64,));c.execute('INSERT INTO characters(account_id,cash,health,medicine) VALUES(1,1234,73,217)');c.execute('INSERT INTO character_wounds VALUES(1,1,1)');c.execute('INSERT INTO character_coop VALUES(1,2,0,?)',(int(time.time())+600,))
+    c.execute('INSERT INTO inventory VALUES(1,0,4)');c.execute('INSERT INTO vehicles(owner_id,model,x,y,z) VALUES(1,413,2490,-1650,13.5)');c.execute('INSERT INTO vehicle_cargo VALUES(1,5,3)');c.commit();c.close()
+    run('v4migrationcheck.flag','ZS MIGRATION REQUIRED');initialize(database);run('v4migrationcheck.flag','MIGRATION COMPLETE healthy=1')
+    c=sqlite3.connect(database);assert c.execute('SELECT account_id FROM vehicle_keys WHERE vehicle_id=1').fetchone()[0]==1;c.close()
+    print('PASS actual server: v4 to v5 migration preserves existing ownership and supplies the owner key')
     # Exercise the launcher-controlled Python host against the actual server.
     for name in ('start.py','schema.sql'):
         shutil.copy2(ROOT/name,server/name)
@@ -146,7 +153,7 @@ with tempfile.TemporaryDirectory(prefix='zs-integration-',dir=a.temp_parent) as 
                 n=rules[offset];offset+=1;key=rules[offset:offset+n].decode();offset+=n
                 n=rules[offset];offset+=1;value=rules[offset:offset+n].decode();offset+=n;values[key]=value
             assert values['coop_human_limit']=='10' and values['coop_humans']=='0',values
-            assert values['coop_version']=='0.5.0' and values['coop_state']=='ready',values
+            assert values['coop_version']=='0.6.0' and values['coop_state']=='ready',values
             if not use_eof:proc.stdin.write('stop\n');proc.stdin.flush()
             proc.stdin.close();proc.wait(timeout=30)
             assert proc.returncode==0,proc.returncode

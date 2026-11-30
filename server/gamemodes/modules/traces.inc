@@ -8,6 +8,8 @@ stock bool:StageBag(playerid,Float:x,Float:y,Float:z) {
     new id=StageTrace(playerid,0,0,x,y,z,604800);if(id<=0) return false;new q[400];
     format(q,sizeof q,"INSERT INTO trace_items SELECT %d,item,qty FROM inventory WHERE account_id=%d AND qty>0;",id,Account[playerid]);if(!SQL(q)) return false;
     format(q,sizeof q,"INSERT INTO trace_batteries(trace_id,charge) SELECT %d,charge FROM battery_packs WHERE account_id=%d;",id,Account[playerid]);if(!SQL(q)) return false;
+    format(q,sizeof q,"INSERT INTO trace_lockpicks SELECT %d,qty FROM lockpick_tools WHERE account_id=%d AND qty>0;",id,Account[playerid]);if(!SQL(q)) return false;
+    format(q,sizeof q,"DELETE FROM lockpick_tools WHERE account_id=%d;",Account[playerid]);if(!SQL(q)) return false;
     format(q,sizeof q,"DELETE FROM battery_packs WHERE account_id=%d;",Account[playerid]);if(!SQL(q)) return false;
     format(q,sizeof q,"DELETE FROM inventory WHERE account_id=%d;",Account[playerid]);return SQL(q);
 }
@@ -26,6 +28,8 @@ stock bool:TakeTrace(playerid,id,bool:checkPlace=true) {
     if(checkPlace && (GetPlayerInterior(playerid)!=0 || GetPlayerVirtualWorld(playerid)!=0 || GetPlayerState(playerid)!=PLAYER_STATE_ONFOOT || !IsPlayerInRangeOfPoint(playerid,6.0,x,y,z))) return Rollback();
     format(q,sizeof q,"SELECT count(*) FROM trace_batteries WHERE trace_id=%d;",id);new packs=Scalar(q);if(BatteryCount(playerid)+packs>2 || BagSize(playerid)+packs>20) return Rollback();
     format(q,sizeof q,"INSERT INTO battery_packs(account_id,charge) SELECT %d,charge FROM trace_batteries WHERE trace_id=%d;",Account[playerid],id);if(!SQL(q)) return Rollback();
+    format(q,sizeof q,"SELECT qty FROM trace_lockpicks WHERE trace_id=%d;",id);new picks=Scalar(q);if(LockpickCount(playerid)+picks>5 || BagSize(playerid)+picks>20) return Rollback();
+    if(picks>0) {format(q,sizeof q,"INSERT INTO lockpick_tools VALUES(%d,%d) ON CONFLICT(account_id) DO UPDATE SET qty=qty+%d;",Account[playerid],picks,picks);if(!SQL(q)) return Rollback();}
     format(q,sizeof q,"SELECT item,qty FROM trace_items WHERE trace_id=%d;",id);r=DB_ExecuteQuery(Database,q);if(!r) return Rollback();new bool:ok=true;
     for(new i,n=DB_GetRowCount(r);i<n;i++) {
         if(!Grant(playerid,DB_GetFieldInt(r,0),DB_GetFieldInt(r,1))) {ok=false;break;}

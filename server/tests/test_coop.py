@@ -10,7 +10,7 @@ class CoopTests(unittest.TestCase):
         c=sqlite3.connect(old);c.executescript((Path(__file__).parent/'fixtures/schema_v2.sql').read_text())
         c.execute("INSERT INTO accounts(name,salt,token_hash) VALUES('Old_Player','s',?)",('0'*64,));c.execute('INSERT INTO characters(account_id,cash,medicine) VALUES(1,333,217)');c.execute('INSERT INTO character_wounds VALUES(1,1,1)');c.execute('INSERT INTO inventory VALUES(1,2,3)');c.commit();c.close()
         initialize(old);check(old);initialize(old)
-        c=connect(old);self.assertEqual(c.execute('PRAGMA user_version').fetchone()[0],4);self.assertEqual(c.execute('SELECT cash,medicine FROM characters').fetchone(),(333,217));self.assertEqual(c.execute('SELECT bleeding,fracture FROM character_wounds').fetchone(),(1,1));self.assertEqual(c.execute('SELECT qty FROM inventory').fetchone()[0],3);self.assertEqual(c.execute('SELECT role,down_until FROM character_coop').fetchone(),(0,0));c.close()
+        c=connect(old);self.assertEqual(c.execute('PRAGMA user_version').fetchone()[0],5);self.assertEqual(c.execute('SELECT cash,medicine FROM characters').fetchone(),(333,217));self.assertEqual(c.execute('SELECT bleeding,fracture FROM character_wounds').fetchone(),(1,1));self.assertEqual(c.execute('SELECT qty FROM inventory').fetchone()[0],3);self.assertEqual(c.execute('SELECT role,down_until FROM character_coop').fetchone(),(0,0));c.close()
         snapshots=list((old.parent/'before-migration').glob('*.sqlite'));self.assertEqual(len(snapshots),1);c=sqlite3.connect(snapshots[0]);self.assertEqual(c.execute('PRAGMA user_version').fetchone()[0],2);c.close()
     def test_host_settings_have_bounds_backup_and_running_lock(self):
         self.assertEqual(world_rules(self.db)['zombies'],40)

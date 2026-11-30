@@ -2,7 +2,7 @@ new RepairTarget[MAX_PLAYERS],RepairStable[MAX_PLAYERS],RepairStarted[MAX_PLAYER
 new VehicleID[MAX_VEHICLES],VOwner[MAX_VEHICLES],VModel[MAX_VEHICLES],VRevision[MAX_VEHICLES];
 new bool:VLocked[MAX_VEHICLES],bool:VDead[MAX_VEHICLES];
 new Float:VFuel[MAX_VEHICLES],Float:VEngine[MAX_VEHICLES],Float:VBattery[MAX_VEHICLES],Float:VTyres[MAX_VEHICLES],Float:VHealth[MAX_VEHICLES];
-new VArmour[MAX_VEHICLES];
+new VArmour[MAX_VEHICLES],AlarmUntil[MAX_VEHICLES];
 stock Capacity(model) {
     switch(model) { case 401,410,436,496,546,589:return 15; case 422,478,543,554,600,605:return 40; case 400,489,500,579:return 30; case 403,414,443,455,456,498,499,514,515,524,578:return 80; case 413,418,440,459,482,483,508:return 45; }
     return 20;
@@ -11,10 +11,11 @@ stock LoadVehicles() {
     if(Scalar("SELECT count(*) FROM vehicles;")==0) {
         for(new i;i<10;i++) {
             new models[]={401,422,400,413,508,403,482,489,543,418}; new q[256];
-            format(q,sizeof q,"INSERT INTO vehicles(model,x,y,z,angle) VALUES(%d,%.2f,-1654,13.5,180);",models[i],2430.0+i*7.0); SQL(q);
+            format(q,sizeof q,"INSERT INTO vehicles(model,x,y,z,angle,locked) VALUES(%d,%.2f,-1654,13.5,180,1);",models[i],2430.0+i*7.0); SQL(q);
         }
     }
-    new DBResult:r=DB_ExecuteQuery(Database,"SELECT * FROM vehicles WHERE destroyed=0 ORDER BY id LIMIT 128;");
+    if(!SeedTunableCars()) return 0;
+    new DBResult:r=DB_ExecuteQuery(Database,"SELECT * FROM vehicles WHERE destroyed=0 AND id NOT IN(SELECT vehicle_id FROM vehicle_garage WHERE parked=1) ORDER BY id LIMIT 128;");
     for(new i,n=DB_GetRowCount(r);i<n;i++) {
         new model=DB_GetFieldIntByName(r,"model");
         new v=CreateVehicle(model,DB_GetFieldFloatByName(r,"x"),DB_GetFieldFloatByName(r,"y"),DB_GetFieldFloatByName(r,"z"),DB_GetFieldFloatByName(r,"angle"),-1,-1,-1);
@@ -25,7 +26,7 @@ stock LoadVehicles() {
         }
         DB_SelectNextRow(r);
     }
-    DB_FreeResultSet(r);
+    DB_FreeResultSet(r);return 1;
 }
 stock bool:SnapshotVehicle(v) {
     new Float:x,Float:y,Float:z,Float:a;
@@ -35,7 +36,7 @@ stock bool:SnapshotVehicle(v) {
     format(q,sizeof q,"UPDATE vehicles SET x=%.5f,y=%.5f,z=%.5f,angle=%.4f,health=%.3f,fuel=%.5f,engine=%.5f,battery=%.5f,tyres=%.5f,armour_level=%d,locked=%d,destroyed=%d,revision=revision+1,updated_at=CAST((julianday('now')-2440587.5)*86400 AS INTEGER) WHERE id=%d AND revision=%d;",x,y,z,a,VHealth[v],VFuel[v],VEngine[v],VBattery[v],VTyres[v],VArmour[v],_:VLocked[v],_:VDead[v],VehicleID[v],VRevision[v]);
     if(!SQL(q)) return false;
     if(Scalar("SELECT changes();")!=1) { FailClosed("Vehicle revision conflict"); return false; }
-    return true;
+    return StageVehicleOdometer(v)!=0;
 }
 stock bool:SaveVehicle(v) {
     if(!Healthy || !SQL("BEGIN IMMEDIATE;")) return false;
@@ -44,15 +45,16 @@ stock bool:SaveVehicle(v) {
 }
 stock NearestVehicle(playerid) {
     if(GetPlayerInterior(playerid)!=0 || GetPlayerVirtualWorld(playerid)!=0) return INVALID_VEHICLE_ID;
+    new best=INVALID_VEHICLE_ID;new Float:nearest=25.0,Float:px,Float:py,Float:pz;GetPlayerPos(playerid,px,py,pz);
     for(new v=1;v<MAX_VEHICLES;v++) if(VehicleID[v] && !VDead[v]) {
-        new Float:x,Float:y,Float:z; GetVehiclePos(v,x,y,z);
-        if(IsPlayerInRangeOfPoint(playerid,5.0,x,y,z)) return v;
+        new Float:x,Float:y,Float:z;GetVehiclePos(v,x,y,z);new Float:d=(x-px)*(x-px)+(y-py)*(y-py)+(z-pz)*(z-pz);
+        if(d<nearest) {nearest=d;best=v;}
     }
-    return INVALID_VEHICLE_ID;
+    return best;
 }
 stock bool:Transfer(playerid,bool:vehicle,target,item,count,bool:take) {
     if(item<0 || item>=ITEMS || count<1 || count>80) return false;
-    if(vehicle && (target<=0 || target>=MAX_VEHICLES || !VehicleID[target] || VDead[target] || (VLocked[target] && VOwner[target]!=Account[playerid]))) return false;
+    if(vehicle && (target<=0 || target>=MAX_VEHICLES || !VehicleID[target] || VDead[target] || !CarAccess(playerid,target) || VehicleInWorkshop(target))) return false;
     if(!BeginPlayer(playerid)) return false;
     new table[20],column[20],id,capacity;
     if(vehicle) { table="vehicle_cargo"; column="vehicle_id"; id=VehicleID[target]; capacity=VehicleCapacity(target); }
@@ -75,34 +77,29 @@ stock bool:Transfer(playerid,bool:vehicle,target,item,count,bool:take) {
 }
 stock bool:VehicleAction(playerid,v,const action[]) {
     if(v==INVALID_VEHICLE_ID || !VehicleID[v] || VDead[v]) return false;
-    if(VLocked[v] && VOwner[v]!=Account[playerid]) return false;
+    if(!CarAccess(playerid,v) || VehicleInWorkshop(v)) return false;
     new Float:vx,Float:vy,Float:vz; GetVehicleVelocity(v,vx,vy,vz);
     if(vx*vx+vy*vy+vz*vz>0.04) return false;
     if(!BeginPlayer(playerid)) return false;
     if(!SnapshotVehicle(v)) return Rollback();
-    new q[400],kind;
+    new q[400],kind;new Float:fill=RefuelAmount(v);
     if(!strcmp(action,"claim",true)) {
-        if(VOwner[v] || Cash[playerid]<200) return Rollback();
-        format(q,sizeof q,"UPDATE vehicles SET owner_id=%d WHERE id=%d AND owner_id IS NULL;",Account[playerid],VehicleID[v]);
-        if(!SQL(q) || Scalar("SELECT changes();")!=1) return Rollback();
-        format(q,sizeof q,"UPDATE characters SET cash=cash-200 WHERE account_id=%d AND cash>=200;",Account[playerid]);
-        if(!SQL(q) || Scalar("SELECT changes();")!=1) return Rollback(); kind=1;
+        return Rollback();
     } else if(!strcmp(action,"refuel",true)) {
         if(VFuel[v]>=100.0 || !Spend(playerid,4,1)) return Rollback();
-        format(q,sizeof q,"UPDATE vehicles SET fuel=MIN(100,fuel+25) WHERE id=%d;",VehicleID[v]);
+        format(q,sizeof q,"UPDATE vehicles SET fuel=MIN(100,fuel+%.5f) WHERE id=%d;",fill,VehicleID[v]);
         if(!SQL(q)) return Rollback(); kind=2;
     } else if(!strcmp(action,"repair",true)) {
         if(ItemQty(playerid,8)<1 || !Spend(playerid,7,2) || !Spend(playerid,6,1)) return Rollback();
         format(q,sizeof q,"UPDATE vehicles SET health=1000,engine=100,battery=100,tyres=100 WHERE id=%d;",VehicleID[v]); if(!SQL(q)) return Rollback(); kind=3;
     } else if(!strcmp(action,"lock",true)) {
-        if(VOwner[v]!=Account[playerid]) return Rollback();
+        if(!HasCarKey(playerid,v)) return Rollback();
         format(q,sizeof q,"UPDATE vehicles SET locked=%d WHERE id=%d;",!VLocked[v],VehicleID[v]); if(!SQL(q)) return Rollback(); kind=4;
     } else return Rollback();
     if(kind==3 && !StageXP(playerid,1,15)) return Rollback();
     if(!CommitPlayer(playerid,"vehicle_action")) return false;
     VRevision[v]++;
-    if(kind==1) { VOwner[v]=Account[playerid]; Cash[playerid]-=200; GivePlayerMoney(playerid,-200); }
-    if(kind==2) { VFuel[v]+=25.0; if(VFuel[v]>100.0) VFuel[v]=100.0; }
+    if(kind==2) { VFuel[v]+=fill; if(VFuel[v]>100.0) VFuel[v]=100.0; }
     if(kind==3) { AcceptXP(playerid,1,15); VHealth[v]=1000.0; VEngine[v]=100.0; VBattery[v]=100.0; VTyres[v]=100.0; RepairVehicle(v); SetVehicleHealth(v,1000.0); }
     if(kind==4) { VLocked[v]=!VLocked[v]; SetVehicleParamsEx(v,0,0,0,VLocked[v],0,0,0); }
     return true;
@@ -111,7 +108,7 @@ stock bool:VehicleAction(playerid,v,const action[]) {
 stock RepairTime(playerid) { new duration=6000-480*SkillLevel(playerid,1);return Role[playerid]==2 ? duration*3/4:duration; }
 stock bool:PrepareRepair(playerid,v) {
     if(RepairTarget[playerid] || v==INVALID_VEHICLE_ID || GetPlayerState(playerid)!=PLAYER_STATE_ONFOOT || VDead[v]) return false;
-    if(ItemQty(playerid,8)<1 || ItemQty(playerid,7)<2 || ItemQty(playerid,6)<1 || (VLocked[v] && VOwner[v]!=Account[playerid])) return false;
+    if(ItemQty(playerid,8)<1 || ItemQty(playerid,7)<2 || ItemQty(playerid,6)<1 || (!CarAccess(playerid,v) || VehicleInWorkshop(v))) return false;
     RepairTarget[playerid]=v; RepairStable[playerid]=VehicleID[v]; RepairStarted[playerid]=GetTickCount(); RepairDuration[playerid]=RepairTime(playerid);
     SendClientMessage(playerid,COLOR,"Repair started. Stay on foot within 5m; damage or entering a vehicle cancels. Materials are spent only on success."); return true;
 }

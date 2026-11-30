@@ -59,7 +59,7 @@ stock CampaignRestartTest() {
     Test(EvacState==3 && Scalar("SELECT count(*) FROM evac_members WHERE rewarded=1;")==2,"evacuated members cannot collect reward again after restart");
     Test(BatteryCount(p)==2,"battery charges survive restart");
     new q[220];format(q,sizeof q,"SELECT CAST(sum(charge) AS INTEGER) FROM battery_packs WHERE account_id=%d;",Account[p]);Test(Scalar(q)==200,"battery energy remains exact after restart");Test(VMods[1][0] && VMods[1][1] && VMods[1][2],"all vehicle modifications survive restart");
-    Test(Scalar("SELECT count(*) FROM world_traces WHERE kind=0 AND claimed_by IS NOT NULL;")==1,"claimed backpack remains claimed after restart");
+    Test(Scalar("SELECT count(*) FROM world_traces WHERE kind=0 AND owner_id=(SELECT id FROM accounts WHERE name='__campaign') AND claimed_by IS NOT NULL;")==1,"claimed backpack remains claimed after restart");
 }
 stock CampaignMidPrepare() {
     new q[450];Test(SQL("BEGIN IMMEDIATE;"),"midpoint begin");

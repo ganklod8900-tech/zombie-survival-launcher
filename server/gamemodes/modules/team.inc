@@ -39,7 +39,7 @@ stock bool:CarryPlayer(helper,target,bool:load=false) {
     if(!TeamNear(helper,target) || DownUntil[helper] || DownUntil[target]<=gettime() || GetPlayerState(helper)!=PLAYER_STATE_ONFOOT || (CarriedBy[target]!=INVALID_PLAYER_ID && CarriedBy[target]!=helper)) return false;
     for(new p;p<MAX_PLAYERS;p++) if(p!=target && CarriedBy[p]==helper) return false;
     if(!load) {if(GetPlayerState(target)!=PLAYER_STATE_ONFOOT) return false;CarriedBy[target]=helper;return true;}
-    new v=NearestVehicle(helper);if(v==INVALID_VEHICLE_ID || VDead[v] || (VLocked[v] && VOwner[v]!=Account[helper])) return false;
+    new v=NearestVehicle(helper);if(v==INVALID_VEHICLE_ID || VDead[v] || !CarAccess(helper,v)) return false;
     new Float:x,Float:y,Float:z;GetVehicleVelocity(v,x,y,z);if(x*x+y*y+z*z>0.01) return false;
     for(new seat=1,seats=GetVehicleSeats(GetVehicleModel(v));seat<=seats && seat<=7;seat++) {
         new bool:used=false;
@@ -67,6 +67,6 @@ stock bool:DeathConsequences(playerid,bool:record=false,Float:deathX=0.0,Float:d
     if(!BeginPlayer(playerid)) return false;
     new q[256];format(q,sizeof q,"UPDATE characters SET cash=cash-%d WHERE account_id=%d;",loss,Account[playerid]);if(!SQL(q)) return Rollback();
     if(record) {if(!StageDeathTrace(playerid,deathX,deathY,deathZ)) return Rollback();}
-    else if(DeathBag) {format(q,sizeof q,"DELETE FROM inventory WHERE account_id=%d;",Account[playerid]);if(!SQL(q)) return Rollback();format(q,sizeof q,"DELETE FROM battery_packs WHERE account_id=%d;",Account[playerid]);if(!SQL(q)) return Rollback();}
+    else if(DeathBag) {format(q,sizeof q,"DELETE FROM lockpick_tools WHERE account_id=%d;",Account[playerid]);if(!SQL(q)) return Rollback();format(q,sizeof q,"DELETE FROM inventory WHERE account_id=%d;",Account[playerid]);if(!SQL(q)) return Rollback();format(q,sizeof q,"DELETE FROM battery_packs WHERE account_id=%d;",Account[playerid]);if(!SQL(q)) return Rollback();}
     new details[96];format(details,sizeof details,"cash_lost=%d;bag_lost=%d",loss,DeathBag);if(!CommitPlayer(playerid,"death",details)) return Rollback();Cash[playerid]-=loss;return true;
 }

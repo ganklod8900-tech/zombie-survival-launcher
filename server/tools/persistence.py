@@ -15,11 +15,11 @@ def initialize(path=DB,lock_held=False):
     c=connect(path)
     try:
         version=c.execute('PRAGMA user_version').fetchone()[0]
-        if version>4: raise ValueError(f'Unsupported future schema {version}; do not downgrade')
-        if version in (1,2,3) and not lock_held:
+        if version>5: raise ValueError(f'Unsupported future schema {version}; do not downgrade')
+        if version in (1,2,3,4) and not lock_held:
             c.close()
             with server_lock(path): return initialize(path,lock_held=True)
-        if version in (1,2,3): backup(path,directory=Path(path).parent/'before-migration',retain=12)
+        if version in (1,2,3,4): backup(path,directory=Path(path).parent/'before-migration',retain=12)
         c.executescript('BEGIN IMMEDIATE;\n'+(ROOT/'schema.sql').read_text()+'\nCOMMIT;')
         check_connection(c)
     finally: c.close()
@@ -30,7 +30,7 @@ def check_connection(c):
     result=c.execute('PRAGMA integrity_check').fetchall()
     if result!=[('ok',)]: raise ValueError(f'Database integrity: {result}')
     if c.execute('PRAGMA foreign_key_check').fetchall(): raise ValueError('Broken foreign keys')
-    if c.execute('PRAGMA user_version').fetchone()[0] not in (1,2,3,4): raise ValueError('Unsupported schema')
+    if c.execute('PRAGMA user_version').fetchone()[0] not in (1,2,3,4,5): raise ValueError('Unsupported schema')
 
 def check(path=DB):
     c=sqlite3.connect(Path(path).resolve().as_uri()+'?mode=ro',uri=True)
@@ -156,5 +156,16 @@ def set_world_rule(name,value,path=DB):
                 c.execute('BEGIN IMMEDIATE')
                 c.execute(f'UPDATE world_rules SET {name}=? WHERE id=1',(value,))
                 c.execute("INSERT INTO events(action,payload) VALUES('world_rule',?)",(f'{name}={value}',))
+        finally:c.close()
+        return snapshot
+
+def set_handling_assist(value,path=DB):
+    if type(value) is not int or value not in (0,1):raise ValueError('handling assist must be 0 or 1')
+    with server_lock(path):
+        initialize(path,lock_held=True);snapshot=backup(path);c=connect(path)
+        try:
+            with c:
+                c.execute("UPDATE world_state SET value=? WHERE key='tuning_assist'",(str(value),))
+                c.execute("INSERT INTO events(action,payload) VALUES('handling_assist',?)",(str(value),))
         finally:c.close()
         return snapshot

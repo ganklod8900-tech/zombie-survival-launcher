@@ -4,6 +4,7 @@ new bool:ZCredited[ZCOUNT];
 new Seconds;
 stock Hurt(playerid,Float:amount,bool:physical=false) {
     if(DownUntil[playerid]) return 0;
+    CarJob[playerid]=0;
     AidTarget[playerid]=INVALID_PLAYER_ID;DropCarried(playerid);
     Search[playerid]=-1; RepairTarget[playerid]=0;
     if(physical && Armour[playerid]>0.0) { new Float:used=amount<Armour[playerid] ? amount:Armour[playerid]; Armour[playerid]-=used; amount-=used; }
@@ -66,7 +67,9 @@ public Tick() {
     for(new p;p<MAX_PLAYERS;p++) {
         if(IsPlayerConnected(p) && !IsPlayerNPC(p) && !Auth[p] && gettime()-Joined[p]>60) Kick(p);
         if(!Auth[p] || !Spawned[p]) continue;
+        if(WVehicle[p]) continue;
         Capture(p);
+        TickCarJob(p);
         if(!TickTeam(p)) continue;
         TickRepair(p);
         new Float:needRate=NeedsRate(p);
@@ -85,8 +88,9 @@ public Tick() {
             new v=GetPlayerVehicleID(p);
             if(VehicleID[v] && !VDead[v]) {
                 new engine,lights,alarm,doors,bonnet,boot,objective; GetVehicleParamsEx(v,engine,lights,alarm,doors,bonnet,boot,objective);
+                if(!CanDriveCar(p,v)) {SetVehicleParamsEx(v,0,lights,alarm,doors,bonnet,boot,objective);RemovePlayerFromVehicle(p);continue;}
                 if(engine==1) {
-                    VFuel[v]-=100.0/2100.0; VBattery[v]-=0.025; VEngine[v]-=VMods[v][1] ? 0.003:0.01;
+                    VFuel[v]-=100.0/2100.0*TuneFuelRate(v); VBattery[v]-=0.025; VEngine[v]-=(VMods[v][1] ? 0.003:0.01)*(1.0+0.1*VTune[v][3]);
                     if(VFuel[v]<0.0) VFuel[v]=0.0; if(VBattery[v]<0.0) VBattery[v]=0.0; if(VEngine[v]<0.0) VEngine[v]=0.0;
                     if(VFuel[v]<=0.0 || VBattery[v]<=0.0 || VEngine[v]<=0.0) SetVehicleParamsEx(v,0,lights,alarm,doors,bonnet,boot,objective);
                 }
@@ -94,6 +98,7 @@ public Tick() {
         }
     }
     TickNoise();TickHordes();
+    for(new p;p<MAX_PLAYERS;p++) if(Auth[p]) for(new v=1;v<MAX_VEHICLES;v++) if(VehicleID[v] && !VDead[v]) SetVehicleParamsForPlayer(v,p,0,HasCarKey(p,v) ? 0:_:VLocked[v]);
     if(Seconds%5==0) {TickClimate();TickFacilities();TickWorldEvents();TickDistricts(gettime());AdvanceRadio(gettime());TickEvacuation();TickTraces(Seconds);}
     if(Seconds%5==0) { SQL("UPDATE bases SET fuel=MAX(0,fuel-0.27777778),power=CASE WHEN fuel<=0.27777778 THEN 0 ELSE power END WHERE power=1;"); RefreshGenerators(); }
     return 1;
@@ -101,8 +106,8 @@ public Tick() {
 forward Checkpoint();
 public Checkpoint() {
     if(!Healthy) return 0;
-    for(new p;p<MAX_PLAYERS;p++) if(Auth[p]) if(!SavePlayer(p)) return 0;
-    for(new v=1;v<MAX_VEHICLES;v++) if(VehicleID[v]) if(!SaveVehicle(v)) return 0;
+    for(new p;p<MAX_PLAYERS;p++) if(Auth[p] && !WVehicle[p]) if(!SavePlayer(p)) return 0;
+    for(new v=1;v<MAX_VEHICLES;v++) if(VehicleID[v] && !VehicleInWorkshop(v)) if(!SaveVehicle(v)) return 0;
     return 1;
 }
 public OnNPCDeath(npcid,killerid,WEAPON:reason) {

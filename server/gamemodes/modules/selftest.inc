@@ -16,6 +16,7 @@ stock SelfTest() {
     new v=1; while(v<MAX_VEHICLES && !VehicleID[v]) v++;
     Test(v<MAX_VEHICLES,"persistent vehicle creation");
     if(v<MAX_VEHICLES) {
+        VLocked[v]=false; // Existing cargo fixtures exercise transfers, not lock picking.
         Test(Transfer(p,true,v,0,3,false),"atomic deposit");
         Test(ItemQty(p,0)==2,"deposit debits inventory");
         Test(!Transfer(p,true,v,0,4,true),"underflow rollback");
@@ -36,7 +37,7 @@ stock SelfTest() {
     Test(Loot(p,0),"loot transaction");
     Test(!Loot(p,0),"shared cooldown prevents duplicate loot");
     Auth[p]=false;
-    AdvancedTest();CoopSelfTest();CampaignTest();
+    AdvancedTest();CoopSelfTest();CampaignTest();MotorTest();
     printf("SELFTEST COMPLETE healthy=%d",_:Healthy);
 }
 
@@ -49,7 +50,7 @@ stock RestartTest() {
     Test(ItemQty(p,0)==5 && ItemQty(p,2)==2,"restart inventory persistence");
     Test(Scalar("SELECT CAST(fuel AS INTEGER) FROM vehicles WHERE id=1;")==42,"restart stable car and fuel");
     Test(Scalar("SELECT available_at FROM world_loot WHERE site_id=0;")>gettime(),"restart shared loot cooldown");
-    AdvancedRestartTest();CoopRestartTest();CampaignRestartTest();
+    AdvancedRestartTest();CoopRestartTest();CampaignRestartTest();MotorRestartTest();
     printf("RESTART COMPLETE healthy=%d",_:Healthy);
 }
 stock CrashProbe() {
@@ -66,6 +67,8 @@ stock CrashProbe() {
     SQL("UPDATE character_coop SET role=0;"); SQL("UPDATE facilities SET stored=4;");
     SQL("UPDATE districts SET powered=0,threat=10,defense=0;");SQL("DELETE FROM radio_claims;");SQL("UPDATE radio_job SET phase=0;");
     SQL("UPDATE evac_members SET rewarded=0;");SQL("UPDATE battery_packs SET charge=0;");SQL("UPDATE world_traces SET claimed_by=NULL;");
+    SQL("UPDATE vehicle_keys SET epoch=epoch+500;");SQL("DELETE FROM vehicle_components;");
+    SQL("UPDATE vehicle_tuning SET colour1=99;");SQL("UPDATE vehicle_garage SET parked=1;");SQL("UPDATE lockpick_tools SET qty=0;");
     Healthy=false; Auth[p]=false;
     print("CRASH_READY: uncommitted transfer must roll back after SIGKILL");
 }

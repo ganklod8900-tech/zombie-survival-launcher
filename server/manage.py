@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 import argparse,json,secrets
 from pathlib import Path
-from tools.persistence import ROOT,DB,initialize,add_player,check,backup,restore,connect,rotate_token,world_rules,set_world_rule
+from tools.persistence import ROOT,DB,initialize,add_player,check,backup,restore,connect,rotate_token,world_rules,set_world_rule,set_handling_assist
 p=argparse.ArgumentParser(description='Private co-op account and save administration')
 p.add_argument('--db',type=Path,default=DB)
 s=p.add_subparsers(dest='command',required=True)
@@ -12,9 +12,12 @@ a=s.add_parser('import-legacy'); a.add_argument('name'); a.add_argument('directo
 a=s.add_parser('restore'); a.add_argument('backup',type=Path)
 a=s.add_parser('world'); a.add_argument('operation',nargs='?',default='show',choices=('show','set')); a.add_argument('setting',nargs='?'); a.add_argument('value',nargs='?',type=int)
 a=s.add_parser('audit'); a.add_argument('--limit',type=int,default=50)
+a=s.add_parser('handling'); a.add_argument('value',type=int,choices=(0,1))
 a=p.parse_args()
 try:
-    if a.command=='world':
+    if a.command=='handling':
+        print('Handling setting saved; backup:',set_handling_assist(a.value,a.db))
+    elif a.command=='world':
         if a.operation=='show': print(json.dumps(world_rules(a.db),indent=2))
         else:
             snapshot=set_world_rule(a.setting,a.value,a.db)

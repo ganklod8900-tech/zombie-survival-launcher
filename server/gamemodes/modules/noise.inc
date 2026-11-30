@@ -1,6 +1,5 @@
 #define NOISE_SLOTS 32
 new NoiseUntil[NOISE_SLOTS],NoiseSource[NOISE_SLOTS],Float:NoisePos[NOISE_SLOTS][3],Float:NoiseRadius[NOISE_SLOTS];
-new AlarmUntil[MAX_VEHICLES];
 new LureObject[MAX_PLAYERS],LureUntil[MAX_PLAYERS],LureAfter[MAX_PLAYERS];
 stock EmitNoise(source,Float:x,Float:y,Float:z,Float:radius,seconds) {
     DistrictNoise(x,y,z,radius);
@@ -56,7 +55,7 @@ public OnPlayerWeaponShot(playerid,WEAPON:weaponid,BULLET_HIT_TYPE:hittype,hitid
 
 stock bool:ToggleAlarm(playerid) {
     if(DownUntil[playerid] || GetPlayerInterior(playerid)!=0 || GetPlayerVirtualWorld(playerid)!=0) return false;
-    new v=NearestVehicle(playerid);if(v==INVALID_VEHICLE_ID || VDead[v] || (VLocked[v] && VOwner[v]!=Account[playerid])) return false;
+    new v=NearestVehicle(playerid);if(v==INVALID_VEHICLE_ID || VDead[v] || (!HasCarKey(playerid,v) || VehicleInWorkshop(v))) return false;
     new engine,lights,alarm,doors,bonnet,boot,objective;GetVehicleParamsEx(v,engine,lights,alarm,doors,bonnet,boot,objective);alarm=alarm==1 ? 0:1;
     SetVehicleParamsEx(v,engine,lights,alarm,doors,bonnet,boot,objective);AlarmUntil[v]=alarm ? gettime()+45:0;return true;
 }

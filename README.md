@@ -1,3 +1,7 @@
+# Обновление v0.6.0
+
+Постоянные машины, взлом, изготовление ключей, гараж и мастерская тюнинга: [инструкция](server/V0_6_RU.md). [Скачать сборку](https://github.com/ganklod8900-tech/zombie-survival-launcher/releases/latest).
+
 # Обновление v0.5.0
 
 Районы, радио, эвакуация, особые заражённые, развитие машин и следы вылазок: [команды и обновление](server/V0_5_RU.md). [Игровой прогон, требующий реальных клиентов](server/PLAYTEST_RU.md). [Скачать сборку](https://github.com/ganklod8900-tech/zombie-survival-launcher/releases/latest).

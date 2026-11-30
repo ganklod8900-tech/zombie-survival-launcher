@@ -108,7 +108,7 @@ class PersistenceTests(unittest.TestCase):
         c.commit();c.close()
         initialize(old);check(old)
         c=connect(old)
-        self.assertEqual(c.execute('PRAGMA user_version').fetchone()[0],4)
+        self.assertEqual(c.execute('PRAGMA user_version').fetchone()[0],5)
         self.assertEqual(c.execute('SELECT cash,health FROM characters').fetchone(),(1234,73))
         self.assertEqual(c.execute('SELECT qty FROM vehicle_cargo').fetchone()[0],3)
         self.assertEqual(c.execute('SELECT bleeding,fracture FROM character_wounds').fetchone(),(0,0));c.close()

@@ -41,7 +41,20 @@ stock bool:Storage_Migrate() {
     if (!SQL("CREATE TABLE IF NOT EXISTS world_traces(id INTEGER PRIMARY KEY AUTOINCREMENT,kind INTEGER NOT NULL CHECK(kind BETWEEN 0 AND 3),owner_id INTEGER NOT NULL REFERENCES accounts(id),x REAL NOT NULL,y REAL NOT NULL,z REAL NOT NULL,code INTEGER NOT NULL DEFAULT 0,expires INTEGER NOT NULL,claimed_by INTEGER REFERENCES accounts(id));")) return Rollback();
     if (!SQL("CREATE TABLE IF NOT EXISTS trace_items(trace_id INTEGER NOT NULL REFERENCES world_traces(id) ON DELETE CASCADE,item INTEGER NOT NULL CHECK(item BETWEEN 0 AND 11),qty INTEGER NOT NULL CHECK(qty>0),PRIMARY KEY(trace_id,item));")) return Rollback();
     if (!SQL("CREATE TABLE IF NOT EXISTS trace_batteries(id INTEGER PRIMARY KEY AUTOINCREMENT,trace_id INTEGER NOT NULL REFERENCES world_traces(id) ON DELETE CASCADE,charge REAL NOT NULL CHECK(charge BETWEEN 0 AND 100));")) return Rollback();
-    if (!SQL("PRAGMA user_version=4;")) return Rollback();
+    if (!SQL("CREATE TABLE IF NOT EXISTS vehicle_security(vehicle_id INTEGER PRIMARY KEY REFERENCES vehicles(id) ON DELETE CASCADE,epoch INTEGER NOT NULL DEFAULT 1 CHECK(epoch>0),rebuilt INTEGER NOT NULL DEFAULT 0 CHECK(rebuilt IN(0,1)),broken INTEGER NOT NULL DEFAULT 0 CHECK(broken IN(0,1)));")) return Rollback();
+    if (!SQL("INSERT OR IGNORE INTO vehicle_security(vehicle_id,rebuilt) SELECT id,CASE WHEN owner_id IS NULL THEN 0 ELSE 1 END FROM vehicles;")) return Rollback();
+    if (!SQL("CREATE TABLE IF NOT EXISTS vehicle_keys(vehicle_id INTEGER NOT NULL REFERENCES vehicles(id) ON DELETE CASCADE,account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,epoch INTEGER NOT NULL CHECK(epoch>0),PRIMARY KEY(vehicle_id,account_id));")) return Rollback();
+    if (!SQL("INSERT OR IGNORE INTO vehicle_keys SELECT vehicles.id,owner_id,epoch FROM vehicles JOIN vehicle_security ON vehicle_security.vehicle_id=vehicles.id WHERE owner_id IS NOT NULL;")) return Rollback();
+    if (!SQL("UPDATE vehicles SET locked=1 WHERE owner_id IS NULL AND id IN(SELECT vehicle_id FROM vehicle_security WHERE rebuilt=0 AND broken=0);")) return Rollback();
+    if (!SQL("CREATE TABLE IF NOT EXISTS lockpick_tools(account_id INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,qty INTEGER NOT NULL DEFAULT 0 CHECK(qty BETWEEN 0 AND 5));")) return Rollback();
+    if (!SQL("CREATE TABLE IF NOT EXISTS vehicle_garage(vehicle_id INTEGER PRIMARY KEY REFERENCES vehicles(id) ON DELETE CASCADE,parked INTEGER NOT NULL DEFAULT 0 CHECK(parked IN(0,1)));")) return Rollback();
+    if (!SQL("INSERT OR IGNORE INTO vehicle_garage(vehicle_id) SELECT id FROM vehicles;")) return Rollback();
+    if (!SQL("CREATE TABLE IF NOT EXISTS vehicle_tuning(vehicle_id INTEGER PRIMARY KEY REFERENCES vehicles(id) ON DELETE CASCADE,colour1 INTEGER NOT NULL DEFAULT 1 CHECK(colour1 BETWEEN 0 AND 255),colour2 INTEGER NOT NULL DEFAULT 1 CHECK(colour2 BETWEEN 0 AND 255),paintjob INTEGER NOT NULL DEFAULT 3 CHECK(paintjob BETWEEN 0 AND 3),engine INTEGER NOT NULL DEFAULT 0 CHECK(engine BETWEEN 0 AND 3),brakes INTEGER NOT NULL DEFAULT 0 CHECK(brakes BETWEEN 0 AND 3),grip INTEGER NOT NULL DEFAULT 0 CHECK(grip BETWEEN 0 AND 3),tank INTEGER NOT NULL DEFAULT 0 CHECK(tank BETWEEN 0 AND 3),navigation INTEGER NOT NULL DEFAULT 0 CHECK(navigation IN(0,1)),odometer REAL NOT NULL DEFAULT 0 CHECK(odometer>=0));")) return Rollback();
+    if (!SQL("INSERT OR IGNORE INTO vehicle_tuning(vehicle_id) SELECT id FROM vehicles;")) return Rollback();
+    if (!SQL("CREATE TABLE IF NOT EXISTS vehicle_components(vehicle_id INTEGER NOT NULL REFERENCES vehicles(id) ON DELETE CASCADE,slot INTEGER NOT NULL CHECK(slot BETWEEN 0 AND 16),component INTEGER NOT NULL CHECK(component BETWEEN 1000 AND 1193),PRIMARY KEY(vehicle_id,slot));")) return Rollback();
+    if (!SQL("INSERT OR IGNORE INTO world_state(key,value) VALUES('tuning_assist','1'),('vehicle_lots_v6','0');")) return Rollback();
+    if (!SQL("CREATE TABLE IF NOT EXISTS trace_lockpicks(trace_id INTEGER PRIMARY KEY REFERENCES world_traces(id) ON DELETE CASCADE,qty INTEGER NOT NULL CHECK(qty BETWEEN 1 AND 5));")) return Rollback();
+    if (!SQL("PRAGMA user_version=5;")) return Rollback();
     if (!SQL("COMMIT;")) return Rollback();
     return true;
 }
