@@ -1,0 +1,21 @@
+# Private data and signing keys
+*.key
+*.pem
+*.pfx
+.env
+*.sqlite*
+*.server.lock
+restore.pending
+**/backups/
+**/before-restore/
+**/corrupt-*/
+**/__pycache__/
+# Downloaded tools and local builds
+vendor/
+release/
+build/
+*.exe
+server/components/
+server/qawno/
+server/omp-server
+server/log.txt

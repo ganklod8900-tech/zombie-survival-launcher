@@ -1,0 +1,64 @@
+"""Run against the actual pinned open.mp runtime, no GTA client needed.
+The supplied runtime is copied; its original saves are never modified.
+"""
+import argparse,json,os,shutil,sqlite3,subprocess,tempfile,threading,queue,time
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1]
+p=argparse.ArgumentParser()
+p.add_argument('--runtime',type=Path,required=True)
+p.add_argument('--temp-parent',type=Path)
+p.add_argument('--emulator',type=Path)
+p.add_argument('--sysroot',type=Path)
+a=p.parse_args()
+log=[]
+with tempfile.TemporaryDirectory(prefix='zs-integration-',dir=a.temp_parent) as temp:
+    server=Path(temp)
+    shutil.copytree(a.runtime,server,dirs_exist_ok=True,ignore=shutil.ignore_patterns('scriptfiles','logs','qawno','log.txt','core','core.*'))
+    (server/'scriptfiles').mkdir()
+    (server/'gamemodes').mkdir(exist_ok=True)
+    shutil.copy2(ROOT/'gamemodes/zs.amx',server/'gamemodes/zs.amx')
+    cfg=json.loads((ROOT/'config.json').read_text());cfg['network']['port']=17777
+    (server/'config.json').write_text(json.dumps(cfg))
+    cmd=[str(server/('omp-server.exe' if os.name=='nt' else 'omp-server'))]
+    if a.emulator:
+        libs=f'{a.sysroot}/lib32:{a.sysroot}/usr/lib32'
+        cmd=[str(a.emulator),'-L',str(a.sysroot),'-E','LD_LIBRARY_PATH='+libs]+cmd
+    def run(flag,expected):
+        (server/'scriptfiles'/flag).touch()
+        try:
+            result=subprocess.run(cmd,cwd=server,capture_output=True,text=True,timeout=40)
+            out=result.stdout+result.stderr;log.append(out)
+            assert result.returncode==0,out
+            assert expected in out and 'SELFTEST FAIL' not in out and 'STORAGE FAILURE' not in out,out
+        finally:(server/'scriptfiles'/flag).unlink(missing_ok=True)
+    run('selftest.flag','SELFTEST COMPLETE healthy=1')
+    print('PASS actual server: NPC natives, SHA-256 compatibility, cargo, rollback, refuel and player saves')
+    run('restartcheck.flag','RESTART COMPLETE healthy=1')
+    print('PASS actual server: process restart preserves characters, inventory, money, cars and cooldowns')
+    (server/'scriptfiles/crashcheck.flag').touch()
+    child=subprocess.Popen(cmd,cwd=server,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+    lines=queue.Queue()
+    def reader():
+        for line in child.stdout: lines.put(line)
+    thread=threading.Thread(target=reader,daemon=True);thread.start()
+    deadline=time.monotonic()+40;found=False;captured=[]
+    try:
+        while time.monotonic()<deadline:
+            line=lines.get(timeout=max(.1,deadline-time.monotonic()));captured.append(line)
+            if 'CRASH_READY' in line: found=True;break
+        assert found,''.join(captured)
+    finally:
+        child.kill();child.wait(timeout=10);thread.join(timeout=3)
+        (server/'scriptfiles/crashcheck.flag').unlink()
+        log.append(''.join(captured))
+    c=sqlite3.connect(server/'scriptfiles/survival.sqlite')
+    assert c.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
+    assert not c.execute('PRAGMA foreign_key_check').fetchall()
+    account=c.execute("SELECT id FROM accounts WHERE name='__crash'").fetchone()[0]
+    assert c.execute('SELECT qty FROM inventory WHERE account_id=? AND item=0',(account,)).fetchone()[0]==5
+    assert c.execute('SELECT qty FROM base_cargo WHERE base_id=1 AND item=0').fetchone()[0]==5
+    c.close()
+    print('PASS actual server: SIGKILL during an uncommitted transfer rolls back; committed transfer survives')
+    run('restartcheck.flag','RESTART COMPLETE healthy=1')
+    print('PASS actual server: clean recovery after forced termination')
+(ROOT/'tests/last_server_test.txt').write_text('\n'.join(log))

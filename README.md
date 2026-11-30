@@ -1,0 +1,39 @@
+# Zombie Survival Co-op
+
+Windows launcher and open.mp server core for up to 10 human players.
+
+No GTA game files are included. Use your own classic GTA San Andreas copy and the official open.mp client.
+
+## Projects
+
+- `launcher/`: Go Windows GUI, game installation from a local ZIP/installer, official open.mp download, signed server-package updates, Ed25519 release publisher.
+- `server/`: modular Pawn gamemode, transactional SQLite saves, persistent vehicle IDs/cargo, backups, restore and one-time legacy INI import.
+
+## Build launcher
+
+Requires Go 1.27.4 or a compatible newer version.
+
+```sh
+cd launcher
+go test ./...
+GOOS=windows GOARCH=386 CGO_ENABLED=0 go build -trimpath -ldflags="-H windowsgui -s -w" -o ZS-Launcher.exe .
+GOOS=windows GOARCH=386 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o ZS-Publish.exe ./cmd/release
+```
+
+See `launcher/README_RU.txt` and `launcher/UPDATES_RU.md` for player setup and signed release publication. Never upload a private signing key, live database, player tokens or backups.
+
+## Server
+
+The server core is a separate port of the essential mechanics; it does not yet implement every feature of the 30-module single-player pack. See `server/README_RU.md` for the feature matrix, installation and save guarantees.
+
+```sh
+cd server
+python tests/test_persistence.py
+python tests/test_installer.py
+```
+
+Server integration tests ran against the actual pinned open.mp runtime, including process restart and forced termination during an uncommitted transfer. There has not yet been a ten-client GTA playtest. The Windows launcher is cross-compiled and unit-tested; its Windows GUI has not yet been executed here.
+
+## License
+
+Project code: MIT. Separately downloaded open.mp components retain their upstream licenses.
