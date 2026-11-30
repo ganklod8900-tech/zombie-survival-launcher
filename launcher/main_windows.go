@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -126,6 +127,12 @@ func control(class, label string, style uint32, x, y, w, h, id int) uintptr {
 func controlAt(parent uintptr, class, label string, style uint32, x, y, w, h, id int) uintptr {
 	v, _, _ := createWindow.Call(0, up(class), up(label), uintptr(style|0x50000000), uintptr(x), uintptr(y), uintptr(w), uintptr(h), parent, uintptr(id), 0, 0)
 	sendMessage.Call(v, 0x30, bodyFont, 1)
+	if themeReady && parent == hwnd && class == "STATIC" && y >= 198 && y < 570 {
+		cardControls[v] = true
+	}
+	if themeReady && class == "BUTTON" && style&0xF != 3 {
+		themeButton(v)
+	}
 	return v
 }
 func label(s string, x, y, w int) { control("STATIC", s, 0, x, y, w, 24, 0) }
@@ -287,17 +294,7 @@ func command(id int) {
 	}
 	switch id {
 	case chooseID:
-		file := pick("Выбери gta_sa.exe своей классической GTA SA", "GTA San Andreas\x00gta_sa.exe\x00", false)
-		if file != "" {
-			dir := filepath.Dir(file)
-			if e := validateGame(dir); e != nil {
-				errorBox(e)
-				return
-			}
-			setText.Call(gameField, up(dir))
-			persist()
-			status("GTA выбрана. Теперь нажми «Играть» — остальное выполнится автоматически.")
-		}
+		chooseOrInstallGame()
 	case zipID:
 		file := pick("ZIP с твоей полной чистой копией GTA SA", "ZIP-архив\x00*.zip\x00", false)
 		if file == "" {
@@ -405,6 +402,9 @@ func command(id int) {
 	}
 }
 func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
+	if v, handled := themeMessage(h, msg, w, l); handled {
+		return v
+	}
 	switch msg {
 	case 0x400: // DM_GETDEFID for keyboard activation through IsDialogMessage
 		if h == hwnd {
@@ -468,11 +468,18 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 					for _, b := range buttons {
 						user32.NewProc("EnableWindow").Call(b, 1)
 					}
+					if pendingPlay != nil && !closePending {
+						own := *pendingPlay
+						pendingPlay = nil
+						if r.Code == "ok" && r.Game != "" {
+							playSelected(own)
+						}
+					}
 					if closePending {
 						closePending = false
 						if closingServer && r.Code != "ok" {
 							closingServer = false
-							status("Не удалось завершить сервер. Повтори выход после проверки сохранений.")
+							status(r.Text + "\r\nМир остаётся открыт. Можно повторить «Выйти».")
 						} else {
 							closingServer = false
 							requestClose()
@@ -522,6 +529,10 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 	return v
 }
 func main() {
+	if len(os.Args) == 4 && os.Args[1] == "--signal-server" {
+		pid, _ := strconv.Atoi(os.Args[3])
+		os.Exit(runServerSignal(os.Args[2], pid))
+	}
 	if len(os.Args) == 4 && os.Args[1] == "--host-worker" {
 		os.Exit(runNativeWorker(os.Args[2], os.Args[3]))
 	}
@@ -535,8 +546,14 @@ func main() {
 	defer cancel()
 	mutex, _, mutexError := kernel32.NewProc("CreateMutexW").Call(0, 0, up("Local\\ZSCoopLauncher"))
 	if mutexError == syscall.Errno(183) {
-		user32.NewProc("MessageBoxW").Call(0, up("Лаунчер уже открыт."), up("Zombie Survival"), 0x40)
-		return
+		syscall.CloseHandle(syscall.Handle(mutex))
+		if recoverPreviousLauncher() {
+			mutex, _, mutexError = kernel32.NewProc("CreateMutexW").Call(0, 0, up("Local\\ZSCoopLauncher"))
+		}
+		if mutexError == syscall.Errno(183) {
+			user32.NewProc("MessageBoxW").Call(0, up("Лаунчер уже открыт. Закрой прежнее окно. Если оно не может остановить старый сервер, запусти новый EXE с теми же правами Windows."), up("Zombie Survival"), 0x40)
+			return
+		}
 	}
 	defer syscall.CloseHandle(syscall.Handle(mutex))
 	local := os.Getenv("LOCALAPPDATA")
@@ -557,7 +574,7 @@ func main() {
 	if v, _, _ := user32.NewProc("RegisterClassExW").Call(uintptr(unsafe.Pointer(&cls))); v == 0 {
 		return
 	}
-	hwnd, _, _ = createWindow.Call(0, uintptr(unsafe.Pointer(cls.Name)), up("Zombie Survival — Играть"), 0x00CA0000, 100, 0, 750, 700, 0, 0, instance, 0)
+	hwnd, _, _ = createWindow.Call(0, uintptr(unsafe.Pointer(cls.Name)), up("Zombie Survival — Играть"), 0x00CA0000, 100, 0, 950, 830, 0, 0, instance, 0)
 	bodyFont, _, _ = gdi32.NewProc("CreateFontW").Call(integer(-17), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, up("Segoe UI"))
 	defer gdi32.NewProc("DeleteObject").Call(bodyFont)
 	headerFont, _, _ = gdi32.NewProc("CreateFontW").Call(integer(-26), 0, 0, 0, 700, 0, 0, 0, 1, 0, 0, 5, 0, up("Segoe UI"))
@@ -598,6 +615,8 @@ func main() {
 	if preferences.LimitMiB >= 0 && preferences.LimitMiB <= 128 {
 		downloadLimit.Store(int64(preferences.LimitMiB) << 20)
 	}
+	initTheme()
+	defer closeTheme()
 	buildMainScreen(s)
 	user32.NewProc("ShowWindow").Call(hwnd, 1)
 	user32.NewProc("UpdateWindow").Call(hwnd)

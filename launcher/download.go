@@ -109,7 +109,10 @@ func downloadWithLimit(ctx context.Context, url, digest, destination string, lim
 		if e != nil {
 			return e
 		}
-		request.Header.Set("User-Agent", "ZS-Coop-Launcher/0.3.0")
+		request.Header.Set("User-Agent", "ZS-Coop-Launcher/"+launcherVersion)
+		if strings.HasPrefix(url, "https://assets.open.mp/") {
+			request.Header.Set("User-Agent", "Mozilla/5.0 ZS-Coop-Launcher/"+launcherVersion)
+		}
 		request.Header.Set("Accept-Encoding", "identity")
 		if offset > 0 {
 			request.Header.Set("Range", fmt.Sprintf("bytes=%d-", offset))

@@ -10,8 +10,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -19,10 +21,13 @@ type workerEvent struct {
 	State string `json:"state"`
 }
 type workerState struct {
-	Session string `json:"session"`
-	PID     int    `json:"pid"`
-	Ready   bool   `json:"ready"`
-	At      int64  `json:"at"`
+	Session   string `json:"session"`
+	PID       int    `json:"pid"`
+	Ready     bool   `json:"ready"`
+	At        int64  `json:"at"`
+	Version   int    `json:"version,omitempty"`
+	ServerPID int    `json:"server_pid,omitempty"`
+	Stopping  bool   `json:"stopping,omitempty"`
 }
 
 func workerStatePath(root string) string         { return filepath.Join(root, ".zs-worker.json") }
@@ -75,6 +80,18 @@ func runNativeWorker(root, session string) int {
 			return 1
 		}
 	}
+	if e = atomicWrite(serverControlPath(root, "session"), []byte(session)); e != nil {
+		emit("start_error")
+		return 1
+	}
+	defer func() {
+		if b, err := os.ReadFile(serverControlPath(root, "session")); err == nil && string(b) == session {
+			_ = os.Remove(serverControlPath(root, "session"))
+			_ = os.Remove(serverControlPath(root, "stop"))
+		}
+	}()
+	_ = os.Remove(serverControlPath(root, "stop"))
+	_ = os.Remove(serverControlPath(root, "stopped"))
 	command := exec.Command(filepath.Join(root, hostExecutable()))
 	command.Dir = root
 	hideConsole(command)
@@ -95,6 +112,7 @@ func runNativeWorker(root, session string) int {
 		return 1
 	}
 	defer input.Close()
+	var storageFailed atomic.Bool
 	readDone := make(chan struct{})
 	ready := make(chan struct{}, 1)
 	go func() {
@@ -110,6 +128,7 @@ func runNativeWorker(root, session string) int {
 				}
 			}
 			if strings.Contains(line, "ZS STORAGE FAILURE") {
+				storageFailed.Store(true)
 				emit("storage_error")
 			}
 		}
@@ -136,8 +155,10 @@ func runNativeWorker(root, session string) int {
 	poll := time.NewTicker(250 * time.Millisecond)
 	defer poll.Stop()
 	isReady, stopping := false, false
+	var stoppedAt time.Time
+	signalSent := false
 	writeState := func() {
-		b, _ := json.Marshal(workerState{session, os.Getpid(), isReady && !stopping, time.Now().Unix()})
+		b, _ := json.Marshal(workerState{Session: session, PID: os.Getpid(), Ready: isReady && !stopping, At: time.Now().Unix(), Version: 2, ServerPID: command.Process.Pid, Stopping: stopping})
 		_ = atomicWrite(workerStatePath(root), b)
 	}
 	writeState()
@@ -153,8 +174,10 @@ func runNativeWorker(root, session string) int {
 			return
 		}
 		stopping = true
+		stoppedAt = time.Now()
 		writeState()
-		_, _ = io.WriteString(input, "exit\n")
+		_ = atomicWrite(serverControlPath(root, "stop"), []byte(session))
+		_, _ = input.Write(serverConsoleCommand("exit", runtime.GOOS))
 		emit("stopping")
 	}
 	for {
@@ -168,6 +191,12 @@ func runNativeWorker(root, session string) int {
 		case <-stopRequested:
 			requestStop()
 		case <-poll.C:
+			if stopping && !signalSent && runtime.GOOS == "windows" && time.Since(stoppedAt) > 5*time.Second {
+				signalSent = true
+				signalCtx, done := context.WithTimeout(ctx, 3*time.Second)
+				_ = gracefulServerSignal(signalCtx, root, command.Process.Pid)
+				done()
+			}
 			if regular(workerStopPath(root, session)) {
 				requestStop()
 			}
@@ -187,6 +216,10 @@ func runNativeWorker(root, session string) int {
 			done()
 			if err != nil {
 				emit("backup_error")
+				return 1
+			}
+			if storageFailed.Load() {
+				emit("storage_error")
 				return 1
 			}
 			if processErr != nil {
@@ -342,12 +375,26 @@ func (h *HostController) Stop(ctx context.Context) error {
 	h.mu.Unlock()
 	if input != nil {
 		if _, e := io.WriteString(input, "stop\n"); e != nil {
-			return e
+			select {
+			case <-done:
+				return h.stopResult()
+			default:
+			}
+			if s, err := readWorker(root); err == nil {
+				_ = atomicWrite(workerStopPath(root, s.Session), []byte("stop\n"))
+			} else {
+				return e
+			}
 		}
 	} else {
 		s, e := readWorker(root)
 		if e != nil {
-			return errors.New("Сервер уже остановлен")
+			lock, lockErr := acquireHostLock(savePath(root))
+			if lockErr == nil {
+				lock.Close()
+				return h.stopResult()
+			}
+			return errors.New("Сервер удерживает базу, но его состояние недоступно")
 		}
 		if e = atomicWrite(workerStopPath(root, s.Session), []byte("stop\n")); e != nil {
 			return e
@@ -373,13 +420,7 @@ func (h *HostController) Stop(ctx context.Context) error {
 	defer timer.Stop()
 	select {
 	case <-done:
-		h.mu.Lock()
-		e := h.last
-		h.mu.Unlock()
-		if e != nil {
-			return errors.New("Сервер завершился с ошибкой. Проверь журнал и резервные копии")
-		}
-		return nil
+		return h.stopResult()
 	case <-ctx.Done():
 		return ctx.Err()
 	case <-timer.C:
@@ -401,4 +442,13 @@ func (h *HostController) Manage(ctx context.Context, root, action, file string) 
 	default:
 		return errors.New("Неизвестная операция")
 	}
+}
+
+func (h *HostController) stopResult() error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.last != nil {
+		return errors.New("Сервер завершился с ошибкой: проверь log.txt и последнюю резервную копию")
+	}
+	return nil
 }

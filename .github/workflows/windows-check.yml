@@ -1,0 +1,43 @@
+name: Windows launcher and server check
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native-windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      GOARCH: '386'
+      CGO_ENABLED: '0'
+      ZS_WINDOWS_RUNTIME: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with:
+          go-version-file: launcher/go.mod
+          cache-dependency-path: launcher/go.sum
+      - name: Install official Microsoft x86 runtime
+        shell: pwsh
+        run: |
+          $file = Join-Path $env:RUNNER_TEMP 'VC_redist.x86.exe'
+          Invoke-WebRequest 'https://download.visualstudio.microsoft.com/download/pr/78d061c5-9ef3-42ab-98ed-3309d1095dc4/7B0117E6E20E9E349029C000A8A2715A52CF37C15B6BB697B2908E8BC7066CDF/VC_redist.x86.exe' -OutFile $file
+          if ((Get-FileHash $file -Algorithm SHA256).Hash.ToLower() -ne '7b0117e6e20e9e349029c000a8a2715a52cf37c15b6bb697b2908e8bc7066cdf') { throw 'Runtime checksum mismatch' }
+          $p = Start-Process $file -ArgumentList '/install','/quiet','/norestart' -Wait -PassThru
+          if ($p.ExitCode -notin @(0,3010,1638)) { throw "Runtime setup failed: $($p.ExitCode)" }
+      - name: Test real Windows server and saves
+        working-directory: launcher
+        run: go test -v -timeout 8m ./...
+      - name: Build and capture launcher
+        working-directory: launcher
+        shell: pwsh
+        run: |
+          go build -ldflags='-H=windowsgui' -o ZS-UI-check.exe .
+          if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
+          ./../tools/capture_windows.ps1 -Executable (Join-Path $PWD 'ZS-UI-check.exe') -Output (Join-Path $env:RUNNER_TEMP 'launcher.png')
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: windows-launcher-preview
+          path: ${{ runner.temp }}/launcher.png

@@ -9,12 +9,17 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 )
 
 func TestMain(m *testing.M) {
+	if len(os.Args) == 4 && os.Args[1] == "--signal-server" {
+		pid, _ := strconv.Atoi(os.Args[3])
+		os.Exit(runServerSignal(os.Args[2], pid))
+	}
 	if os.Getenv("ZS_FAKE_SERVER") == "1" && filepath.Base(os.Args[0]) == "omp-server" {
 		fmt.Println("ZS READY: fixture")
 		s := bufio.NewScanner(os.Stdin)
@@ -252,7 +257,7 @@ func TestNativeRealServer(t *testing.T) {
 	for _, dir := range []string{"models", "npcmodes", "filterscripts"} {
 		os.MkdirAll(filepath.Join(root, dir), 0700)
 	}
-	wrapper := "#!/bin/sh\nexport LD_LIBRARY_PATH=/workspace/zs-multiplayer/vendor/compat/lib32:/workspace/zs-multiplayer/vendor/compat/usr/lib32\nexec /workspace/zs-multiplayer/vendor/compat/usr/bin/qemu-i386-static -L /workspace/zs-multiplayer/vendor/compat " + runtimeRoot + "/omp-server\n"
+	wrapper := "#!/bin/sh\nexport LD_LIBRARY_PATH=/workspace/zs-multiplayer/vendor/compat/lib32:/workspace/zs-multiplayer/vendor/compat/usr/lib32\nexec /workspace/zs-multiplayer/vendor/compat/usr/bin/qemu-i386-static -L /workspace/zs-multiplayer/vendor/compat " + runtimeRoot + "/omp-server < /dev/null\n"
 	os.WriteFile(filepath.Join(root, "omp-server"), []byte(wrapper), 0700)
 	if e = configureHost(root, 27991, false); e != nil {
 		t.Fatal(e)
@@ -283,6 +288,10 @@ func TestNativeRealServer(t *testing.T) {
 	}
 	if e = checkSave(ctx, savePath(root)); e != nil {
 		t.Fatal(e)
+	}
+	log, _ := os.ReadFile(filepath.Join(root, "log.txt"))
+	if !strings.Contains(string(log), "ZS SHUTDOWN: checkpoint complete") {
+		t.Fatal("console-independent shutdown did not checkpoint")
 	}
 }
 func TestNativeLiveWALSnapshot(t *testing.T) {

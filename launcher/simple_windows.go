@@ -26,29 +26,28 @@ var operationCancel context.CancelFunc
 var closePending, closingServer bool
 
 func buildMainScreen(s Settings) {
-	title := control("STATIC", "ZOMBIE SURVIVAL", 0, 32, 24, 670, 38, 0)
-	sendMessage.Call(title, 0x30, headerFont, 1)
-	serverStatusField = control("STATIC", "Твой мир. Твои машины. До 10 друзей.", 0, 32, 69, 670, 24, 0)
-	gameSummary = control("STATIC", "", 0x8000, 32, 112, 510, 26, 0)
-	button("Выбрать GTA…", 550, 105, 150, 36, chooseID)
-	// Legacy settings remain available to advanced tools, but never clutter the home screen.
+	title := control("STATIC", "ZOMBIE SURVIVAL", 0, 40, 54, 790, 55, 0)
+	sendMessage.Call(title, 0x30, heroFont, 1)
+	serverStatusField = control("STATIC", "Твой мир. Твои машины. До 10 друзей.", 0, 43, 119, 800, 28, 0)
+	gameSummary = control("STATIC", "", 0x8000, 43, 160, 615, 25, 0)
+	button("Установить / выбрать GTA", 667, 151, 238, 36, chooseID)
 	gameField = field(s.Game, 0, 0, 1, false)
 	hostField = field(s.Host, 0, 0, 1, false)
 	portField = field(s.Port, 0, 0, 1, false)
 	passwordField = field("", 0, 0, 1, true)
 	for _, h := range []uintptr{gameField, hostField, portField, passwordField} {
-		user32.NewProc("ShowWindow").Call(h, 0)
+		showControl(h, false)
 	}
-	ownModeButton = control("BUTTON", "МОЙ МИР", 0x10009|0x1000|0x20000, 32, 163, 326, 44, ownModeID)
-	friendModeButton = control("BUTTON", "У ДРУГА", 0x10009|0x1000, 374, 163, 326, 44, friendModeID)
+	ownModeButton = control("BUTTON", "МОЙ МИР", 0x10000, 55, 222, 405, 45, ownModeID)
+	friendModeButton = control("BUTTON", "У ДРУГА", 0x10000, 474, 222, 405, 45, friendModeID)
 	buttons = append(buttons, ownModeButton, friendModeButton)
-	modeTitle = control("STATIC", "", 0, 32, 226, 668, 26, 0)
-	nickLabel := control("STATIC", "Твой ник", 0, 32, 274, 120, 26, 0)
-	nameField = field(s.Name, 155, 269, 270, false)
+	modeTitle = control("STATIC", "", 0, 55, 292, 824, 28, 0)
+	nickLabel := control("STATIC", "Твой ник", 0, 55, 340, 140, 25, 0)
+	nameField = field(s.Name, 200, 335, 330, false)
 	sendMessage.Call(nameField, 0xC5, 24, 0)
 	ownControls = []uintptr{nickLabel, nameField}
-	inviteLabel := control("STATIC", "Вставь приглашение от друга — начинается с ZS1:", 0, 32, 263, 668, 26, 0)
-	invitationField = field("", 32, 292, 668, true)
+	inviteLabel := control("STATIC", "Приглашение от друга · вставь код ZS1:", 0, 55, 327, 824, 25, 0)
+	invitationField = field("", 55, 360, 824, true)
 	sendMessage.Call(invitationField, 0xC5, 4096, 0)
 	friendControls = []uintptr{inviteLabel, invitationField}
 	if i, e := loadInvitation(appDir); e == nil {
@@ -56,20 +55,21 @@ func buildMainScreen(s Settings) {
 			setText.Call(invitationField, up(code))
 		}
 	}
-	playButton = control("BUTTON", "ИГРАТЬ", 0x10001, 32, 347, 668, 68, playID)
+	playButton = control("BUTTON", "ИГРАТЬ", 0x10001, 55, 402, 824, 60, playID)
 	buttons = append(buttons, playButton)
 	sendMessage.Call(playButton, 0x30, headerFont, 1)
-	modeHint = control("STATIC", "", 0, 32, 432, 668, 40, 0)
-	statusField = control("EDIT", "Нажми «Играть». Загрузка файлов и запуск сервера выполнятся автоматически.", 0x00800844, 32, 481, 668, 70, 0)
-	cancelButton = control("BUTTON", "Отменить подготовку", 0x10000, 32, 564, 240, 32, cancelPlayID)
-	user32.NewProc("ShowWindow").Call(cancelButton, 0)
-	button("Пригласить друга…", 32, 609, 240, 36, inviteID)
-	button("Настройки", 284, 609, 155, 36, panelID)
-	button("Помощь", 451, 609, 117, 36, helpID)
-	button("Выйти", 580, 609, 120, 36, exitID)
+	modeHint = control("STATIC", "", 0, 55, 497, 824, 48, 0)
+	statusField = control("EDIT", "Всё готово к выживанию. Нажми «Играть» — компоненты установятся автоматически.", 0x00800844, 40, 615, 860, 72, 0)
+	cancelButton = control("BUTTON", "Отменить загрузку", 0x10000, 40, 694, 230, 32, cancelPlayID)
+	showControl(cancelButton, false)
+	button("Пригласить друга", 40, 738, 255, 36, inviteID)
+	button("Настройки", 309, 738, 180, 36, panelID)
+	button("Помощь", 503, 738, 150, 36, helpID)
+	button("Выйти и сохранить", 667, 738, 233, 36, exitID)
 	setPlayMode(s.PlayMode == "friend")
-	sendMessage.Call(hwnd, 0x401, playID, 0) // default action for Enter
+	sendMessage.Call(hwnd, 0x401, playID, 0)
 }
+
 func setPlayMode(friend bool) {
 	preferences.PlayMode = "own"
 	if friend {
@@ -95,6 +95,11 @@ func setPlayMode(friend bool) {
 	setText.Call(modeTitle, up(title))
 	setText.Call(modeHint, up(hint))
 	updatePlayLabel()
+	probeStatus()
+	user32.NewProc("InvalidateRect").Call(hwnd, 0, 1)
+	for _, h := range []uintptr{ownModeButton, friendModeButton} {
+		user32.NewProc("InvalidateRect").Call(h, 0, 1)
+	}
 	persist()
 }
 func showControl(h uintptr, visible bool) {

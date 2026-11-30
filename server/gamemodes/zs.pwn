@@ -56,6 +56,7 @@ forward bool:CommitPlayer(playerid,const action[],const details[]="");
 #include "modules/coop_selftest.inc"
 #include "modules/campaign_selftest.inc"
 #include "modules/motor_selftest.inc"
+#include "modules/launcher_control.inc"
 main() {}
 public OnGameModeInit() {
     SetGameModeText("Zombie Survival Co-op / 10");
@@ -79,6 +80,7 @@ public OnGameModeInit() {
     LoadBases(); if(!Healthy) { SendRconCommand("exit"); return 0; }
     if(!LoadWorldRules() || !LoadClimate() || !LoadFacilities() || !LoadWorldEvent() || !LoadVehicleMods() || !LoadAllCarSecurity() || !LoadAllTuning() || !LoadDistricts(true) || !LoadRadio() || !LoadEvacuation() || !RefreshTraces(true)) {SendRconCommand("exit");return 0;}
     MarkExpeditions();
+    LauncherControlInit();
     SetTimer("HandlingTick",250,true);
     SetTimer("Tick",1000,true); SetTimer("Checkpoint",15000,true);
     AddPlayerClass(0,2495.0,-1687.0,13.5,0.0,WEAPON_FIST,0,WEAPON_FIST,0,WEAPON_FIST,0);

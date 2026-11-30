@@ -1,0 +1,92 @@
+[
+  {
+    "archive_path": "shared/SAMP/CUSTOM.ide",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "size": 0,
+    "target": "SAMP/CUSTOM.ide"
+  },
+  {
+    "archive_path": "shared/gtaweap3.ttf",
+    "sha256": "086dc4351bf1056d80a73168440ffe4261831bde992e5134902b9bae017dcbe9",
+    "size": 103552,
+    "target": "gtaweap3.ttf"
+  },
+  {
+    "archive_path": "shared/mouse.png",
+    "sha256": "2bbcaf4629f9077bcdf847f912cbe76d20c4428d710bcf76211ead1dccbd08f1",
+    "size": 784,
+    "target": "mouse.png"
+  },
+  {
+    "archive_path": "shared/SAMP/blanktex.txd",
+    "sha256": "724eff1b323771153a172abb35fcf7fbfaa88af7bab906b51181a94e08ef2e67",
+    "size": 33320,
+    "target": "SAMP/blanktex.txd"
+  },
+  {
+    "archive_path": "shared/SAMP/custom.img",
+    "sha256": "20de16a9abe3b2bf6f9fa415d855230a9c5487433b3c77037c2ee84d5f35df38",
+    "size": 8192,
+    "target": "SAMP/custom.img"
+  },
+  {
+    "archive_path": "shared/SAMP/samaps.txd",
+    "sha256": "d7a10e2d6497865377f61061abc13c5b7d1c81f8471410c80191640e04948285",
+    "size": 656040,
+    "target": "SAMP/samaps.txd"
+  },
+  {
+    "archive_path": "shared/SAMP/SAMP.ide",
+    "sha256": "dd66aa822943526dffe0f80af88547615672c9bb6e9f3fcfde6d6f8b860f93f5",
+    "size": 89347,
+    "target": "SAMP/SAMP.ide"
+  },
+  {
+    "archive_path": "shared/SAMP/SAMP.img",
+    "sha256": "7755badde82981616e6cdfe7f4be37ded413979f7c881e35ad63b758ca787d2f",
+    "size": 47261696,
+    "target": "SAMP/SAMP.img"
+  },
+  {
+    "archive_path": "shared/SAMP/SAMP.ipl",
+    "sha256": "a0c31a4593de2ffe6dc734eae06c3794dcec985f53a4e985f6b895789847a26d",
+    "size": 2291,
+    "target": "SAMP/SAMP.ipl"
+  },
+  {
+    "archive_path": "shared/SAMP/SAMPCOL.img",
+    "sha256": "aa6dabfb4b38e3b79949bbb3aa4f90c7e4fd3909feed37335b2d656e73089490",
+    "size": 3305472,
+    "target": "SAMP/SAMPCOL.img"
+  },
+  {
+    "archive_path": "shared/samp.saa",
+    "sha256": "596895c61a70f558a9ad6b9b44cb5c9ac4b374e95ee2266ac9c88585898f8ae7",
+    "size": 2689408,
+    "target": "samp.saa"
+  },
+  {
+    "archive_path": "shared/sampaux3.ttf",
+    "sha256": "3adfe84498e8951e61ece57ad08de21b95d162697517291564ae6ef3a8790c1b",
+    "size": 11544,
+    "target": "sampaux3.ttf"
+  },
+  {
+    "archive_path": "shared/sampgui.png",
+    "sha256": "8bd41399b3ff22b7d497f3f31d39caa67a10e6b91d47bdfbe35e963894c22c4d",
+    "size": 14091,
+    "target": "sampgui.png"
+  },
+  {
+    "archive_path": "0.3.7-R5/samp.dll",
+    "sha256": "b72b5dbe725f81864ca3f78bc7063bda56cc05fc7188af822fa7a754432553a2",
+    "size": 1204224,
+    "target": "samp.dll"
+  },
+  {
+    "archive_path": "shared/bass.dll",
+    "sha256": "3f04620d6627abe5c3b4747faf26603ab7a006c81b2021ab4689bdd7033bb4cd",
+    "size": 92216,
+    "target": "bass.dll"
+  }
+]

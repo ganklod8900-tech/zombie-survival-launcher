@@ -5,9 +5,9 @@ package main
 import (
 	"context"
 	"fmt"
+	"os"
 	"os/exec"
 	"strconv"
-	"time"
 )
 
 func prepareHostUI(ctx context.Context, s Settings) error {
@@ -35,38 +35,20 @@ func preparePlayClient(ctx context.Context, s Settings) error {
 	if e := download(ctx, clientURL, clientSHA, clientFile, func(m string) { post(result{Text: m}) }); e != nil {
 		return e
 	}
-	if ready(s) == nil {
-		return nil
-	}
-	if e := startDetached(exec.Command(clientFile)); e != nil {
+	if e := ensureHostPrerequisites(ctx, s); e != nil {
 		return e
 	}
-	post(result{Text: "Первый запуск: в открывшемся open.mp выбери свою GTA и дождись установки. Я продолжу автоматически.\r\nПапка игры: " + s.Game})
-	timeout, cancel := context.WithTimeout(ctx, 15*time.Minute)
-	defer cancel()
-	if e := waitPrepared(timeout, time.Second, func() bool { return ready(s) == nil }); e != nil {
-		return fmt.Errorf("Настройка игры не завершена: %w. Нажми «Играть», чтобы продолжить", e)
+	if gameProcessRunning() {
+		return fmt.Errorf("Закрой GTA перед установкой или восстановлением клиента, затем нажми «Играть»")
 	}
-	// Require several consecutive checks after setup, so partially written PE files
-	// do not immediately trigger a launch.
-	stable := 0
-	return waitPrepared(timeout, time.Second, func() bool {
-		if ready(s) != nil {
-			stable = 0
-			return false
-		}
-		stable++
-		return stable >= 3
-	})
+	return ensureNativeClient(ctx, s, os.Getenv("LOCALAPPDATA"), cacheRoot(s, appDir), func(m string) { post(result{Text: m}) })
 }
 func quickHost() { playSelected(true) }
 func playSelected(own bool) {
-	if validateGame(settings().Game) != nil {
-		command(chooseID)
-		if validateGame(settings().Game) != nil {
-			return
-		}
+	if !ensureGameChosen(own) {
+		return
 	}
+
 	s := settings()
 	var invitation Invitation
 	if own {

@@ -1,0 +1,32 @@
+param([string]$Executable,[string]$Output)
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Drawing
+Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+public class ZSNativeCapture {
+ [StructLayout(LayoutKind.Sequential)] public struct Rect {public int L,T,R,B;}
+ [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h,out Rect r);
+ [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h,IntPtr dc,uint flags);
+ [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h,uint msg,IntPtr w,IntPtr l);
+}
+'@
+$previous = $env:LOCALAPPDATA
+$env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'ZSVisualProfile'
+New-Item -ItemType Directory -Force $env:LOCALAPPDATA | Out-Null
+$p = Start-Process $Executable -PassThru
+try {
+ for ($i=0;$i -lt 50;$i++) {Start-Sleep -Milliseconds 200;$p.Refresh();if ($p.MainWindowHandle -ne 0) {break}}
+ if ($p.MainWindowHandle -eq 0) {throw 'Launcher window did not appear'}
+ Start-Sleep -Milliseconds 500
+ $rect=New-Object ZSNativeCapture+Rect
+ [ZSNativeCapture]::GetWindowRect($p.MainWindowHandle,[ref]$rect) | Out-Null
+ $bitmap=New-Object System.Drawing.Bitmap ($rect.R-$rect.L),($rect.B-$rect.T)
+ $graphics=[System.Drawing.Graphics]::FromImage($bitmap)
+ $dc=$graphics.GetHdc()
+ try {if (-not [ZSNativeCapture]::PrintWindow($p.MainWindowHandle,$dc,2)) {throw 'PrintWindow failed'}} finally {$graphics.ReleaseHdc($dc)}
+ $bitmap.Save($Output,[System.Drawing.Imaging.ImageFormat]::Png)
+ $graphics.Dispose();$bitmap.Dispose()
+ [ZSNativeCapture]::PostMessage($p.MainWindowHandle,0x10,[IntPtr]::Zero,[IntPtr]::Zero) | Out-Null
+ if (-not $p.WaitForExit(15000)) {throw 'Launcher did not close'}
+} finally {$env:LOCALAPPDATA=$previous;if (-not $p.HasExited) {$p.Kill()}}

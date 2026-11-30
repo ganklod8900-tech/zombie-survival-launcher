@@ -31,3 +31,7 @@ server/tests/last_server_test.txt
 .zs-stop-*
 
 .zs-connection.dat
+
+zs-launcher.session
+zs-launcher.stop
+zs-launcher.stopped

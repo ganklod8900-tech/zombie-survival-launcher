@@ -18,7 +18,7 @@ import (
 	"time"
 )
 
-const launcherVersion = "0.8.1"
+const launcherVersion = "0.9.0"
 
 func cacheRoot(s Settings, base string) string {
 	if s.CacheDir != "" {
@@ -38,7 +38,7 @@ func prepareCache(dir, legacy string) error {
 		return nil
 	}
 	if filepath.Clean(dir) != filepath.Clean(legacy) {
-		for _, n := range []string{"openmp", "releases"} {
+		for _, n := range []string{"openmp", "releases", "client-assets", "server-runtime"} {
 			if _, e := os.Lstat(filepath.Join(dir, n)); !os.IsNotExist(e) {
 				return errors.New("Выбери новую папку кэша без openmp и releases")
 			}
@@ -54,7 +54,7 @@ func clearCache(dir string) error {
 	if e != nil || string(b) != "ZS launcher cache v1\n" {
 		return errors.New("Эта папка не является кэшем лаунчера")
 	}
-	for _, n := range []string{"openmp", "releases"} {
+	for _, n := range []string{"openmp", "releases", "client-assets", "server-runtime"} {
 		scanErr := filepath.WalkDir(filepath.Join(dir, n), func(p string, d os.DirEntry, e error) error {
 			if os.IsNotExist(e) {
 				return nil
@@ -72,7 +72,7 @@ func clearCache(dir string) error {
 			return scanErr
 		}
 	}
-	for _, n := range []string{"openmp", "releases"} {
+	for _, n := range []string{"openmp", "releases", "client-assets", "server-runtime"} {
 		if e = os.RemoveAll(filepath.Join(dir, n)); e != nil {
 			return e
 		}
