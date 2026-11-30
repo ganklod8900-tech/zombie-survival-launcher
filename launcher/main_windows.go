@@ -61,6 +61,7 @@ const helpID = 108
 
 type result struct {
 	Text, Game, News, ServerStatus, Code string
+	Credentials                          string
 	Done                                 bool
 }
 
@@ -418,14 +419,14 @@ func command(id int) {
 		if e := os.WriteFile(file, bundle, 0600); e != nil {
 			errorBox(e)
 		} else {
-			status("Комплект сервера сохранён. Распакуй ZIP и следуй README_RU.md: нужен Python 3.11+, аккаунты создаёт хост.")
+			status("Комплект сервера сохранён. Для простого запуска используй «Свой сервер и играть» или панель этого лаунчера.")
 		}
 	case folderID:
 		if e := shell(appDir); e != nil {
 			errorBox(e)
 		}
 	case helpID:
-		user32.NewProc("MessageBoxW").Call(hwnd, up("1. Выбери свою чистую GTA SA или установи её из локального ZIP/установщика.\n2. Подготовь клиент через официальный open.mp, выбрав ту же папку GTA.\n3. Укажи адрес, порт и ник, созданный хостом.\n4. Пароль сервера введи здесь, личный токен — в игре.\n\nМод работает на сервере. Старые одиночные Lua-моды не устанавливаются. GTA и её лицензия в комплект не входят.\n\nЛаунчер не изменяет gta_sa.exe и не запускает сервер автоматически."), up("Как начать играть"), 0x40)
+		user32.NewProc("MessageBoxW").Call(hwnd, up("1. Выбери свою чистую GTA SA или установи её из локального ZIP/установщика.\n2. Подготовь клиент через официальный open.mp, выбрав ту же папку GTA.\n3. Укажи адрес, порт и ник, созданный хостом.\n4. Пароль сервера введи здесь, личный токен — в игре.\n\nМод работает на сервере. Старые одиночные Lua-моды не устанавливаются. GTA и её лицензия в комплект не входят.\n\nСвой сервер: нажми «Свой сервер и играть». Лаунчер скачает сервер open.mp, создаст аккаунт и сохранения. Python не нужен. Токен появится в панели; введи его в игре. Для друзей добавь аккаунты в панели и включи LAN/VPN. Перед закрытием останови сервер в панели."), up("Как начать играть"), 0x40)
 	}
 }
 func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
@@ -444,6 +445,9 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 				}
 				if r.Code != "" {
 					lastCode = r.Code
+				}
+				if r.Credentials != "" && credentialsField != 0 {
+					setText.Call(credentialsField, up(r.Credentials))
 				}
 				if r.News != "" && newsField != 0 {
 					setText.Call(newsField, up(r.News))
@@ -481,6 +485,7 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 			panel = 0
 			newsField = 0
 			hostStatusField = 0
+			credentialsField = 0
 			return 0
 		}
 		if hostManager.Running() || (busy && hostOperation) {
@@ -501,6 +506,9 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 	return v
 }
 func main() {
+	if len(os.Args) == 4 && os.Args[1] == "--host-worker" {
+		os.Exit(runNativeWorker(os.Args[2], os.Args[3]))
+	}
 	runtime.LockOSThread()
 	ole := syscall.NewLazyDLL("ole32.dll")
 	co, _, _ := ole.NewProc("CoInitializeEx").Call(0, 2)
@@ -533,7 +541,7 @@ func main() {
 	if v, _, _ := user32.NewProc("RegisterClassExW").Call(uintptr(unsafe.Pointer(&cls))); v == 0 {
 		return
 	}
-	hwnd, _, _ = createWindow.Call(0, uintptr(unsafe.Pointer(cls.Name)), up("Zombie Survival v0.6.0 — лаунчер кооператива"), 0x00CA0000, 100, 0, 880, 700, 0, 0, instance, 0)
+	hwnd, _, _ = createWindow.Call(0, uintptr(unsafe.Pointer(cls.Name)), up("Zombie Survival v0.7.0 — лаунчер кооператива"), 0x00CA0000, 100, 0, 880, 700, 0, 0, instance, 0)
 	bodyFont, _, _ = gdi32.NewProc("CreateFontW").Call(integer(-17), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, up("Segoe UI"))
 	defer gdi32.NewProc("DeleteObject").Call(bodyFont)
 	headerFont, _, _ = gdi32.NewProc("CreateFontW").Call(integer(-26), 0, 0, 0, 700, 0, 0, 0, 1, 0, 0, 5, 0, up("Segoe UI"))
@@ -563,6 +571,10 @@ func main() {
 		}
 	}
 
+	if s.HostDir == "" {
+		s.HostDir = filepath.Join(appDir, "Host")
+	}
+	hostManager.SetRoot(s.HostDir)
 	preferences = s
 	if e := prepareCache(cacheRoot(s, appDir), appDir); e != nil {
 		errorBox(e)
@@ -590,7 +602,8 @@ func main() {
 	label("Личный токен введёшь в игре.", 434, 323, 395)
 	button("Установить клиент open.mp", 24, 375, 395, 40, clientID)
 	button("Обновить пакет сервера мода", 435, 375, 398, 40, updateID)
-	playButton = button("ИГРАТЬ — ПОДКЛЮЧИТЬСЯ К СЕРВЕРУ", 24, 430, 809, 46, playID)
+	playButton = button("Подключиться к серверу", 24, 430, 395, 46, playID)
+	button("Свой сервер и играть", 435, 430, 398, 46, quickHostID)
 	statusField = control("EDIT", "Начни с выбора своей GTA SA. Файлы игры не входят в комплект.", 0x00800844, 24, 493, 809, 75, 0)
 	button("Сохранить комплект сервера…", 24, 590, 330, 36, serverID)
 	button("Папка лаунчера", 366, 590, 220, 36, folderID)
@@ -628,11 +641,11 @@ func updatePlayLabel() {
 		return
 	}
 	s := settings()
-	label := "ИГРАТЬ — ПОДКЛЮЧИТЬСЯ К СЕРВЕРУ"
+	label := "Подключиться к серверу"
 	if s.Game == "" {
-		label = "ВЫБРАТЬ GTA И ПОДГОТОВИТЬ ИГРУ"
+		label = "Выбрать GTA"
 	} else if ready(s) != nil {
-		label = "ПОДГОТОВИТЬ КЛИЕНТ ДЛЯ ИГРЫ"
+		label = "Подготовить клиент"
 	}
 	setText.Call(playButton, up(label))
 }

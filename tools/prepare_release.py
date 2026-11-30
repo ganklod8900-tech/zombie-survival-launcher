@@ -24,6 +24,7 @@ with zipfile.ZipFile(launcher/'assets/server.zip','w',zipfile.ZIP_DEFLATED) as z
         name=f.name.lower()
         if not f.is_file() or name.endswith('.key') or '.sqlite' in name or name.endswith('.db'):raise RuntimeError('unsafe or missing release input: '+str(f))
         z.write(f,'zs-multiplayer/'+f.relative_to(server).as_posix())
+shutil.copy2(server/"schema.sql",launcher/"assets/schema.sql")
 out.mkdir(parents=True)
 env={**os.environ,'GOOS':'windows','GOARCH':'386','CGO_ENABLED':'0'}
 subprocess.run([a.go,'build','-trimpath','-ldflags=-H=windowsgui -s -w','-o',str(out/'ZS-Launcher.exe'),'.'],cwd=launcher,env=env,check=True)
@@ -31,12 +32,12 @@ subprocess.run([a.go,'build','-trimpath','-ldflags=-s -w','-o',str(out/'ZS-Publi
 subprocess.run([a.go,'run','./cmd/release','--key',str(key),'--version',a.tag.removeprefix('v'),'--bundle','assets/server.zip','--base-url','https://github.com/ganklod8900-tech/zombie-survival-launcher/releases/download/'+a.tag,'--out',str(out)],cwd=launcher,check=True)
 shutil.copy2(launcher/'server.json',out/'server.json')
 with zipfile.ZipFile(out/'ZS-Launcher-Windows.zip','w',zipfile.ZIP_DEFLATED) as z:
-    for name in ('README_RU.txt','FEATURES_RU.md','UPDATES_RU.md','LICENSE','server.json'):
+    for name in ('README_RU.txt','FEATURES_RU.md','UPDATES_RU.md','THIRD_PARTY_NOTICES.md','THIRD_PARTY_LICENSES.txt','LICENSE','server.json'):
         z.write(launcher/name,'ZS-Launcher/'+name)
     z.write(out/'ZS-Launcher.exe','ZS-Launcher/ZS-Launcher.exe')
     z.write(out/'ZS-Publish.exe','ZS-Launcher/tools/ZS-Publish.exe')
     for f in sorted(launcher.rglob('*')):
-        if f.is_file() and (f.suffix=='.go' or f.name in ('go.mod','server.json') or f==launcher/'assets/server.zip'):
+        if f.is_file() and (f.suffix=='.go' or f.name in ('go.mod','go.sum','server.json','THIRD_PARTY_NOTICES.md','THIRD_PARTY_LICENSES.txt') or f in (launcher/'assets/server.zip',launcher/'assets/schema.sql')):
             z.write(f,'ZS-Launcher/source/'+f.relative_to(launcher).as_posix())
 (out/'SHA256SUMS.txt').write_text(''.join(hashlib.sha256(f.read_bytes()).hexdigest()+'  '+f.name+'\n' for f in sorted(out.iterdir()) if f.name!='SHA256SUMS.txt'))
 print('Prepared',out)

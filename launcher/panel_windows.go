@@ -12,12 +12,17 @@ import (
 )
 
 var panel, installField, cacheField, speedField, serverField, autoField, newsField, hostStatusField uintptr
+var accountField, friendsField, credentialsField uintptr
 var panelButtonsStart int
 var preferences Settings
 var hostManager HostController
 var lastCode = "idle"
 
 const (
+	quickHostID     = 122
+	accountID       = 123
+	resetTokenID    = 124
+	prepareID       = 125
 	panelID         = 110
 	applyID         = 111
 	cleanID         = 112
@@ -40,7 +45,7 @@ func openPanel() {
 	}
 	panelButtonsStart = len(buttons)
 	instance, _, _ := kernel32.NewProc("GetModuleHandleW").Call(0)
-	panel, _, _ = createWindow.Call(0, up("ZSCoopLauncherWindow"), up("Настройки, новости и сервер — v"+launcherVersion), 0x00CA0000, 120, 0, 900, 700, hwnd, 0, instance, 0)
+	panel, _, _ = createWindow.Call(0, up("ZSCoopLauncherWindow"), up("Настройки, новости и сервер — v"+launcherVersion), 0x00CA0000, 120, 0, 900, 780, hwnd, 0, instance, 0)
 	if panel == 0 {
 		errorBox(fmt.Errorf("Не удалось открыть панель"))
 		return
@@ -66,19 +71,30 @@ func openPanel() {
 	btn("Сохранить настройки", 20, 191, 240, applyID)
 	btn("Очистить кэш", 275, 191, 210, cleanID)
 	btn("Отчёт диагностики…", 500, 191, 230, diagID)
-	btn("Новости GitHub", 20, 239, 240, newsID)
-	btn("Инструкция", 275, 239, 210, helpID)
-	newsField = ctl("EDIT", "Нажми «Новости GitHub», чтобы загрузить описание последнего релиза.", 0x00A00844, 20, 283, 840, 110, 0)
-	lab("Сервер хоста: комплект с установленным runtime и Python 3.11+", 409)
-	serverField = edit(preferences.HostDir, 434, 700)
-	btn("Выбрать…", 735, 434, 125, hostBrowseID)
-	btn("Запустить", 20, 481, 190, startID)
-	btn("Остановить и сохранить", 225, 481, 240, stopID)
-	btn("Резервная копия", 480, 481, 190, backupID)
-	btn("Восстановить…", 685, 481, 175, restoreID)
-	hostStatusField = ctl("EDIT", "", 0x00800844, 20, 531, 840, 66, 0)
+	btn("Новости GitHub", 20, 233, 240, newsID)
+	btn("Инструкция", 275, 233, 210, helpID)
+	newsField = ctl("EDIT", "", 0x00A00844, 500, 233, 360, 44, 0)
+	lab("Папка своего сервера — установка и запуск без Python", 280)
+	serverField = edit(preferences.HostDir, 305, 700)
+	btn("Выбрать…", 735, 305, 125, hostBrowseID)
+	friendsField = ctl("BUTTON", "Друзья: LAN/VPN (порт из главного окна)", 0x10003, 20, 345, 600, 28, 0)
+	if preferences.HostFriends {
+		sendMessage.Call(friendsField, 0xF1, 1, 0)
+	}
+	btn("Подготовить", 20, 380, 155, prepareID)
+	btn("Запустить", 185, 380, 135, startID)
+	btn("Остановить", 330, 380, 155, stopID)
+	btn("Копия", 495, 380, 135, backupID)
+	btn("Восстановить…", 640, 380, 220, restoreID)
+	ctl("STATIC", "Ник игрока:", 0, 20, 431, 125, 30, 0)
+	accountField = ctl("EDIT", settings().Name, 0x00810080, 145, 427, 235, 30, 0)
+	btn("Добавить / показать", 395, 427, 225, accountID)
+	btn("Сбросить токен", 635, 427, 225, resetTokenID)
+	lab("Данные входа: выдели и скопируй. Передавай другу только его токен.", 474)
+	credentialsField = ctl("EDIT", "", 0x00A00844, 20, 501, 840, 92, 0)
+	hostStatusField = ctl("EDIT", "", 0x00800844, 20, 610, 840, 65, 0)
 	refreshHostLabel()
-	lab("Восстановление — при остановленном сервере. Пароли и токены в отчёт не входят.", 612)
+	lab("Добавление игроков, сброс токена и восстановление — при остановленном сервере.", 694)
 	user32.NewProc("ShowWindow").Call(panel, 1)
 }
 func refreshHostLabel() {
@@ -101,6 +117,14 @@ func panelSettings() error {
 	s.InstallDir = strings.TrimSpace(text(installField))
 	s.CacheDir = strings.TrimSpace(text(cacheField))
 	s.HostDir = strings.TrimSpace(text(serverField))
+	if s.HostDir == "" {
+		s.HostDir = filepath.Join(appDir, "Host")
+	}
+	if hostManager.Running() && s.HostDir != preferences.HostDir {
+		return fmt.Errorf("Сначала останови текущий сервер")
+	}
+	checkedFriends, _, _ := sendMessage.Call(friendsField, 0xF0, 0, 0)
+	s.HostFriends = checkedFriends == 1
 	n, e := strconv.Atoi(strings.TrimSpace(text(speedField)))
 	if e != nil || n < 0 || n > 128 {
 		return fmt.Errorf("Лимит загрузки: целое число от 0 до 128 МБ/с")
@@ -115,6 +139,7 @@ func panelSettings() error {
 		return e
 	}
 	preferences = s
+	hostManager.SetRoot(s.HostDir)
 	clientFile = filepath.Join(cacheRoot(s, appDir), "openmp", "omp-launcher.exe")
 	downloadLimit.Store(int64(n) << 20)
 	return nil
@@ -123,6 +148,21 @@ func panelCommand(id int) bool {
 	switch id {
 	case panelID:
 		openPanel()
+	case quickHostID:
+		quickHost()
+	case accountID, resetTokenID:
+		if e := panelSettings(); e != nil {
+			errorBox(e)
+			return true
+		}
+		root, name := preferences.HostDir, strings.TrimSpace(text(accountField))
+		startTask("Готовлю данные игрока…", func() (string, string, error) {
+			c, e := localAccount(rootContext, root, name, id == resetTokenID)
+			if e == nil {
+				showCredentials(root, c)
+			}
+			return "Данные входа показаны в панели.", "", e
+		})
 	case installBrowseID, cacheBrowseID, hostBrowseID:
 		p := pickFolder()
 		if p != "" {
@@ -167,12 +207,13 @@ func panelCommand(id int) bool {
 			}
 			return "Новости обновлены.", "", e
 		})
-	case startID, stopID, backupID, restoreID:
+	case prepareID, startID, stopID, backupID, restoreID:
 		if e := panelSettings(); e != nil {
 			errorBox(e)
 			return true
 		}
 		root := preferences.HostDir
+		s := settings()
 		file := ""
 		if id == restoreID {
 			file = pick("Выбери резервную копию SQLite", "SQLite\x00*.sqlite;*.db\x00Все файлы\x00*.*\x00", false)
@@ -185,9 +226,15 @@ func panelCommand(id int) bool {
 			var e error
 			message := ""
 			switch id {
-			case startID:
-				e = hostManager.Start(rootContext, root)
-				message = "Сервер запущен. Доступность проверяется отдельно по UDP."
+			case prepareID, startID:
+				e = prepareHostUI(s)
+				if e == nil && id == startID {
+					e = hostManager.Start(rootContext, root)
+				}
+				message = "Сервер подготовлен. Добавь игроков и нажми «Запустить»."
+				if id == startID {
+					message = "Сервер запущен. Доступность проверяется отдельно по UDP."
+				}
 			case stopID:
 				e = hostManager.Stop(rootContext)
 				message = "Сервер остановлен, сохранения и резервная копия записаны."

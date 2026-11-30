@@ -1,0 +1,404 @@
+package main
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+)
+
+type workerEvent struct {
+	State string `json:"state"`
+}
+type workerState struct {
+	Session string `json:"session"`
+	PID     int    `json:"pid"`
+	Ready   bool   `json:"ready"`
+	At      int64  `json:"at"`
+}
+
+func workerStatePath(root string) string         { return filepath.Join(root, ".zs-worker.json") }
+func workerStopPath(root, session string) string { return filepath.Join(root, ".zs-stop-"+session) }
+func readWorker(root string) (workerState, error) {
+	var s workerState
+	b, e := os.ReadFile(workerStatePath(root))
+	if e != nil {
+		return s, e
+	}
+	e = json.Unmarshal(b, &s)
+	if e != nil {
+		return s, e
+	}
+	if len(s.Session) != 64 || time.Now().Unix()-s.At > 20 {
+		return s, errors.New("Устаревшее состояние сервера")
+	}
+	return s, nil
+}
+func runNativeWorker(root, session string) int {
+	var outputMu sync.Mutex
+	emit := func(state string) {
+		outputMu.Lock()
+		defer outputMu.Unlock()
+		_ = json.NewEncoder(os.Stdout).Encode(workerEvent{state})
+	}
+	if len(session) != 64 || validateHostRoot(root) != nil {
+		emit("invalid_host")
+		return 1
+	}
+	lock, e := acquireHostLock(savePath(root))
+	if e != nil {
+		emit("locked")
+		return 1
+	}
+	defer lock.Close()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	if e = initializeSave(ctx, root); e != nil {
+		emit("database_error")
+		return 1
+	}
+	if _, e = backupSave(ctx, savePath(root), filepath.Join(root, "scriptfiles", "backups")); e != nil {
+		emit("backup_error")
+		return 1
+	}
+	for _, flag := range []string{"selftest.flag", "restartcheck.flag", "crashcheck.flag", "migrationcheck.flag", "v2migrationcheck.flag", "v3migrationcheck.flag", "v4migrationcheck.flag", "campaignmid.flag", "campaignresume.flag"} {
+		if regular(filepath.Join(root, "scriptfiles", flag)) {
+			emit("test_flag")
+			return 1
+		}
+	}
+	command := exec.Command(filepath.Join(root, hostExecutable()))
+	command.Dir = root
+	hideConsole(command)
+	input, e := command.StdinPipe()
+	if e != nil {
+		emit("start_error")
+		return 1
+	}
+	stream, e := command.StdoutPipe()
+	if e != nil {
+		emit("start_error")
+		return 1
+	}
+	command.Stderr = io.Discard
+	if e = command.Start(); e != nil {
+		input.Close()
+		emit("start_error")
+		return 1
+	}
+	defer input.Close()
+	readDone := make(chan struct{})
+	ready := make(chan struct{}, 1)
+	go func() {
+		defer close(readDone)
+		scan := bufio.NewScanner(stream)
+		scan.Buffer(make([]byte, 4096), 128<<10)
+		for scan.Scan() {
+			line := scan.Text()
+			if strings.Contains(line, "ZS READY:") {
+				select {
+				case ready <- struct{}{}:
+				default:
+				}
+			}
+			if strings.Contains(line, "ZS STORAGE FAILURE") {
+				emit("storage_error")
+			}
+		}
+	}()
+	exited := make(chan error, 1)
+	go func() { exited <- command.Wait() }()
+	stopRequested := make(chan struct{}, 1)
+	go func() {
+		scan := bufio.NewScanner(os.Stdin)
+		for scan.Scan() {
+			if strings.TrimSpace(scan.Text()) == "stop" {
+				break
+			}
+		}
+		select {
+		case stopRequested <- struct{}{}:
+		default:
+		}
+	}()
+	heartbeat := time.NewTicker(2 * time.Second)
+	defer heartbeat.Stop()
+	periodic := time.NewTicker(10 * time.Minute)
+	defer periodic.Stop()
+	poll := time.NewTicker(250 * time.Millisecond)
+	defer poll.Stop()
+	isReady, stopping := false, false
+	writeState := func() {
+		b, _ := json.Marshal(workerState{session, os.Getpid(), isReady && !stopping, time.Now().Unix()})
+		_ = atomicWrite(workerStatePath(root), b)
+	}
+	writeState()
+	defer func() {
+		s, e := readWorker(root)
+		if e == nil && s.Session == session {
+			_ = os.Remove(workerStatePath(root))
+		}
+		_ = os.Remove(workerStopPath(root, session))
+	}()
+	requestStop := func() {
+		if stopping {
+			return
+		}
+		stopping = true
+		writeState()
+		_, _ = io.WriteString(input, "exit\n")
+		emit("stopping")
+	}
+	for {
+		select {
+		case <-ready:
+			if !stopping {
+				isReady = true
+				writeState()
+				emit("ready")
+			}
+		case <-stopRequested:
+			requestStop()
+		case <-poll.C:
+			if regular(workerStopPath(root, session)) {
+				requestStop()
+			}
+		case <-heartbeat.C:
+			writeState()
+		case <-periodic.C:
+			backupCtx, done := context.WithTimeout(ctx, 30*time.Second)
+			_, err := backupSave(backupCtx, savePath(root), filepath.Join(root, "scriptfiles", "backups"))
+			done()
+			if err != nil {
+				emit("backup_error")
+			}
+		case processErr := <-exited:
+			<-readDone
+			backupCtx, done := context.WithTimeout(ctx, 30*time.Second)
+			_, err := backupSave(backupCtx, savePath(root), filepath.Join(root, "scriptfiles", "backups"))
+			done()
+			if err != nil {
+				emit("backup_error")
+				return 1
+			}
+			if processErr != nil {
+				emit("process_error")
+				return 1
+			}
+			emit("stopped")
+			return 0
+		}
+	}
+}
+
+type HostController struct {
+	mu            sync.Mutex
+	operation     sync.Mutex
+	cmd           *exec.Cmd
+	input         io.WriteCloser
+	done          chan struct{}
+	last          error
+	root          string
+	session       string
+	starting      bool
+	workerCommand func(string, string) *exec.Cmd
+}
+
+func (h *HostController) SetRoot(root string) { h.mu.Lock(); h.root = root; h.mu.Unlock() }
+func (h *HostController) Running() bool {
+	h.mu.Lock()
+	running := h.cmd != nil || h.starting
+	root := h.root
+	h.mu.Unlock()
+	if running {
+		return true
+	}
+	if root != "" {
+		_, e := readWorker(root)
+		if e == nil {
+			lock, e := acquireHostLock(savePath(root))
+			if e != nil {
+				return true
+			}
+			lock.Close()
+		}
+	}
+	return false
+}
+func (h *HostController) Start(ctx context.Context, root string) error {
+	h.operation.Lock()
+	defer h.operation.Unlock()
+	if h.Running() {
+		return errors.New("Сервер уже запущен")
+	}
+	if e := validateHostRoot(root); e != nil {
+		return e
+	}
+	session, e := randomHex(32)
+	if e != nil {
+		return e
+	}
+	h.mu.Lock()
+	h.root = root
+	h.session = session
+	h.starting = true
+	h.last = nil
+	h.mu.Unlock()
+	defer func() { h.mu.Lock(); h.starting = false; h.mu.Unlock() }()
+	var c *exec.Cmd
+	if h.workerCommand != nil {
+		c = h.workerCommand(root, session)
+	} else {
+		self, e := os.Executable()
+		if e != nil {
+			return e
+		}
+		c = exec.Command(self, "--host-worker", root, session)
+	}
+	hideConsole(c)
+	input, e := c.StdinPipe()
+	if e != nil {
+		return e
+	}
+	stream, e := c.StdoutPipe()
+	if e != nil {
+		input.Close()
+		return e
+	}
+	c.Stderr = io.Discard
+	if e = c.Start(); e != nil {
+		input.Close()
+		return e
+	}
+	h.mu.Lock()
+	h.cmd = c
+	h.input = input
+	h.done = make(chan struct{})
+	done := h.done
+	h.mu.Unlock()
+	events := make(chan string, 16)
+	readDone := make(chan struct{})
+	go func() {
+		defer close(readDone)
+		decoder := json.NewDecoder(stream)
+		for {
+			var event workerEvent
+			if decoder.Decode(&event) != nil {
+				return
+			}
+			select {
+			case events <- event.State:
+			default:
+			}
+		}
+	}()
+	go func() {
+		err := c.Wait()
+		<-readDone
+		input.Close()
+		h.mu.Lock()
+		h.last = err
+		h.cmd = nil
+		h.input = nil
+		close(done)
+		h.mu.Unlock()
+	}()
+	timer := time.NewTimer(30 * time.Second)
+	defer timer.Stop()
+	for {
+		select {
+		case event := <-events:
+			switch event {
+			case "ready":
+				return nil
+			case "database_error", "backup_error", "test_flag", "invalid_host", "locked", "start_error", "storage_error":
+				return fmt.Errorf("Сервер не готов (%s). Проверь сохранения и log.txt", event)
+			}
+		case <-done:
+			return errors.New("Сервер завершился при запуске. Проверь log.txt")
+		case <-timer.C:
+			return errors.New("Запуск ещё не подтверждён. Проверь log.txt; остановка доступна в панели")
+		case <-ctx.Done():
+			_ = atomicWrite(workerStopPath(root, session), []byte("stop\n"))
+			return ctx.Err()
+		}
+	}
+}
+func (h *HostController) Stop(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, 40*time.Second)
+	defer cancel()
+	h.operation.Lock()
+	defer h.operation.Unlock()
+	h.mu.Lock()
+	input, done, root := h.input, h.done, h.root
+	h.mu.Unlock()
+	if input != nil {
+		if _, e := io.WriteString(input, "stop\n"); e != nil {
+			return e
+		}
+	} else {
+		s, e := readWorker(root)
+		if e != nil {
+			return errors.New("Сервер уже остановлен")
+		}
+		if e = atomicWrite(workerStopPath(root, s.Session), []byte("stop\n")); e != nil {
+			return e
+		}
+		done = make(chan struct{})
+		go func() {
+			for {
+				lock, e := acquireHostLock(savePath(root))
+				if e == nil {
+					lock.Close()
+					close(done)
+					return
+				}
+				select {
+				case <-ctx.Done():
+					return
+				case <-time.After(200 * time.Millisecond):
+				}
+			}
+		}()
+	}
+	timer := time.NewTimer(40 * time.Second)
+	defer timer.Stop()
+	select {
+	case <-done:
+		h.mu.Lock()
+		e := h.last
+		h.mu.Unlock()
+		if e != nil {
+			return errors.New("Сервер завершился с ошибкой. Проверь журнал и резервные копии")
+		}
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return errors.New("Сервер ещё завершает работу. Принудительная остановка не выполнялась")
+	}
+}
+func (h *HostController) Manage(ctx context.Context, root, action, file string) error {
+	h.operation.Lock()
+	defer h.operation.Unlock()
+	switch action {
+	case "backup":
+		_, e := backupSave(ctx, savePath(root), filepath.Join(root, "scriptfiles", "backups"))
+		return e
+	case "restore":
+		if h.Running() {
+			return errors.New("Сначала останови сервер")
+		}
+		return restoreSave(ctx, root, file)
+	default:
+		return errors.New("Неизвестная операция")
+	}
+}

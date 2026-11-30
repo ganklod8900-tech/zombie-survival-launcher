@@ -23,3 +23,9 @@ server/log.txt
 
 server/gamemodes/*.amx
 server/tests/last_server_test.txt
+
+# Local host identity and encrypted credentials
+.zs-credentials.dat
+.credential.key
+.zs-worker.json
+.zs-stop-*

@@ -2,13 +2,10 @@ package main
 
 import (
 	"archive/zip"
-	"context"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
-	"time"
 )
 
 func TestCacheCleanupDoesNotTouchSaves(t *testing.T) {
@@ -62,41 +59,5 @@ func TestDiagnosticsContainsOnlyWhitelistedData(t *testing.T) {
 	n, _ := r.Read(b)
 	if strings.Contains(string(b[:n]), "PRIVATE") || !strings.Contains(string(b[:n]), "check_failed") {
 		t.Fatal(string(b[:n]))
-	}
-}
-func TestHostControllerGracefulStopAndRestoreGuard(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("fixture executable name is Unix")
-	}
-	root := t.TempDir()
-	os.Mkdir(filepath.Join(root, "gamemodes"), 0700)
-	for _, name := range []string{"config.json", "gamemodes/zs.amx", "omp-server"} {
-		os.WriteFile(filepath.Join(root, name), []byte("fixture"), 0600)
-	}
-	os.WriteFile(filepath.Join(root, "start.py"), []byte("import sys,pathlib\nfor line in sys.stdin:\n if line.strip()=='stop': break\npathlib.Path('saved').write_text('committed')\n"), 0600)
-	os.WriteFile(filepath.Join(root, "manage.py"), []byte("import pathlib,sys\npathlib.Path('operation').write_text(sys.argv[1])\n"), 0600)
-	var h HostController
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	if e := h.Start(ctx, root); e != nil {
-		t.Fatal(e)
-	}
-	if !h.Running() {
-		t.Fatal("not running")
-	}
-	if h.Manage(ctx, root, "restore", "file") == nil {
-		t.Fatal("live restore accepted")
-	}
-	if e := h.Manage(ctx, root, "backup", ""); e != nil {
-		t.Fatal(e)
-	}
-	if e := h.Stop(ctx); e != nil {
-		t.Fatal(e)
-	}
-	if h.Running() {
-		t.Fatal("still running")
-	}
-	if b, e := os.ReadFile(filepath.Join(root, "saved")); e != nil || string(b) != "committed" {
-		t.Fatal("no final save", e)
 	}
 }
