@@ -12,11 +12,16 @@ new bool:Auth[MAX_PLAYERS], bool:Spawned[MAX_PLAYERS];
 new Account[MAX_PLAYERS], Revision[MAX_PLAYERS], Attempts[MAX_PLAYERS], Generation[MAX_PLAYERS], Joined[MAX_PLAYERS];
 new Float:PX[MAX_PLAYERS],Float:PY[MAX_PLAYERS],Float:PZ[MAX_PLAYERS],Float:PA[MAX_PLAYERS];
 new Float:HP[MAX_PLAYERS],Float:Armour[MAX_PLAYERS],Float:Hunger[MAX_PLAYERS],Float:Thirst[MAX_PLAYERS],Float:Infection[MAX_PLAYERS];
+new bool:Bleeding[MAX_PLAYERS],bool:Fracture[MAX_PLAYERS];
+new WeaponPendingUntil[MAX_PLAYERS][13];
 new Cash[MAX_PLAYERS],XP[MAX_PLAYERS][3],Inside[MAX_PLAYERS],World[MAX_PLAYERS];
 new Search[MAX_PLAYERS], SearchStarted[MAX_PLAYERS], LastVehicle[MAX_PLAYERS];
 new const ItemNames[ITEMS][]={"food","water","medkit","vaccine","fuel","wood","scrap","parts","tools","cloth","bandage","splint"};
 #include "modules/storage.inc"
 #include "modules/schema.inc"
+#include "modules/skills.inc"
+#include "modules/crafting.inc"
+#include "modules/wounds.inc"
 #include "modules/vehicles.inc"
 #include "modules/bases.inc"
 #include "modules/survival.inc"
@@ -31,7 +36,8 @@ public OnGameModeInit() {
     if (!SQL("PRAGMA foreign_keys=ON;") || !SQL("PRAGMA journal_mode=WAL;") || !SQL("PRAGMA synchronous=FULL;") || !SQL("PRAGMA busy_timeout=5000;")) return 0;
     new DBResult:r=DB_ExecuteQuery(Database,"PRAGMA user_version;");
     new version=DB_GetFieldInt(r); DB_FreeResultSet(r);
-    if (version>1 || !Storage_Migrate()) { FailClosed("Unsupported schema/migration failure"); return 0; }
+    if(version==1) { print("ZS MIGRATION REQUIRED: use python start.py or manage.py init for a verified v1 backup and migration."); SendRconCommand("exit"); return 0; }
+    if (version>2 || !Storage_Migrate()) { FailClosed("Unsupported schema/migration failure"); return 0; }
     for(new i;i<ZCOUNT;i++) Zombie[i]=INVALID_PLAYER_ID;
     new DBResult:check=DB_ExecuteQuery(Database,"PRAGMA integrity_check;");
     new integrity[32]; DB_GetFieldString(check,0,integrity,sizeof integrity); DB_FreeResultSet(check);
@@ -41,6 +47,7 @@ public OnGameModeInit() {
     LoadBases(); if(!Healthy) { SendRconCommand("exit"); return 0; }
     SetTimer("Tick",1000,true); SetTimer("Checkpoint",15000,true);
     AddPlayerClass(0,2495.0,-1687.0,13.5,0.0,WEAPON_FIST,0,WEAPON_FIST,0,WEAPON_FIST,0);
+    if (fexist("migrationcheck.flag")) { MigrationTest(); SendRconCommand("exit"); return 1; }
     if (fexist("selftest.flag")) { SelfTest(); SendRconCommand("exit"); return 1; }
     if (fexist("restartcheck.flag")) { RestartTest(); SendRconCommand("exit"); return 1; }
     if (fexist("crashcheck.flag")) { CrashProbe(); return 1; }
@@ -54,7 +61,8 @@ public OnGameModeExit() {
 }
 public OnPlayerConnect(playerid) {
     if (IsPlayerNPC(playerid)) return 1;
-    Generation[playerid]++; LastVehicle[playerid]=0; Auth[playerid]=false; Spawned[playerid]=false; Attempts[playerid]=0; Search[playerid]=-1; Account[playerid]=0; Joined[playerid]=gettime();
+    Generation[playerid]++; RepairTarget[playerid]=0; LastVehicle[playerid]=0; Auth[playerid]=false; Spawned[playerid]=false; Attempts[playerid]=0; Search[playerid]=-1; Account[playerid]=0; Joined[playerid]=gettime();
+    for(new slot;slot<13;slot++) WeaponPendingUntil[playerid][slot]=0;
     new count;
     for(new p;p<MAX_PLAYERS;p++) if(IsPlayerConnected(p) && !IsPlayerNPC(p)) count++;
     if(count>HUMAN_LIMIT || !Healthy) { Kick(playerid); return 1; }
@@ -101,7 +109,7 @@ public OnPlayerSpawn(playerid) {
 public OnPlayerDeath(playerid,killerid,WEAPON:reason) {
     #pragma unused killerid,reason
     if(!Auth[playerid] || IsPlayerNPC(playerid)) return 1;
-    Spawned[playerid]=false; Search[playerid]=-1;
+    Spawned[playerid]=false; Search[playerid]=-1; RepairTarget[playerid]=0; Bleeding[playerid]=false; Fracture[playerid]=false;
     PX[playerid]=2495.0; PY[playerid]=-1687.0; PZ[playerid]=13.5; HP[playerid]=100.0; Armour[playerid]=0.0;
     Hunger[playerid]=100.0; Thirst[playerid]=100.0; Infection[playerid]=0.0; Inside[playerid]=0; World[playerid]=0;
     if(SavePlayer(playerid)) SetTimerEx("Respawn",5000,false,"ii",playerid,Generation[playerid]);
@@ -113,7 +121,7 @@ public OnPlayerTakeDamage(playerid,issuerid,Float:amount,WEAPON:weaponid,bodypar
     #pragma unused weaponid,bodypart
     if(!Auth[playerid] || !Spawned[playerid]) return 1;
     if(issuerid!=INVALID_PLAYER_ID) { SetPlayerHealth(playerid,HP[playerid]); SetPlayerArmour(playerid,Armour[playerid]); return 1; }
-    if(amount>0.0 && amount<1000.0) Hurt(playerid,amount);
+    if(amount>0.0 && amount<1000.0) Hurt(playerid,amount,true);
     return 1;
 }
 public OnPlayerStateChange(playerid,PLAYER_STATE:newstate,PLAYER_STATE:oldstate) {
@@ -132,3 +140,12 @@ public OnVehicleDeath(vehicleid,killerid) {
 
 forward DestroyDeadCar(vehicleid,stableid);
 public DestroyDeadCar(vehicleid,stableid) { if(VehicleID[vehicleid]==stableid && VDead[vehicleid]) DestroyVehicle(vehicleid); return 1; }
+
+public OnPlayerUpdate(playerid) {
+    if(Auth[playerid] && Spawned[playerid] && Fracture[playerid] && GetPlayerState(playerid)==PLAYER_STATE_ONFOOT) {
+        new Float:x,Float:y,Float:z; GetPlayerVelocity(playerid,x,y,z);
+        new Float:horizontal=floatsqroot(x*x+y*y);
+        if(horizontal>0.08) SetPlayerVelocity(playerid,x*0.08/horizontal,y*0.08/horizontal,z);
+    }
+    return 1;
+}

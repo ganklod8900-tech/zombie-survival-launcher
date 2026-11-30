@@ -1,13 +1,11 @@
-# v0.1.0 — первая тестовая сборка
+# v0.2.0 — server crafting, injuries and skills (preview)
 
-Windows GUI launcher, signed release downloads and the open.mp co-op server core for up to 10 human players.
+- Four transactional crafting recipes: bandage, splint, Molotov and bat.
+- Persistent bleeding/fracture states, treatment, medicine bonuses and on-foot movement correction.
+- Three persistent skills with a level-five cap; mechanics reduces timed repairs.
+- SQLite schema v2, verified pre-migration v1 backup, migration without resetting accounts/vehicles/cargo/world.
+- Actual server tests for two logical accounts sharing the last cargo item and one supply cache, persistent crafted weapons, wound/XP reload, process restart and SIGKILL rollback.
 
-- Download `ZS-Launcher-Windows.zip` for the launcher, instructions and publisher utility.
-- `ZS-Launcher.exe` also contains its public update profile and server bundle.
-- `zs-server.zip` contains the separate server core and save/backup tools.
-- No GTA game files, player database, login tokens or private signing key are included.
-- Server runtime is installed separately from its pinned official release.
+Download `ZS-Launcher-Windows.zip` for the launcher or `zs-server.zip` for the host. Stop the old server, retain config.json and scriptfiles, replace program files and start through `python start.py`. Do not delete your database. New v1 databases are migrated by the Python tool after creating a checked backup; direct v1 binary startup refuses migration.
 
-Passed Go tests, Windows cross-build/static checks, and actual open.mp server persistence/restart/crash tests. Windows UI and ten real GTA clients have not yet been tested. This server core does not yet port every feature of the single-player 30-module pack.
-
-The launcher uses an installed GTA copy or the user's local ZIP/installer. It does not download full GTA game files. The included server binds to localhost until the owner configures a reachable host and creates player accounts.
+The release remains a preview. It has not been run on Windows with GTA, two actual GTA clients or ten players; logical account/database tests do not prove gameplay synchronization or visual behavior. Game files are not included. No private signing key or live player data are published.

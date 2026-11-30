@@ -36,6 +36,7 @@ stock SelfTest() {
     Test(Loot(p,0),"loot transaction");
     Test(!Loot(p,0),"shared cooldown prevents duplicate loot");
     Auth[p]=false;
+    AdvancedTest();
     printf("SELFTEST COMPLETE healthy=%d",_:Healthy);
 }
 
@@ -48,6 +49,7 @@ stock RestartTest() {
     Test(ItemQty(p,0)==5 && ItemQty(p,2)==2,"restart inventory persistence");
     Test(Scalar("SELECT CAST(fuel AS INTEGER) FROM vehicles WHERE id=1;")==42,"restart stable car and fuel");
     Test(Scalar("SELECT available_at FROM world_loot WHERE site_id=0;")>gettime(),"restart shared loot cooldown");
+    AdvancedRestartTest();
     printf("RESTART COMPLETE healthy=%d",_:Healthy);
 }
 stock CrashProbe() {
@@ -62,4 +64,61 @@ stock CrashProbe() {
     SQL("UPDATE base_cargo SET qty=500 WHERE base_id=1 AND item=0;");
     Healthy=false; Auth[p]=false;
     print("CRASH_READY: uncommitted transfer must roll back after SIGKILL");
+}
+
+stock TestCharacter(playerid,const name[]) {
+    new q[400]; format(q,sizeof q,"INSERT INTO accounts(name,salt,token_hash) VALUES('%s','salt','0000000000000000000000000000000000000000000000000000000000000000');",name); SQL(q);
+    Account[playerid]=Scalar("SELECT last_insert_rowid();");
+    format(q,sizeof q,"INSERT INTO characters(account_id) VALUES(%d);",Account[playerid]); SQL(q);
+    Auth[playerid]=true; Spawned[playerid]=false; LoadCharacter(playerid);
+}
+stock AdvancedTest() {
+    new p=MAX_PLAYERS-2,peer=MAX_PLAYERS-3,q[450];
+    TestCharacter(p,"__advanced"); TestCharacter(peer,"__peer");
+    format(q,sizeof q,"INSERT INTO inventory VALUES(%d,9,4),(%d,5,5),(%d,6,2),(%d,4,1),(%d,1,1),(%d,8,1);",Account[p],Account[p],Account[p],Account[p],Account[p],Account[p]);SQL(q);
+    Test(Craft(p,0) && ItemQty(p,10)==1,"bandage crafting atomically consumes cloth");
+    Test(Craft(p,1) && ItemQty(p,11)==1,"splint crafting");
+    Test(Craft(p,2),"molotov crafting persists weapon grant");
+    format(q,sizeof q,"SELECT ammo FROM weapons WHERE account_id=%d AND slot=8 AND weapon=18;",Account[p]); Test(Scalar(q)==1,"crafted molotov durable ammo");
+    Test(Craft(p,3) && ItemQty(p,8)==1,"bat crafting retains tools");
+    new revision=Revision[p]; Test(!Craft(p,3) && Revision[p]==revision && XP[p][1]==40,"failed crafting rolls back materials, XP and revision");
+    HP[p]=50.0; Bleeding[p]=true;Fracture[p]=true;XP[p][2]=200;
+    Test(Consume(p,10) && !Bleeding[p] && Fracture[p] && HP[p]==57.0,"bandage heals bleeding with medicine bonus");
+    Test(Consume(p,11) && !Fracture[p],"splint cure");
+    format(q,sizeof q,"INSERT INTO inventory VALUES(%d,2,1);",Account[p]);SQL(q);HP[p]=50.0;
+    Test(Consume(p,2) && HP[p]==85.0 && XP[p][2]==218,"medicine level increases healing and persists XP");
+    Armour[p]=20.0;Hurt(p,1.0);Test(HP[p]==84.0 && Armour[p]==20.0 && !Bleeding[p] && !Fracture[p],"internal damage bypasses armour without inventing injuries");
+    XP[p][0]=500;XP[p][1]=500;
+    Test(RepairTime(p)==3600 && floatabs(NeedsRate(p)-0.7)<0.0001,"skills change repair time and needs rate");
+    Test(BeginPlayer(p) && StageXP(p,1,10) && CommitPlayer(p,"skill_cap"),"XP cap transaction");AcceptXP(p,1,10);Test(XP[p][1]==500,"skill maximum level five");
+    format(q,sizeof q,"DELETE FROM inventory WHERE account_id=%d;",Account[p]);SQL(q);
+    format(q,sizeof q,"INSERT INTO inventory VALUES(%d,0,18),(%d,9,2);",Account[p],Account[p]);SQL(q);
+    Test(BagSize(p)==20 && Craft(p,0) && BagSize(p)==19,"crafting at full capacity accounts for consumed inputs");
+    format(q,sizeof q,"DELETE FROM inventory WHERE account_id=%d;",Account[p]);SQL(q);
+    format(q,sizeof q,"INSERT INTO inventory VALUES(%d,5,1);",Account[p]);SQL(q);
+    new v=1;while(v<MAX_VEHICLES && !VehicleID[v]) v++;
+    Test(v<MAX_VEHICLES && Transfer(p,true,v,5,1,false),"first player deposits last wood");
+    Test(Transfer(peer,true,v,5,1,true),"second player receives shared last item");
+    Test(!Transfer(p,true,v,5,1,true) && ItemQty(p,5)==0 && ItemQty(peer,5)==1,"two accounts cannot withdraw the same last item");
+    Test(Loot(p,1) && !Loot(peer,1),"two accounts cannot claim same world cache");
+    HP[p]=73.0;Bleeding[p]=true;Fracture[p]=true;
+    Test(SavePlayer(p),"save persistent wounds and skills");
+    Bleeding[p]=false;Fracture[p]=false;XP[p][2]=0;LoadCharacter(p);
+    Test(Bleeding[p] && Fracture[p] && XP[p][2]==218,"wounds and medicine survive reload");
+    Auth[p]=false;Auth[peer]=false;
+}
+stock AdvancedRestartTest() {
+    new p=MAX_PLAYERS-2,q[180];Account[p]=Scalar("SELECT id FROM accounts WHERE name='__advanced';");
+    Test(Account[p]>0 && LoadCharacter(p) && Bleeding[p] && Fracture[p],"process restart preserves injuries");
+    Test(XP[p][0]==500 && XP[p][1]==500 && XP[p][2]==218,"process restart preserves three skills");
+    format(q,sizeof q,"SELECT ammo FROM weapons WHERE account_id=%d AND slot=8;",Account[p]);Test(Scalar(q)==1,"process restart preserves crafted weapon");
+    Test(Scalar("SELECT qty FROM inventory WHERE account_id=(SELECT id FROM accounts WHERE name='__peer') AND item=5;")==1,"process restart preserves shared transfer recipient");
+}
+stock MigrationTest() {
+    new p=MAX_PLAYERS-1;Account[p]=Scalar("SELECT id FROM accounts WHERE name='Legacy_Player';");
+    Test(Account[p]>0 && LoadCharacter(p) && Cash[p]==1234 && HP[p]==73.0,"v1 migration preserves player");
+    Test(!Bleeding[p] && !Fracture[p],"v1 migration initializes healthy wound state");
+    Test(ItemQty(p,0)==4,"v1 migration preserves inventory");
+    Test(Scalar("SELECT qty FROM vehicle_cargo WHERE vehicle_id=1 AND item=5;")==3,"v1 migration preserves stable cargo");
+    printf("MIGRATION COMPLETE healthy=%d",_:Healthy);
 }

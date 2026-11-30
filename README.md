@@ -6,7 +6,11 @@ No GTA game files are included. Use your own classic GTA San Andreas copy and th
 
 ## Download
 
-[Windows launcher and server packages](https://github.com/ganklod8900-tech/zombie-survival-launcher/releases/latest). The initial build is a preview: Windows UI and ten real clients have not yet been tested.
+[Windows launcher and server packages](https://github.com/ganklod8900-tech/zombie-survival-launcher/releases/latest). The current v0.2.0 build is a preview: Windows UI and ten real clients have not yet been tested.
+
+## v0.2.0
+
+Server crafting, persistent injuries and three skills are now implemented. Upgrade through `server/start.py` to create a checked v1 backup and migrate to schema v2 without resetting players or vehicles. See `server/V0_2_RU.md`.
 
 ## Projects
 

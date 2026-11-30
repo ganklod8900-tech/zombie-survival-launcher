@@ -39,15 +39,18 @@ stock bool:Build(playerid,bool:metal) {
     new Float:x=PX[playerid]-floatsin(PA[playerid],degrees)*3.0,Float:y=PY[playerid]+floatcos(PA[playerid],degrees)*3.0,Float:z=PZ[playerid]-0.8;
     new q[400]; format(q,sizeof q,"INSERT INTO structures(base_id,kind,x,y,z,angle,hp) VALUES(%d,%d,%.5f,%.5f,%.5f,%.4f,%d);",base,_:metal,x,y,z,PA[playerid],metal ? 250:100);
     if(!SQL(q)) return Rollback(); new id=Scalar("SELECT last_insert_rowid();");
-    if(!CommitPlayer(playerid,"build")) return false;
+    if(!StageXP(playerid,1,8) || !CommitPlayer(playerid,"build")) return false;
+    AcceptXP(playerid,1,8);
     StructureDB[slot]=id; StructureHP[slot]=metal ? 250.0:100.0; StructurePos[slot][0]=x; StructurePos[slot][1]=y; StructurePos[slot][2]=z;
     StructureObject[slot]=CreateObject(metal ? 1459:1228,x,y,z,0,0,PA[playerid]); return true;
 }
 stock bool:GeneratorAction(playerid,const action[]) {
     new base=NearBase(playerid); if(!base || !BeginPlayer(playerid)) return false;
+    new award;
     new q[300]; format(q,sizeof q,"SELECT generator FROM bases WHERE id=%d;",base); new built=Scalar(q);
     if(!strcmp(action,"build",true)) {
         if(built || ItemQty(playerid,8)<1 || !Spend(playerid,7,3) || !Spend(playerid,6,4)) return Rollback();
+        award=20;
         format(q,sizeof q,"UPDATE bases SET generator=1 WHERE id=%d;",base);
     } else if(!strcmp(action,"fuel",true)) {
         format(q,sizeof q,"SELECT CAST(fuel AS INTEGER) FROM bases WHERE id=%d;",base);
@@ -57,6 +60,7 @@ stock bool:GeneratorAction(playerid,const action[]) {
         if(!built) return Rollback();
         format(q,sizeof q,"UPDATE bases SET power=CASE WHEN fuel>0 THEN 1-power ELSE 0 END WHERE id=%d;",base);
     } else return Rollback();
-    if(!SQL(q) || !CommitPlayer(playerid,"generator")) return Rollback();
+    if(!SQL(q) || (award>0 && !StageXP(playerid,1,award)) || !CommitPlayer(playerid,"generator")) return Rollback();
+    if(award>0) AcceptXP(playerid,1,award);
     RefreshGenerators(); return true;
 }

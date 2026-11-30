@@ -5,11 +5,11 @@ from tools.persistence import ROOT,DB,initialize,backup,server_lock
 def main():
     executable=ROOT/('omp-server.exe' if os.name=='nt' else 'omp-server')
     if not executable.exists(): raise RuntimeError('Run: python tools/install_runtime.py')
-    for flag in ('selftest.flag','restartcheck.flag','crashcheck.flag'):
+    for flag in ('selftest.flag','restartcheck.flag','crashcheck.flag','migrationcheck.flag'):
         if (ROOT/'scriptfiles'/flag).exists(): raise RuntimeError(f'Remove test-only {flag} before hosting')
     if (DB.parent/'restore.pending').exists(): raise RuntimeError('An interrupted restore is pending; rerun manage.py restore before starting')
     with server_lock():
-        initialize(); backup()
+        initialize(lock_held=True); backup()
         stop=threading.Event()
         def snapshots():
             while not stop.wait(600):

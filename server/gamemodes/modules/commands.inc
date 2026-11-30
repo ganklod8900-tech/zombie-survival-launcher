@@ -11,8 +11,16 @@ public OnPlayerCommandText(playerid,cmdtext[]) {
     new index,cmd[32],a[32],b[32],c[32];
     Token(cmdtext,index,cmd,sizeof cmd); Token(cmdtext,index,a,sizeof a); Token(cmdtext,index,b,sizeof b); Token(cmdtext,index,c,sizeof c);
     if(!strcmp(cmd,"/help",true)) {
-        SendClientMessage(playerid,COLOR,"/bag /buy item /use item /save /stats /search /sites /trunk put|take item count /stash put|take item count");
+        SendClientMessage(playerid,COLOR,"/bag /buy item /use item /craft recipe /recipes /skills /wounds /save /stats /search /sites /trunk put|take item count /stash put|take item count");
         SendClientMessage(playerid,COLOR,"/claimcar /lock /engine /refuel /repair /car /build wood|metal /generator build|fuel|toggle"); return 1;
+    }
+    if(!strcmp(cmd,"/skills",true)) { ShowSkills(playerid); return 1; }
+    if(!strcmp(cmd,"/wounds",true)) { ShowWounds(playerid); return 1; }
+    if(!strcmp(cmd,"/recipes",true)) { SendClientMessage(playerid,COLOR,"bandage: cloth 2 | splint: wood 2 + cloth 1 | molotov: fuel + cloth + water | bat: wood 3 + scrap 1; tools. Weapons require powered base."); return 1; }
+    if(!strcmp(cmd,"/craft",true)) {
+        new recipe=FindRecipe(a);
+        if(GetPlayerState(playerid)!=PLAYER_STATE_ONFOOT || (recipe>=2 && !PoweredWorkshop(playerid))) { Message(playerid,false); return 1; }
+        Message(playerid,Craft(playerid,recipe)); return 1;
     }
     if(!strcmp(cmd,"/save",true)) {
         new bool:ok=SavePlayer(playerid);
@@ -48,6 +56,7 @@ public OnPlayerCommandText(playerid,cmdtext[]) {
     }
     if(!strcmp(cmd,"/claimcar",true) || !strcmp(cmd,"/lock",true) || !strcmp(cmd,"/refuel",true) || !strcmp(cmd,"/repair",true)) {
         new v=NearestVehicle(playerid);
+        if(!strcmp(cmd,"/repair",true)) { Message(playerid,PrepareRepair(playerid,v)); return 1; }
         Message(playerid,VehicleAction(playerid,v,!strcmp(cmd,"/claimcar",true) ? "claim":!strcmp(cmd,"/lock",true) ? "lock":!strcmp(cmd,"/refuel",true) ? "refuel":"repair")); return 1;
     }
     if(!strcmp(cmd,"/car",true)) {

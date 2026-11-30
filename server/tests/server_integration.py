@@ -61,4 +61,26 @@ with tempfile.TemporaryDirectory(prefix='zs-integration-',dir=a.temp_parent) as 
     print('PASS actual server: SIGKILL during an uncommitted transfer rolls back; committed transfer survives')
     run('restartcheck.flag','RESTART COMPLETE healthy=1')
     print('PASS actual server: clean recovery after forced termination')
+    # Genuine v1 fixture: a direct old-database boot must refuse migration;
+    # the host tool first backs it up and then upgrades it atomically.
+    database=server/'scriptfiles/survival.sqlite'
+    for suffix in ('','-wal','-shm'):
+        candidate=Path(str(database)+suffix)
+        if candidate.exists():candidate.unlink()
+    c=sqlite3.connect(database)
+    c.executescript((ROOT/'tests/fixtures/schema_v1.sql').read_text())
+    c.execute("INSERT INTO accounts(name,salt,token_hash) VALUES('Legacy_Player','salt',?)",('0'*64,))
+    c.execute('INSERT INTO characters(account_id,cash,health) VALUES(1,1234,73)')
+    c.execute('INSERT INTO inventory VALUES(1,0,4)')
+    c.execute('INSERT INTO vehicles(owner_id,model,x,y,z) VALUES(1,413,2490,-1650,13.5)')
+    c.execute('INSERT INTO vehicle_cargo VALUES(1,5,3)')
+    c.commit();c.close()
+    run('migrationcheck.flag','ZS MIGRATION REQUIRED')
+    import sys
+    sys.path.insert(0,str(ROOT))
+    from tools.persistence import initialize
+    initialize(database)
+    assert list((database.parent/'before-migration').glob('*.sqlite'))
+    run('migrationcheck.flag','MIGRATION COMPLETE healthy=1')
+    print('PASS actual server: v1 save upgraded with pre-migration backup, players and cargo preserved')
 (ROOT/'tests/last_server_test.txt').write_text('\n'.join(log))

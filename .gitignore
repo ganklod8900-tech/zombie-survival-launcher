@@ -20,3 +20,6 @@ server/components/
 server/qawno/
 server/omp-server
 server/log.txt
+
+server/gamemodes/*.amx
+server/tests/last_server_test.txt

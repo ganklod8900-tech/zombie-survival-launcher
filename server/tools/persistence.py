@@ -11,11 +11,15 @@ def connect(path=DB):
     c.execute('PRAGMA journal_mode=WAL'); c.execute('PRAGMA synchronous=FULL')
     return c
 
-def initialize(path=DB):
+def initialize(path=DB,lock_held=False):
     c=connect(path)
     try:
         version=c.execute('PRAGMA user_version').fetchone()[0]
-        if version>1: raise ValueError(f'Unsupported future schema {version}; do not downgrade')
+        if version>2: raise ValueError(f'Unsupported future schema {version}; do not downgrade')
+        if version==1 and not lock_held:
+            c.close()
+            with server_lock(path): return initialize(path,lock_held=True)
+        if version==1: backup(path,directory=Path(path).parent/'before-migration',retain=12)
         c.executescript('BEGIN IMMEDIATE;\n'+(ROOT/'schema.sql').read_text()+'\nCOMMIT;')
         check_connection(c)
     finally: c.close()
@@ -26,7 +30,7 @@ def check_connection(c):
     result=c.execute('PRAGMA integrity_check').fetchall()
     if result!=[('ok',)]: raise ValueError(f'Database integrity: {result}')
     if c.execute('PRAGMA foreign_key_check').fetchall(): raise ValueError('Broken foreign keys')
-    if c.execute('PRAGMA user_version').fetchone()[0]!=1: raise ValueError('Unsupported schema')
+    if c.execute('PRAGMA user_version').fetchone()[0] not in (1,2): raise ValueError('Unsupported schema')
 
 def check(path=DB):
     c=sqlite3.connect(Path(path).resolve().as_uri()+'?mode=ro',uri=True)
@@ -46,6 +50,7 @@ def add_player(name,path=DB):
             row=c.execute('INSERT INTO accounts(name,salt,token_hash) VALUES(?,?,?)',(name,salt,digest))
             account=row.lastrowid
             c.execute('INSERT INTO characters(account_id) VALUES(?)',(account,))
+            c.execute('INSERT INTO character_wounds(account_id) VALUES(?)',(account,))
             c.executemany('INSERT INTO inventory VALUES(?,?,?)',[(account,item,qty) for item,qty in [(0,2),(1,2),(2,1),(4,1),(5,3),(6,3),(7,2),(8,1)]])
             c.execute('INSERT INTO weapons VALUES(?,?,?,?)',(account,2,22,34))
     finally: c.close()

@@ -1,3 +1,4 @@
+new RepairTarget[MAX_PLAYERS],RepairStable[MAX_PLAYERS],RepairStarted[MAX_PLAYERS],RepairDuration[MAX_PLAYERS];
 new VehicleID[MAX_VEHICLES],VOwner[MAX_VEHICLES],VModel[MAX_VEHICLES],VRevision[MAX_VEHICLES];
 new bool:VLocked[MAX_VEHICLES],bool:VDead[MAX_VEHICLES];
 new Float:VFuel[MAX_VEHICLES],Float:VEngine[MAX_VEHICLES],Float:VBattery[MAX_VEHICLES],Float:VTyres[MAX_VEHICLES],Float:VHealth[MAX_VEHICLES];
@@ -95,11 +96,32 @@ stock bool:VehicleAction(playerid,v,const action[]) {
         if(VOwner[v]!=Account[playerid]) return Rollback();
         format(q,sizeof q,"UPDATE vehicles SET locked=%d WHERE id=%d;",!VLocked[v],VehicleID[v]); if(!SQL(q)) return Rollback(); kind=4;
     } else return Rollback();
+    if(kind==3 && !StageXP(playerid,1,15)) return Rollback();
     if(!CommitPlayer(playerid,"vehicle_action")) return false;
     VRevision[v]++;
     if(kind==1) { VOwner[v]=Account[playerid]; Cash[playerid]-=200; GivePlayerMoney(playerid,-200); }
     if(kind==2) { VFuel[v]+=25.0; if(VFuel[v]>100.0) VFuel[v]=100.0; }
-    if(kind==3) { VHealth[v]=1000.0; VEngine[v]=100.0; VBattery[v]=100.0; VTyres[v]=100.0; RepairVehicle(v); SetVehicleHealth(v,1000.0); }
+    if(kind==3) { AcceptXP(playerid,1,15); VHealth[v]=1000.0; VEngine[v]=100.0; VBattery[v]=100.0; VTyres[v]=100.0; RepairVehicle(v); SetVehicleHealth(v,1000.0); }
     if(kind==4) { VLocked[v]=!VLocked[v]; SetVehicleParamsEx(v,0,0,0,VLocked[v],0,0,0); }
     return true;
+}
+
+stock RepairTime(playerid) { return 6000-480*SkillLevel(playerid,1); }
+stock bool:PrepareRepair(playerid,v) {
+    if(RepairTarget[playerid] || v==INVALID_VEHICLE_ID || GetPlayerState(playerid)!=PLAYER_STATE_ONFOOT || VDead[v]) return false;
+    if(ItemQty(playerid,8)<1 || ItemQty(playerid,7)<2 || ItemQty(playerid,6)<1 || (VLocked[v] && VOwner[v]!=Account[playerid])) return false;
+    RepairTarget[playerid]=v; RepairStable[playerid]=VehicleID[v]; RepairStarted[playerid]=GetTickCount(); RepairDuration[playerid]=RepairTime(playerid);
+    SendClientMessage(playerid,COLOR,"Repair started. Stay on foot within 5m; damage or entering a vehicle cancels. Materials are spent only on success."); return true;
+}
+stock TickRepair(playerid) {
+    new v=RepairTarget[playerid];if(!v) return 0;
+    new Float:x,Float:y,Float:z;
+    if(VehicleID[v]!=RepairStable[playerid] || VDead[v] || !IsValidVehicle(v) || GetPlayerState(playerid)!=PLAYER_STATE_ONFOOT) { RepairTarget[playerid]=0; return 0; }
+    GetVehiclePos(v,x,y,z);
+    if(!IsPlayerInRangeOfPoint(playerid,5.0,x,y,z)) { RepairTarget[playerid]=0; return 0; }
+    if(GetTickCount()-RepairStarted[playerid]>=RepairDuration[playerid]) {
+        RepairTarget[playerid]=0;
+        SendClientMessage(playerid,COLOR,VehicleAction(playerid,v,"repair") ? "Repair completed and saved.":"Repair cancelled: access/resources/movement changed.");
+    }
+    return 1;
 }

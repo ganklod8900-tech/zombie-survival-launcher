@@ -2,21 +2,35 @@
 new Zombie[ZCOUNT],ZTarget[ZCOUNT],ZCreated[ZCOUNT];
 new const Float:Sites[10][3]={{1350.0,-1640.0,13.5},{1160.0,-1340.0,13.6},{-1060.0,-1220.0,129.2},{-2160.0,-2415.0,30.6},{-2640.0,620.0,14.4},{-1680.0,80.0,3.5},{185.0,1790.0,17.6},{315.0,2490.0,16.5},{2200.0,1665.0,11.0},{1035.0,2130.0,10.8}};
 new Seconds;
-stock Hurt(playerid,Float:amount) {
-    Search[playerid]=-1;
-    if(Armour[playerid]>0.0) { new Float:used=amount<Armour[playerid] ? amount:Armour[playerid]; Armour[playerid]-=used; amount-=used; }
+stock Hurt(playerid,Float:amount,bool:physical=false) {
+    Search[playerid]=-1; RepairTarget[playerid]=0;
+    if(physical && Armour[playerid]>0.0) { new Float:used=amount<Armour[playerid] ? amount:Armour[playerid]; Armour[playerid]-=used; amount-=used; }
     HP[playerid]-=amount; if(HP[playerid]<0.0) HP[playerid]=0.0;
+    if(physical) ApplyInjury(playerid,amount);
     SetPlayerArmour(playerid,Armour[playerid]); SetPlayerHealth(playerid,HP[playerid]);
 }
 stock bool:Consume(playerid,item) {
-    if(item!=0 && item!=1 && item!=2 && item!=3) return false;
+    if(item!=0 && item!=1 && item!=2 && item!=3 && item!=10 && item!=11) return false;
     new Float:hp=HP[playerid],Float:h=Hunger[playerid],Float:t=Thirst[playerid],Float:infection=Infection[playerid];
-    switch(item) { case 0: { if(h>=100.0) return false; h+=45.0; if(h>100.0) h=100.0; } case 1: { if(t>=100.0) return false; t+=55.0; if(t>100.0) t=100.0; } case 2: { if(hp>=100.0) return false; hp+=25.0; if(hp>100.0) hp=100.0; } case 3: { if(infection<=0.0) return false; infection=0.0; } }
+    new bool:bleed=Bleeding[playerid],bool:fracture=Fracture[playerid],award;
+    switch(item) {
+        case 0: { if(h>=100.0) return false; h+=45.0; if(h>100.0) h=100.0; }
+        case 1: { if(t>=100.0) return false; t+=55.0; if(t>100.0) t=100.0; }
+        case 2: { if(hp>=100.0) return false; hp+=25.0+5.0*SkillLevel(playerid,2); if(hp>100.0) hp=100.0; award=8; }
+        case 3: { if(infection<=0.0) return false; infection=0.0; award=10; }
+        case 10: { if(!bleed) return false; bleed=false; hp+=5.0+SkillLevel(playerid,2); if(hp>100.0) hp=100.0; award=5; }
+        case 11: { if(!fracture) return false; fracture=false; award=5; }
+    }
     if(!BeginPlayer(playerid)) return false;
     if(!Spend(playerid,item,1)) return Rollback();
     new q[400]; format(q,sizeof q,"UPDATE characters SET health=%.3f,hunger=%.5f,thirst=%.5f,infection=%.5f WHERE account_id=%d;",hp,h,t,infection,Account[playerid]);
-    if(!SQL(q) || !CommitPlayer(playerid,"use_item")) return Rollback();
-    HP[playerid]=hp; Hunger[playerid]=h; Thirst[playerid]=t; Infection[playerid]=infection; SetPlayerHealth(playerid,hp); return true;
+    if(!SQL(q)) return Rollback();
+    format(q,sizeof q,"UPDATE character_wounds SET bleeding=%d,fracture=%d WHERE account_id=%d;",_:bleed,_:fracture,Account[playerid]);
+    if(!SQL(q) || (award>0 && !StageXP(playerid,2,award)) || !CommitPlayer(playerid,"use_item")) return Rollback();
+    HP[playerid]=hp; Hunger[playerid]=h; Thirst[playerid]=t; Infection[playerid]=infection;
+    Bleeding[playerid]=bleed; Fracture[playerid]=fracture;
+    if(award>0) AcceptXP(playerid,2,award);
+    if(Spawned[playerid]) SetPlayerHealth(playerid,hp); return true;
 }
 stock bool:Loot(playerid,site) {
     if(site<0 || site>=10 || !BeginPlayer(playerid)) return false;
@@ -46,11 +60,14 @@ public Tick() {
         if(IsPlayerConnected(p) && !IsPlayerNPC(p) && !Auth[p] && gettime()-Joined[p]>60) Kick(p);
         if(!Auth[p] || !Spawned[p]) continue;
         Capture(p);
-        Hunger[p]-=100.0/2400.0; Thirst[p]-=100.0/1500.0;
+        TickRepair(p);
+        new Float:needRate=NeedsRate(p);
+        Hunger[p]-=100.0*needRate/2400.0; Thirst[p]-=100.0*needRate/1500.0;
         if(Hunger[p]<0.0) Hunger[p]=0.0; if(Thirst[p]<0.0) Thirst[p]=0.0;
         if(Hunger[p]<=0.0 || Thirst[p]<=0.0) Hurt(p,2.0);
         if(Infection[p]>0.0) { Infection[p]+=100.0/900.0; if(Infection[p]>100.0) Infection[p]=100.0; if(Infection[p]>=100.0) Hurt(p,2.0); }
-        new hud[128]; format(hud,sizeof hud,"Food %.0f | Water %.0f | Infection %.0f | /help",Hunger[p],Thirst[p],Infection[p]); GameTextForPlayer(p,hud,1100,3);
+        if(Bleeding[p] && Seconds%5==0) Hurt(p,1.0);
+        new hud[160]; format(hud,sizeof hud,"Food %.0f | Water %.0f | Infection %.0f | Bleed %d | Fracture %d | /help",Hunger[p],Thirst[p],Infection[p],_:Bleeding[p],_:Fracture[p]); GameTextForPlayer(p,hud,1100,3);
         if(Search[p]>=0) {
             new site=Search[p];
             if(GetPlayerState(p)!=PLAYER_STATE_ONFOOT || !IsPlayerInRangeOfPoint(p,6.0,Sites[site][0],Sites[site][1],Sites[site][2])) { Search[p]=-1; continue; }
@@ -93,7 +110,7 @@ public Tick() {
             if(StructureHP[blocked]<=0.0) DestroyObject(StructureObject[blocked]);
         } else if(IsPlayerInRangeOfPoint(target,2.2,x,y,z)) {
             NPC_StopMove(n); NPC_MeleeAttack(n,1000);
-            if(Seconds%2==0) { Hurt(target,8.0); if(Infection[target]<=0.0 && random(100)<30) Infection[target]=1.0; }
+            if(Seconds%2==0) { Hurt(target,8.0,true); if(Infection[target]<=0.0 && random(100)<30) Infection[target]=1.0; }
         } else if(ZTarget[i]!=target || !NPC_IsMoving(n)) { NPC_MoveToPlayer(n,target,NPC_MOVE_TYPE_WALK,NPC_MOVE_SPEED_AUTO,1.5,500,true); ZTarget[i]=target; }
     }
     if(Seconds%5==0) { SQL("UPDATE bases SET fuel=MAX(0,fuel-0.27777778),power=CASE WHEN fuel<=0.27777778 THEN 0 ELSE power END WHERE power=1;"); RefreshGenerators(); }
@@ -109,7 +126,7 @@ public Checkpoint() {
 public OnNPCDeath(npcid,killerid,WEAPON:reason) {
     #pragma unused npcid,reason
     if(killerid>=0 && killerid<MAX_PLAYERS && Auth[killerid]) {
-        if(BeginPlayer(killerid)) { if(Grant(killerid,random(2),1)) CommitPlayer(killerid,"zombie_drop"); else Rollback(); }
+        if(BeginPlayer(killerid)) { if(Grant(killerid,random(2),1) && StageXP(killerid,0,5) && CommitPlayer(killerid,"zombie_drop")) AcceptXP(killerid,0,5); else Rollback(); }
     }
     return 1;
 }

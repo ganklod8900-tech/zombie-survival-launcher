@@ -94,6 +94,59 @@ class PersistenceTests(unittest.TestCase):
         self.assertEqual(c.execute('SELECT cash FROM characters WHERE account_id=?',(account,)).fetchone()[0],777)
         c.close()
 
+
+    def test_v1_migration_preserves_world_and_creates_backup(self):
+        old=Path(self.temp.name)/'old.sqlite'
+        fixture=Path(__file__).parent/'fixtures/schema_v1.sql'
+        c=sqlite3.connect(old)
+        c.executescript(fixture.read_text())
+        c.execute("INSERT INTO accounts(name,salt,token_hash) VALUES('Legacy_Player','salt',?)",('0'*64,))
+        c.execute('INSERT INTO characters(account_id,cash,health) VALUES(1,1234,73)')
+        c.execute('INSERT INTO inventory VALUES(1,0,4)')
+        c.execute('INSERT INTO vehicles(owner_id,model,x,y,z) VALUES(1,413,2490,-1650,13.5)')
+        c.execute('INSERT INTO vehicle_cargo VALUES(1,5,3)')
+        c.commit();c.close()
+        initialize(old);check(old)
+        c=connect(old)
+        self.assertEqual(c.execute('PRAGMA user_version').fetchone()[0],2)
+        self.assertEqual(c.execute('SELECT cash,health FROM characters').fetchone(),(1234,73))
+        self.assertEqual(c.execute('SELECT qty FROM vehicle_cargo').fetchone()[0],3)
+        self.assertEqual(c.execute('SELECT bleeding,fracture FROM character_wounds').fetchone(),(0,0));c.close()
+        snapshots=list((old.parent/'before-migration').glob('*.sqlite'));self.assertTrue(snapshots)
+        copy=sqlite3.connect(snapshots[0]);self.assertEqual(copy.execute('PRAGMA user_version').fetchone()[0],1);copy.close()
+
+    def test_two_accounts_contend_for_last_cargo_item(self):
+        accounts=[add_player(name,self.db)[0] for name in ('Player_A','Player_B')]
+        c=connect(self.db)
+        with c:
+            c.execute('INSERT INTO vehicles(model,x,y,z) VALUES(413,2490,-1650,13.5)')
+            c.execute('INSERT INTO vehicle_cargo VALUES(1,5,1)')
+        c.close()
+        def take(account):
+            c=connect(self.db)
+            try:
+                with c:
+                    c.execute('BEGIN IMMEDIATE')
+                    changed=c.execute('UPDATE vehicle_cargo SET qty=qty-1 WHERE vehicle_id=1 AND item=5 AND qty>=1').rowcount
+                    if not changed:return False
+                    c.execute('UPDATE inventory SET qty=qty+1 WHERE account_id=? AND item=5',(account,))
+                    return True
+            finally:c.close()
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:results=list(pool.map(take,accounts))
+        self.assertEqual(sum(results),1)
+        c=connect(self.db);self.assertEqual(c.execute('SELECT qty FROM vehicle_cargo').fetchone()[0],0)
+        self.assertEqual(c.execute('SELECT sum(qty) FROM inventory WHERE item=5').fetchone()[0],7);c.close()
+
+
+    def test_migration_refuses_running_server_lock(self):
+        old=Path(self.temp.name)/'busy.sqlite'
+        c=sqlite3.connect(old);c.executescript((Path(__file__).parent/'fixtures/schema_v1.sql').read_text());c.close()
+        with server_lock(old):
+            with self.assertRaises(RuntimeError):initialize(old)
+        c=sqlite3.connect(old);self.assertEqual(c.execute('PRAGMA user_version').fetchone()[0],1);c.close()
+
 if __name__=='__main__':unittest.main()
+
+
 
 

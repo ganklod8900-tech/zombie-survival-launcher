@@ -28,9 +28,12 @@ stock bool:Snapshot(playerid) {
     format(q,sizeof q,"UPDATE characters SET x=%.5f,y=%.5f,z=%.5f,angle=%.4f,health=%.3f,armour=%.3f,hunger=%.5f,thirst=%.5f,infection=%.5f,cash=%d,survival=%d,mechanics=%d,medicine=%d,interior=%d,world=%d,revision=revision+1,updated_at=CAST((julianday('now')-2440587.5)*86400 AS INTEGER) WHERE account_id=%d AND revision=%d;",PX[playerid],PY[playerid],PZ[playerid],PA[playerid],HP[playerid],Armour[playerid],Hunger[playerid],Thirst[playerid],Infection[playerid],Cash[playerid],XP[playerid][0],XP[playerid][1],XP[playerid][2],Inside[playerid],World[playerid],Account[playerid],Revision[playerid]);
     if(!SQL(q)) return false;
     if(Scalar("SELECT changes();")!=1) { FailClosed("Character revision conflict"); return false; }
-    if(Spawned[playerid]) {
+    format(q,sizeof q,"INSERT OR REPLACE INTO character_wounds(account_id,bleeding,fracture) VALUES(%d,%d,%d);",Account[playerid],_:Bleeding[playerid],_:Fracture[playerid]);
+    if(!SQL(q)) return false;
+    if(Spawned[playerid] && IsPlayerConnected(playerid)) {
         new WEAPON:w,ammo;
         for(new slot;slot<13;slot++) {
+            if(GetTickCount()<WeaponPendingUntil[playerid][slot]) continue;
             GetPlayerWeaponData(playerid,WEAPON_SLOT:slot,w,ammo);
             if(ammo<0) ammo=0;
             format(q,sizeof q,"INSERT OR REPLACE INTO weapons(account_id,slot,weapon,ammo) VALUES(%d,%d,%d,%d);",Account[playerid],slot,_:w,ammo);
@@ -75,6 +78,11 @@ stock bool:LoadCharacter(playerid) {
     HP[playerid]=DB_GetFieldFloatByName(r,"health"); Armour[playerid]=DB_GetFieldFloatByName(r,"armour"); Hunger[playerid]=DB_GetFieldFloatByName(r,"hunger"); Thirst[playerid]=DB_GetFieldFloatByName(r,"thirst"); Infection[playerid]=DB_GetFieldFloatByName(r,"infection");
     Cash[playerid]=DB_GetFieldIntByName(r,"cash"); Revision[playerid]=DB_GetFieldIntByName(r,"revision");
     XP[playerid][0]=DB_GetFieldIntByName(r,"survival"); XP[playerid][1]=DB_GetFieldIntByName(r,"mechanics"); XP[playerid][2]=DB_GetFieldIntByName(r,"medicine"); Inside[playerid]=DB_GetFieldIntByName(r,"interior"); World[playerid]=DB_GetFieldIntByName(r,"world");
+    DB_FreeResultSet(r);
+    format(q,sizeof q,"INSERT OR IGNORE INTO character_wounds(account_id) VALUES(%d);",Account[playerid]); if(!SQL(q)) return false;
+    format(q,sizeof q,"SELECT bleeding,fracture FROM character_wounds WHERE account_id=%d;",Account[playerid]);r=DB_ExecuteQuery(Database,q);
+    if(!r || DB_GetRowCount(r)!=1) { if(r) DB_FreeResultSet(r); return false; }
+    Bleeding[playerid]=DB_GetFieldInt(r,0)!=0; Fracture[playerid]=DB_GetFieldInt(r,1)!=0;
     DB_FreeResultSet(r); return true;
 }
 stock bool:Login(playerid,const token[]) {

@@ -31,7 +31,7 @@ def migrate(directory,name,database,world=False):
     if sum(stock.values())>20:raise ValueError('Legacy backpack exceeds 20; resolve before importing')
     digest=hashlib.sha256(shared_path.read_bytes()).hexdigest()
     with server_lock(database):
-        initialize(database);backup(database)
+        initialize(database,lock_held=True);backup(database)
         c=connect(database)
         try:
             with c:

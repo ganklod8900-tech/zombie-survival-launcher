@@ -13,4 +13,6 @@ CREATE TABLE IF NOT EXISTS world_loot(site_id INTEGER PRIMARY KEY,available_at I
 CREATE TABLE IF NOT EXISTS world_state(key TEXT PRIMARY KEY,value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY AUTOINCREMENT,at INTEGER NOT NULL DEFAULT(CAST((julianday('now')-2440587.5)*86400 AS INTEGER)),account_id INTEGER REFERENCES accounts(id),action TEXT NOT NULL,payload TEXT NOT NULL DEFAULT '');
 INSERT OR IGNORE INTO bases(id,name,x,y,z) VALUES(1,'Grove Street',2495,-1687,13.5),(2,'Angel Pine',-2105,-2480,30.6),(3,'Las Venturas',2025,1007,10.8);
-PRAGMA user_version=1;
+CREATE TABLE IF NOT EXISTS character_wounds(account_id INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,bleeding INTEGER NOT NULL DEFAULT 0 CHECK(bleeding IN(0,1)),fracture INTEGER NOT NULL DEFAULT 0 CHECK(fracture IN(0,1)));
+INSERT OR IGNORE INTO character_wounds(account_id) SELECT account_id FROM characters;
+PRAGMA user_version=2;
