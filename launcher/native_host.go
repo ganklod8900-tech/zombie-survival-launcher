@@ -94,7 +94,7 @@ func runNativeWorker(root, session string) int {
 	_ = os.Remove(serverControlPath(root, "stopped"))
 	command := exec.Command(filepath.Join(root, hostExecutable()))
 	command.Dir = root
-	hideConsole(command)
+	configureServerProcess(command)
 	input, e := command.StdinPipe()
 	if e != nil {
 		emit("start_error")

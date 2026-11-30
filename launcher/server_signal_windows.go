@@ -56,6 +56,16 @@ func runServerSignal(root string, pid int) int {
 		return 1
 	}
 	defer kernel32.NewProc("FreeConsole").Call()
+	var pids [16]uint32
+	count, _, _ := kernel32.NewProc("GetConsoleProcessList").Call(uintptr(unsafe.Pointer(&pids[0])), uintptr(len(pids)))
+	if count == 0 || count > uintptr(len(pids)) {
+		return 1
+	}
+	for _, member := range pids[:count] {
+		if int(member) != pid && int(member) != os.Getpid() {
+			return 1
+		}
+	}
 	kernel32.NewProc("SetConsoleCtrlHandler").Call(0, 1)
 	ok, _, _ = kernel32.NewProc("GenerateConsoleCtrlEvent").Call(0, 0)
 	if ok == 0 {

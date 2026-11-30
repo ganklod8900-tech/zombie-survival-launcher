@@ -3,10 +3,12 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -72,5 +74,83 @@ func TestWindowsRealOpenMPGracefulStop(t *testing.T) {
 	copies, _ := filepath.Glob(filepath.Join(root, "scriptfiles", "backups", "*.sqlite"))
 	if len(copies) < 4 {
 		t.Fatal("launch/final backups missing")
+	}
+	// Reproduce the old Windows supervisor: ASCII stdin does not stop _O_U16TEXT.
+	raw := exec.Command(filepath.Join(root, "omp-server.exe"))
+	raw.Dir = root
+	configureServerProcess(raw)
+	input, _ := raw.StdinPipe()
+	stream, _ := raw.StdoutPipe()
+	if e := raw.Start(); e != nil {
+		t.Fatal(e)
+	}
+	exited := make(chan error, 1)
+	go func() { exited <- raw.Wait() }()
+	defer input.Close()
+	t.Cleanup(func() {
+		if raw.ProcessState == nil {
+			_ = raw.Process.Kill()
+		}
+	})
+	ready := make(chan struct{})
+	go func() {
+		scanner := bufio.NewScanner(stream)
+		for scanner.Scan() {
+			if strings.Contains(scanner.Text(), "ZS READY:") {
+				close(ready)
+				return
+			}
+		}
+	}()
+	select {
+	case <-ready:
+	case e := <-exited:
+		t.Fatal("legacy startup", e)
+	case <-time.After(15 * time.Second):
+		t.Fatal("legacy startup timed out")
+	}
+	input.Write([]byte("exit\n"))
+	select {
+	case <-exited:
+		t.Fatal("old ASCII command unexpectedly stopped Windows server")
+	case <-time.After(300 * time.Millisecond):
+	}
+	if e := gracefulServerSignal(ctx, root, raw.Process.Pid); e != nil {
+		t.Fatal("old server recovery", e)
+	}
+	select {
+	case e := <-exited:
+		if e != nil {
+			t.Fatal(e)
+		}
+	case <-time.After(15 * time.Second):
+		t.Fatal("old server did not stop gracefully")
+	}
+	if e := checkSave(ctx, savePath(root)); e != nil {
+		t.Fatal(e)
+	}
+
+}
+
+func TestWindowsAutomaticClientAndDirectX(t *testing.T) {
+	if os.Getenv("ZS_WINDOWS_RUNTIME") != "1" {
+		t.Skip("Windows online component test")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	defer cancel()
+	previousContext, previousDir := rootContext, appDir
+	rootContext = ctx
+	appDir = t.TempDir()
+	defer func() { rootContext = previousContext; appDir = previousDir }()
+	s := defaults()
+	s.Game = gameFixture(t)
+	if e := ensureDirectX(ctx, s); e != nil {
+		t.Fatal(e)
+	}
+	if e := ensureNativeClient(ctx, s, appDir, appDir, func(string) {}); e != nil {
+		t.Fatal(e)
+	}
+	if !nativeClientReady(s.Game, appDir) {
+		t.Fatal("client not fully installed")
 	}
 }

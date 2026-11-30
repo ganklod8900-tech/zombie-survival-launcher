@@ -333,11 +333,8 @@ func command(id int) {
 		}
 		persist()
 		startTask("Проверяю и восстанавливаю компоненты лаунчера…", func() (string, string, error) {
-			if e := ensureClient(); e != nil {
+			if e := preparePlayClient(rootContext, s); e != nil {
 				return "", "", e
-			}
-			if e := ready(s); e != nil {
-				return "Открылся официальный open.mp; выбери ту же GTA и подготовь компоненты.", "", startDetached(exec.Command(clientFile))
 			}
 			if updateSource.URL != "" {
 				if _, e := syncRelease(rootContext, updateSource, filepath.Join(cacheRoot(s, appDir), "releases"), func(t string) { post(result{Text: t}) }); e != nil {
@@ -347,17 +344,15 @@ func command(id int) {
 			return "Клиент и подписанный пакет проверены. Можно играть.", "", nil
 		})
 	case clientID:
-		if e := validateGame(settings().Game); e != nil {
+		s := settings()
+		if e := validateGame(s.Game); e != nil {
 			errorBox(e)
 			return
 		}
 		persist()
-		startTask("Загружаю официальный open.mp 1.7.0 и проверяю SHA-256…", func() (string, string, error) {
-			if e := ensureClient(); e != nil {
-				return "", "", e
-			}
-			e := startDetached(exec.Command(clientFile))
-			return "Открылся официальный open.mp. Выбери в нём ту же GTA, дождись установки компонентов и вернись сюда.", "", e
+		startCancelableTask("Устанавливаю клиент…", func(ctx context.Context) (string, string, error) {
+			e := preparePlayClient(ctx, s)
+			return "Клиент установлен. Нажми «Играть».", "", e
 		})
 	case updateID:
 		if updateSource.URL == "" {
@@ -398,7 +393,7 @@ func command(id int) {
 			errorBox(e)
 		}
 	case helpID:
-		user32.NewProc("MessageBoxW").Call(hwnd, up("МОЙ МИР: нажми «Играть». Лаунчер сам подготовит игру, запустит сервер и подключится. GTA нужно выбрать один раз.\n\nУ ДРУГА: вставь личное приглашение, полученное от хоста, и нажми «Играть». Приглашение запомнится.\n\nПри первом запуске выбери ту же GTA в окне open.mp. Наш лаунчер дождётся установки и продолжит сам.\n\nВ игровом окне входа нажми Ctrl+V и Enter: токен уже скопирован.\n\n«Пригласить друга» создаёт персональный код. Для игры через Интернет нужен общий VPN или доступный UDP-порт хоста.\n\nКнопка «Выйти» сохраняет мир и останавливает сервер. Python не нужен. GTA в комплект не входит."), up("Как играть"), 0x40)
+		user32.NewProc("MessageBoxW").Call(hwnd, up("МОЙ МИР: нажми «Играть». Лаунчер сам подготовит игру, запустит сервер и подключится. GTA нужно выбрать один раз.\n\nУ ДРУГА: вставь личное приглашение, полученное от хоста, и нажми «Играть». Приглашение запомнится.\n\nПри первом запуске выбери свою GTA или ZIP с её копией. Все сетевые компоненты установятся автоматически. Разреши установку Microsoft в запросе Windows, если он появится.\n\nВ игровом окне входа нажми Ctrl+V и Enter: токен уже скопирован.\n\n«Пригласить друга» создаёт персональный код. Для игры через Интернет нужен общий VPN или доступный UDP-порт хоста.\n\nКнопка «Выйти» сохраняет мир и останавливает сервер. Python не нужен. GTA в комплект не входит."), up("Как играть"), 0x40)
 	}
 }
 func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {

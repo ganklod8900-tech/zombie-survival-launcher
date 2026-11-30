@@ -38,6 +38,9 @@ func preparePlayClient(ctx context.Context, s Settings) error {
 	if e := ensureHostPrerequisites(ctx, s); e != nil {
 		return e
 	}
+	if e := ensureDirectX(ctx, s); e != nil {
+		return e
+	}
 	if gameProcessRunning() {
 		return fmt.Errorf("Закрой GTA перед установкой или восстановлением клиента, затем нажми «Играть»")
 	}
