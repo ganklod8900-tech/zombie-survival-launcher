@@ -3,6 +3,7 @@ new NoiseUntil[NOISE_SLOTS],NoiseSource[NOISE_SLOTS],Float:NoisePos[NOISE_SLOTS]
 new AlarmUntil[MAX_VEHICLES];
 new LureObject[MAX_PLAYERS],LureUntil[MAX_PLAYERS],LureAfter[MAX_PLAYERS];
 stock EmitNoise(source,Float:x,Float:y,Float:z,Float:radius,seconds) {
+    DistrictNoise(x,y,z,radius);
     new slot=-1,oldest=0;
     for(new i;i<NOISE_SLOTS;i++) {
         if(NoiseSource[i]==source && NoiseUntil[i]>gettime()) {slot=i;break;}
@@ -33,7 +34,7 @@ stock TickNoise() {
     for(new v=1;v<MAX_VEHICLES;v++) if(VehicleID[v] && !VDead[v]) {
         new engine,lights,alarm,doors,bonnet,boot,objective;GetVehicleParamsEx(v,engine,lights,alarm,doors,bonnet,boot,objective);
         if(AlarmUntil[v]>0 && AlarmUntil[v]<=gettime()) {SetVehicleParamsEx(v,engine,lights,0,doors,bonnet,boot,objective);AlarmUntil[v]=0;alarm=0;}
-        if(engine==1 || alarm==1) {new Float:x,Float:y,Float:z;GetVehiclePos(v,x,y,z);EmitNoise(1000+v,x,y,z,alarm==1 ? 200.0:110.0,3);}
+        if(engine==1 || alarm==1) {new Float:x,Float:y,Float:z;GetVehiclePos(v,x,y,z);EmitNoise(1000+v,x,y,z,alarm==1 ? 200.0:VMods[v][2] ? 55.0:110.0,3);}
     }
 
 }

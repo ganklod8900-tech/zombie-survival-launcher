@@ -44,7 +44,8 @@ stock bool:Loot(playerid,site) {
     new item=SiteItems[site];
     if(!Grant(playerid,item,2)) return Rollback();
     format(q,sizeof q,"UPDATE characters SET cash=cash+50,survival=MIN(500,survival+10) WHERE account_id=%d;",Account[playerid]);
-    if(!SQL(q) || !CommitPlayer(playerid,"loot")) return Rollback();
+    if(!SQL(q) || !StageLootTrace(playerid,site) || !CommitPlayer(playerid,"loot")) return Rollback();
+    TracesDirty=true;
     Cash[playerid]+=50; XP[playerid][0]+=10; if(XP[playerid][0]>500) XP[playerid][0]=500; GivePlayerMoney(playerid,50); return true;
 }
 stock ClosestHuman(Float:x,Float:y,Float:z,Float:range) {
@@ -85,7 +86,7 @@ public Tick() {
             if(VehicleID[v] && !VDead[v]) {
                 new engine,lights,alarm,doors,bonnet,boot,objective; GetVehicleParamsEx(v,engine,lights,alarm,doors,bonnet,boot,objective);
                 if(engine==1) {
-                    VFuel[v]-=100.0/2100.0; VBattery[v]-=0.025; VEngine[v]-=0.01;
+                    VFuel[v]-=100.0/2100.0; VBattery[v]-=0.025; VEngine[v]-=VMods[v][1] ? 0.003:0.01;
                     if(VFuel[v]<0.0) VFuel[v]=0.0; if(VBattery[v]<0.0) VBattery[v]=0.0; if(VEngine[v]<0.0) VEngine[v]=0.0;
                     if(VFuel[v]<=0.0 || VBattery[v]<=0.0 || VEngine[v]<=0.0) SetVehicleParamsEx(v,0,lights,alarm,doors,bonnet,boot,objective);
                 }
@@ -93,7 +94,7 @@ public Tick() {
         }
     }
     TickNoise();TickHordes();
-    if(Seconds%5==0) {TickClimate();TickFacilities();TickWorldEvents();}
+    if(Seconds%5==0) {TickClimate();TickFacilities();TickWorldEvents();TickDistricts(gettime());AdvanceRadio(gettime());TickEvacuation();TickTraces(Seconds);}
     if(Seconds%5==0) { SQL("UPDATE bases SET fuel=MAX(0,fuel-0.27777778),power=CASE WHEN fuel<=0.27777778 THEN 0 ELSE power END WHERE power=1;"); RefreshGenerators(); }
     return 1;
 }
@@ -108,6 +109,7 @@ public OnNPCDeath(npcid,killerid,WEAPON:reason) {
     #pragma unused reason
     new slot=-1;for(new i;i<ZCOUNT;i++) if(Zombie[i]==npcid && !ZCredited[i]) {slot=i;break;}
     if(slot<0) return 1;ZCredited[slot]=true;
+    new Float:x,Float:y,Float:z;NPC_GetPos(npcid,x,y,z);DistrictKill(x,y,z);
     if(killerid>=0 && killerid<MAX_PLAYERS && Auth[killerid]) {
         if(BeginPlayer(killerid)) { if(Grant(killerid,random(2),1) && StageXP(killerid,0,5) && CommitPlayer(killerid,"zombie_drop")) AcceptXP(killerid,0,5); else Rollback(); }
     }

@@ -1,3 +1,7 @@
+# Обновление v0.5.0
+
+Районы, радио, эвакуация, особые заражённые, развитие машин и следы вылазок: [команды и обновление](server/V0_5_RU.md). [Игровой прогон, требующий реальных клиентов](server/PLAYTEST_RU.md). [Скачать сборку](https://github.com/ganklod8900-tech/zombie-survival-launcher/releases/latest).
+
 # Обновление v0.4.0
 
 Орды, вылазки, события мира, развитие базы, помощь раненым и роли: [команды и обновление сохранений](server/V0_4_RU.md). [Скачать сборку](https://github.com/ganklod8900-tech/zombie-survival-launcher/releases/latest).

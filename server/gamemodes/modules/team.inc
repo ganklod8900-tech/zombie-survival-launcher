@@ -61,11 +61,12 @@ stock TickTeam(playerid) {
     }
     return 1;
 }
-stock bool:DeathConsequences(playerid) {
+stock bool:DeathConsequences(playerid,bool:record=false,Float:deathX=0.0,Float:deathY=0.0,Float:deathZ=0.0) {
     DownUntil[playerid]=0;ResetTeam(playerid);
     new loss=(Cash[playerid]/100)*DeathCash+((Cash[playerid]%100)*DeathCash)/100;
     if(!BeginPlayer(playerid)) return false;
     new q[256];format(q,sizeof q,"UPDATE characters SET cash=cash-%d WHERE account_id=%d;",loss,Account[playerid]);if(!SQL(q)) return Rollback();
-    if(DeathBag) {format(q,sizeof q,"DELETE FROM inventory WHERE account_id=%d;",Account[playerid]);if(!SQL(q)) return Rollback();}
+    if(record) {if(!StageDeathTrace(playerid,deathX,deathY,deathZ)) return Rollback();}
+    else if(DeathBag) {format(q,sizeof q,"DELETE FROM inventory WHERE account_id=%d;",Account[playerid]);if(!SQL(q)) return Rollback();format(q,sizeof q,"DELETE FROM battery_packs WHERE account_id=%d;",Account[playerid]);if(!SQL(q)) return Rollback();}
     new details[96];format(details,sizeof details,"cash_lost=%d;bag_lost=%d",loss,DeathBag);if(!CommitPlayer(playerid,"death",details)) return Rollback();Cash[playerid]-=loss;return true;
 }

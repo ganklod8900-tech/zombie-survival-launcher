@@ -26,7 +26,22 @@ stock bool:Storage_Migrate() {
     if (!SQL("INSERT OR IGNORE INTO world_event(id) VALUES(1);")) return Rollback();
     if (!SQL("CREATE TABLE IF NOT EXISTS event_claims(sequence INTEGER PRIMARY KEY,account_id INTEGER NOT NULL REFERENCES accounts(id),at INTEGER NOT NULL);")) return Rollback();
     if (!SQL("CREATE TABLE IF NOT EXISTS facilities(base_id INTEGER NOT NULL REFERENCES bases(id),kind INTEGER NOT NULL CHECK(kind BETWEEN 0 AND 2),stored INTEGER NOT NULL DEFAULT 0 CHECK(stored BETWEEN 0 AND 4),ready_at INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(base_id,kind));")) return Rollback();
-    if (!SQL("PRAGMA user_version=3;")) return Rollback();
+    if (!SQL("CREATE TABLE IF NOT EXISTS districts(id INTEGER PRIMARY KEY CHECK(id BETWEEN 0 AND 2),threat INTEGER NOT NULL DEFAULT 3 CHECK(threat BETWEEN 0 AND 10),powered INTEGER NOT NULL DEFAULT 0 CHECK(powered IN(0,1)),defense INTEGER NOT NULL DEFAULT 0 CHECK(defense BETWEEN 0 AND 100),next_decay INTEGER NOT NULL DEFAULT 0,noise_after INTEGER NOT NULL DEFAULT 0);")) return Rollback();
+    if (!SQL("INSERT OR IGNORE INTO districts(id) VALUES(0),(1),(2);")) return Rollback();
+    if (!SQL("CREATE TABLE IF NOT EXISTS character_home(account_id INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,district_id INTEGER NOT NULL REFERENCES districts(id));")) return Rollback();
+    if (!SQL("CREATE TABLE IF NOT EXISTS radio_job(id INTEGER PRIMARY KEY CHECK(id=1),sequence INTEGER NOT NULL DEFAULT 0,kind INTEGER NOT NULL DEFAULT -1 CHECK(kind BETWEEN -1 AND 2),site INTEGER NOT NULL DEFAULT 0 CHECK(site BETWEEN 0 AND 9),phase INTEGER NOT NULL DEFAULT 0 CHECK(phase BETWEEN 0 AND 2),deadline INTEGER NOT NULL DEFAULT 0,next_at INTEGER NOT NULL DEFAULT 0,claimed_by INTEGER REFERENCES accounts(id));")) return Rollback();
+    if (!SQL("INSERT OR IGNORE INTO radio_job(id) VALUES(1);")) return Rollback();
+    if (!SQL("CREATE TABLE IF NOT EXISTS radio_claims(sequence INTEGER PRIMARY KEY,account_id INTEGER NOT NULL REFERENCES accounts(id),at INTEGER NOT NULL);")) return Rollback();
+    if (!SQL("INSERT OR IGNORE INTO world_state(key,value) VALUES('relay_until','0');")) return Rollback();
+    if (!SQL("CREATE TABLE IF NOT EXISTS evacuation(id INTEGER PRIMARY KEY CHECK(id=1),cycle INTEGER NOT NULL DEFAULT 1,state INTEGER NOT NULL DEFAULT 0 CHECK(state BETWEEN 0 AND 4),fuel INTEGER NOT NULL DEFAULT 0 CHECK(fuel BETWEEN 0 AND 6),parts INTEGER NOT NULL DEFAULT 0 CHECK(parts BETWEEN 0 AND 6),medkits INTEGER NOT NULL DEFAULT 0 CHECK(medkits BETWEEN 0 AND 4),progress INTEGER NOT NULL DEFAULT 0 CHECK(progress BETWEEN 0 AND 120),deadline INTEGER NOT NULL DEFAULT 0,reset_at INTEGER NOT NULL DEFAULT 0);")) return Rollback();
+    if (!SQL("INSERT OR IGNORE INTO evacuation(id) VALUES(1);")) return Rollback();
+    if (!SQL("CREATE TABLE IF NOT EXISTS evac_members(cycle INTEGER NOT NULL,account_id INTEGER NOT NULL REFERENCES accounts(id),rewarded INTEGER NOT NULL DEFAULT 0 CHECK(rewarded IN(0,1)),PRIMARY KEY(cycle,account_id));")) return Rollback();
+    if (!SQL("CREATE TABLE IF NOT EXISTS vehicle_mods(vehicle_id INTEGER PRIMARY KEY REFERENCES vehicles(id) ON DELETE CASCADE,rack INTEGER NOT NULL DEFAULT 0 CHECK(rack IN(0,1)),radiator INTEGER NOT NULL DEFAULT 0 CHECK(radiator IN(0,1)),muffler INTEGER NOT NULL DEFAULT 0 CHECK(muffler IN(0,1)));")) return Rollback();
+    if (!SQL("CREATE TABLE IF NOT EXISTS battery_packs(id INTEGER PRIMARY KEY AUTOINCREMENT,account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,charge REAL NOT NULL CHECK(charge BETWEEN 0 AND 100));")) return Rollback();
+    if (!SQL("CREATE TABLE IF NOT EXISTS world_traces(id INTEGER PRIMARY KEY AUTOINCREMENT,kind INTEGER NOT NULL CHECK(kind BETWEEN 0 AND 3),owner_id INTEGER NOT NULL REFERENCES accounts(id),x REAL NOT NULL,y REAL NOT NULL,z REAL NOT NULL,code INTEGER NOT NULL DEFAULT 0,expires INTEGER NOT NULL,claimed_by INTEGER REFERENCES accounts(id));")) return Rollback();
+    if (!SQL("CREATE TABLE IF NOT EXISTS trace_items(trace_id INTEGER NOT NULL REFERENCES world_traces(id) ON DELETE CASCADE,item INTEGER NOT NULL CHECK(item BETWEEN 0 AND 11),qty INTEGER NOT NULL CHECK(qty>0),PRIMARY KEY(trace_id,item));")) return Rollback();
+    if (!SQL("CREATE TABLE IF NOT EXISTS trace_batteries(id INTEGER PRIMARY KEY AUTOINCREMENT,trace_id INTEGER NOT NULL REFERENCES world_traces(id) ON DELETE CASCADE,charge REAL NOT NULL CHECK(charge BETWEEN 0 AND 100));")) return Rollback();
+    if (!SQL("PRAGMA user_version=4;")) return Rollback();
     if (!SQL("COMMIT;")) return Rollback();
     return true;
 }

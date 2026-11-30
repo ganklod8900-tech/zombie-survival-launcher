@@ -13,7 +13,32 @@ public OnPlayerCommandText(playerid,cmdtext[]) {
     new now=GetTickCount();if(CommandAt[playerid] && now-CommandAt[playerid]<200) return 1;CommandAt[playerid]=now;
     new index,cmd[32],a[32],b[32],c[32];
     Token(cmdtext,index,cmd,sizeof cmd); Token(cmdtext,index,a,sizeof a); Token(cmdtext,index,b,sizeof b); Token(cmdtext,index,c,sizeof c);
+    if(!strcmp(cmd,"/r",true)) {if(strlen(cmdtext)>3) RadioTransmit(playerid,cmdtext[3]);else SendClientMessage(playerid,COLOR,"/r message - local radio 300m; repaired relay: whole map");return 1;}
     if(DownUntil[playerid] && strcmp(cmd,"/help",true) && strcmp(cmd,"/stats",true) && strcmp(cmd,"/bag",true) && strcmp(cmd,"/save",true)) {SendClientMessage(playerid,BAD,"You are downed. Ask a teammate for aid; the timer keeps running after reconnect.");return 1;}
+    if(!strcmp(cmd,"/district",true)) {
+        if(!a[0]) {ShowDistricts(playerid);}
+        else {new d=b[0] && strlen(b)==1 && b[0]>='0' && b[0]<='2' ? strval(b):-1;Message(playerid,DistrictAction(playerid,d,a));}
+        return 1;
+    }
+    if(!strcmp(cmd,"/radio",true)) {if(!a[0]) ShowRadio(playerid);else Message(playerid,RadioAction(playerid,a));return 1;}
+    if(!strcmp(cmd,"/evac",true)) {
+        if(!a[0]) ShowEvacuation(playerid);
+        else if(!strcmp(a,"donate",true)) Message(playerid,EvacDonate(playerid,FindItem(b),strval(c)));
+        else if(!strcmp(a,"call",true)) Message(playerid,EvacCall(playerid));
+        else if(!strcmp(a,"join",true)) Message(playerid,EvacJoin(playerid));
+        else if(!strcmp(a,"board",true)) Message(playerid,EvacBoard(playerid));else Message(playerid,false);return 1;
+    }
+    if(!strcmp(cmd,"/upgrade",true)) {Message(playerid,UpgradeCar(playerid,NearestVehicle(playerid),UpgradeKind(a)));return 1;}
+    if(!strcmp(cmd,"/battery",true)) {
+        if(!a[0]) ShowBatteries(playerid);
+        else if(!strcmp(a,"craft",true)) Message(playerid,BatteryCraft(playerid));
+        else if(!strcmp(a,"charge",true)) Message(playerid,BatteryCharge(playerid));
+        else if(!strcmp(a,"install",true) || !strcmp(a,"remove",true)) Message(playerid,BatteryCar(playerid,NearestVehicle(playerid),!strcmp(a,"remove",true)));else Message(playerid,false);return 1;
+    }
+    if(!strcmp(cmd,"/dropbag",true)) {Message(playerid,DropBag(playerid));return 1;}
+    if(!strcmp(cmd,"/traces",true)) {ShowTraces(playerid);return 1;}
+    if(!strcmp(cmd,"/trace",true)) {Message(playerid,!strcmp(a,"take",true) && TakeTrace(playerid,strval(b)));return 1;}
+    if(!strcmp(cmd,"/note",true)) {new code=!strcmp(a,"danger",true) ? 0:!strcmp(a,"supplies",true) ? 1:!strcmp(a,"route",true) ? 2:-1;Message(playerid,LeaveNote(playerid,code));return 1;}
     if(!strcmp(cmd,"/world",true)) {ShowWorldRules(playerid);return 1;}
     if(!strcmp(cmd,"/role",true)) {
         if(!a[0]) {ShowRole(playerid);return 1;}
@@ -44,6 +69,7 @@ public OnPlayerCommandText(playerid,cmdtext[]) {
     }
     if(!strcmp(cmd,"/help",true)) {
         SendClientMessage(playerid,COLOR,"/bag /buy item /use item /craft recipe /recipes /skills /wounds /save /search /sites /trunk put|take item count /stash put|take item count");
+        SendClientMessage(playerid,COLOR,"/district /radio /r message /evac /upgrade rack|radiator|muffler /battery /dropbag /note danger|supplies|route /traces /trace take ID");
         SendClientMessage(playerid,COLOR,"/role /aid /lure /alarm /event /facility /world | /sites marks expeditions on the map");
         SendClientMessage(playerid,COLOR,"/claimcar /lock /engine /refuel /repair /car /build wood|metal /generator build|fuel|toggle"); return 1;
     }
@@ -94,7 +120,7 @@ public OnPlayerCommandText(playerid,cmdtext[]) {
     }
     if(!strcmp(cmd,"/car",true)) {
         new v=NearestVehicle(playerid);
-        if(v!=INVALID_VEHICLE_ID) { new msg[180]; format(msg,sizeof msg,"Persistent car #%d | owner #%d | cargo %d | fuel %.1f | engine %.1f | battery %.1f | locked %d",VehicleID[v],VOwner[v],Capacity(VModel[v]),VFuel[v],VEngine[v],VBattery[v],_:VLocked[v]); SendClientMessage(playerid,COLOR,msg); }
+        if(v!=INVALID_VEHICLE_ID) { new msg[180]; format(msg,sizeof msg,"Persistent car #%d | owner #%d | cargo %d | fuel %.1f | engine %.1f | battery %.1f | locked %d",VehicleID[v],VOwner[v],VehicleCapacity(v),VFuel[v],VEngine[v],VBattery[v],_:VLocked[v]); SendClientMessage(playerid,COLOR,msg); format(msg,sizeof msg,"Upgrades: rack %d | radiator %d | muffler %d",VMods[v][0],VMods[v][1],VMods[v][2]);SendClientMessage(playerid,COLOR,msg); }
         return 1;
     }
     if(!strcmp(cmd,"/engine",true)) {

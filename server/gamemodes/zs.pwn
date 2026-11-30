@@ -19,6 +19,7 @@ new Search[MAX_PLAYERS], SearchStarted[MAX_PLAYERS], LastVehicle[MAX_PLAYERS];
 new const ItemNames[ITEMS][]={"food","water","medkit","vaccine","fuel","wood","scrap","parts","tools","cloth","bandage","splint"};
 forward bool:SQL(const query[]);
 forward bool:Rollback();
+forward bool:AdvanceRadio(now);
 forward bool:BeginPlayer(playerid);
 forward bool:CommitPlayer(playerid,const action[],const details[]="");
 #include "modules/world_rules.inc"
@@ -28,31 +29,38 @@ forward bool:CommitPlayer(playerid,const action[],const details[]="");
 #include "modules/crafting.inc"
 #include "modules/wounds.inc"
 #include "modules/vehicles.inc"
+#include "modules/vehicle_upgrades.inc"
 #include "modules/bases.inc"
+#include "modules/districts.inc"
+#include "modules/expeditions.inc"
 #include "modules/noise.inc"
 #include "modules/facilities.inc"
 #include "modules/climate.inc"
+#include "modules/traces.inc"
 #include "modules/team.inc"
-#include "modules/expeditions.inc"
 #include "modules/survival.inc"
 #include "modules/world_events.inc"
+#include "modules/radio.inc"
+#include "modules/evacuation.inc"
+#include "modules/infected_types.inc"
 #include "modules/hordes.inc"
 #include "modules/commands.inc"
 #include "modules/selftest.inc"
 #include "modules/coop_selftest.inc"
+#include "modules/campaign_selftest.inc"
 main() {}
 public OnGameModeInit() {
     SetGameModeText("Zombie Survival Co-op / 10");
     SetServerRule("coop_humans", "0"); SetServerRule("coop_human_limit", "10");
-    SetServerRule("coop_npcs", "0"); SetServerRule("coop_version", "0.4.0"); SetServerRule("coop_state", "ready");
+    SetServerRule("coop_npcs", "0"); SetServerRule("coop_version", "0.5.0"); SetServerRule("coop_state", "ready");
     UsePlayerPedAnims(); ManualVehicleEngineAndLights(); DisableInteriorEnterExits(); EnableStuntBonusForAll(false);
     Database=DB_Open("survival.sqlite");
     if (!Database) { print("FATAL: cannot open survival.sqlite"); SendRconCommand("exit"); return 0; }
     if (!SQL("PRAGMA foreign_keys=ON;") || !SQL("PRAGMA journal_mode=WAL;") || !SQL("PRAGMA synchronous=FULL;") || !SQL("PRAGMA busy_timeout=5000;")) return 0;
     new DBResult:r=DB_ExecuteQuery(Database,"PRAGMA user_version;");
     new version=DB_GetFieldInt(r); DB_FreeResultSet(r);
-    if(version==1 || version==2) { print("ZS MIGRATION REQUIRED: use python start.py or manage.py init for a verified backup and migration."); SendRconCommand("exit"); return 0; }
-    if (version>3 || !Storage_Migrate()) { FailClosed("Unsupported schema/migration failure"); return 0; }
+    if(version==1 || version==2 || version==3) { print("ZS MIGRATION REQUIRED: use python start.py or manage.py init for a verified backup and migration."); SendRconCommand("exit"); return 0; }
+    if (version>4 || !Storage_Migrate()) { FailClosed("Unsupported schema/migration failure"); return 0; }
     for(new i;i<ZCOUNT;i++) Zombie[i]=INVALID_PLAYER_ID;
     for(new p;p<MAX_PLAYERS;p++) {AidTarget[p]=INVALID_PLAYER_ID;CarriedBy[p]=INVALID_PLAYER_ID;}
     new DBResult:check=DB_ExecuteQuery(Database,"PRAGMA integrity_check;");
@@ -61,11 +69,13 @@ public OnGameModeInit() {
     if(strcmp(integrity,"ok") || broken) { FailClosed("Integrity check"); SendRconCommand("exit"); return 0; }
     LoadVehicles(); if(!Healthy) { SendRconCommand("exit"); return 0; }
     LoadBases(); if(!Healthy) { SendRconCommand("exit"); return 0; }
-    if(!LoadWorldRules() || !LoadClimate() || !LoadFacilities() || !LoadWorldEvent()) {SendRconCommand("exit");return 0;}
+    if(!LoadWorldRules() || !LoadClimate() || !LoadFacilities() || !LoadWorldEvent() || !LoadVehicleMods() || !LoadDistricts(true) || !LoadRadio() || !LoadEvacuation() || !RefreshTraces(true)) {SendRconCommand("exit");return 0;}
     MarkExpeditions();
     SetTimer("Tick",1000,true); SetTimer("Checkpoint",15000,true);
     AddPlayerClass(0,2495.0,-1687.0,13.5,0.0,WEAPON_FIST,0,WEAPON_FIST,0,WEAPON_FIST,0);
-    if (fexist("migrationcheck.flag") || fexist("v2migrationcheck.flag")) { MigrationTest(fexist("v2migrationcheck.flag")!=0); SendRconCommand("exit"); return 1; }
+    if (fexist("migrationcheck.flag") || fexist("v2migrationcheck.flag") || fexist("v3migrationcheck.flag")) { MigrationTest(fexist("v2migrationcheck.flag")!=0 || fexist("v3migrationcheck.flag")!=0); SendRconCommand("exit"); return 1; }
+    if(fexist("campaignmid.flag")) {CampaignMidPrepare();SendRconCommand("exit");return 1;}
+    if(fexist("campaignresume.flag")) {CampaignMidResume();SendRconCommand("exit");return 1;}
     if (fexist("selftest.flag")) { SelfTest(); SendRconCommand("exit"); return 1; }
     if (fexist("restartcheck.flag")) { RestartTest(); SendRconCommand("exit"); return 1; }
     if (fexist("crashcheck.flag")) { CrashProbe(); return 1; }
@@ -132,10 +142,12 @@ public OnPlayerSpawn(playerid) {
 public OnPlayerDeath(playerid,killerid,WEAPON:reason) {
     #pragma unused killerid,reason
     if(!Auth[playerid] || !Spawned[playerid] || IsPlayerNPC(playerid)) return 1;
+    new Float:deathX=PX[playerid],Float:deathY=PY[playerid],Float:deathZ=PZ[playerid];
     Spawned[playerid]=false; Search[playerid]=-1; RepairTarget[playerid]=0; Bleeding[playerid]=false; Fracture[playerid]=false;
     PX[playerid]=2495.0; PY[playerid]=-1687.0; PZ[playerid]=13.5; HP[playerid]=100.0; Armour[playerid]=0.0;
     Hunger[playerid]=100.0; Thirst[playerid]=100.0; Infection[playerid]=0.0; Inside[playerid]=0; World[playerid]=0;
-    if(DeathConsequences(playerid)) SetTimerEx("Respawn",5000,false,"ii",playerid,Generation[playerid]);
+    DistrictRespawn(playerid);
+    if(DeathConsequences(playerid,true,deathX,deathY,deathZ)) SetTimerEx("Respawn",5000,false,"ii",playerid,Generation[playerid]);
     return 1;
 }
 forward Respawn(playerid,generation);
@@ -158,12 +170,16 @@ public OnPlayerStateChange(playerid,PLAYER_STATE:newstate,PLAYER_STATE:oldstate)
 }
 public OnVehicleDeath(vehicleid,killerid) {
     #pragma unused killerid
+    if(vehicleid==EvacVehicle && EvacState==2) {EvacTransportLost();return 1;}
     if(VehicleID[vehicleid]) { VDead[vehicleid]=true; VHealth[vehicleid]=0.0; if(SaveVehicle(vehicleid)) SetTimerEx("DestroyDeadCar",100,false,"ii",vehicleid,VehicleID[vehicleid]); }
     return 1;
 }
 
 forward DestroyDeadCar(vehicleid,stableid);
-public DestroyDeadCar(vehicleid,stableid) { if(VehicleID[vehicleid]==stableid && VDead[vehicleid]) DestroyVehicle(vehicleid); return 1; }
+public DestroyDeadCar(vehicleid,stableid) {
+    if(VehicleID[vehicleid]==stableid && VDead[vehicleid]) {DestroyVehicle(vehicleid);VehicleID[vehicleid]=0;}
+    return 1;
+}
 
 public OnPlayerUpdate(playerid) {
     if(Auth[playerid] && Spawned[playerid] && Fracture[playerid] && GetPlayerState(playerid)==PLAYER_STATE_ONFOOT) {

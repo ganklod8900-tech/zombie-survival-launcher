@@ -36,7 +36,7 @@ stock SelfTest() {
     Test(Loot(p,0),"loot transaction");
     Test(!Loot(p,0),"shared cooldown prevents duplicate loot");
     Auth[p]=false;
-    AdvancedTest();CoopSelfTest();
+    AdvancedTest();CoopSelfTest();CampaignTest();
     printf("SELFTEST COMPLETE healthy=%d",_:Healthy);
 }
 
@@ -49,7 +49,7 @@ stock RestartTest() {
     Test(ItemQty(p,0)==5 && ItemQty(p,2)==2,"restart inventory persistence");
     Test(Scalar("SELECT CAST(fuel AS INTEGER) FROM vehicles WHERE id=1;")==42,"restart stable car and fuel");
     Test(Scalar("SELECT available_at FROM world_loot WHERE site_id=0;")>gettime(),"restart shared loot cooldown");
-    AdvancedRestartTest();CoopRestartTest();
+    AdvancedRestartTest();CoopRestartTest();CampaignRestartTest();
     printf("RESTART COMPLETE healthy=%d",_:Healthy);
 }
 stock CrashProbe() {
@@ -64,6 +64,8 @@ stock CrashProbe() {
     SQL("UPDATE base_cargo SET qty=500 WHERE base_id=1 AND item=0;");
     SQL("DELETE FROM event_claims;"); SQL("UPDATE world_event SET claimed_by=NULL;");
     SQL("UPDATE character_coop SET role=0;"); SQL("UPDATE facilities SET stored=4;");
+    SQL("UPDATE districts SET powered=0,threat=10,defense=0;");SQL("DELETE FROM radio_claims;");SQL("UPDATE radio_job SET phase=0;");
+    SQL("UPDATE evac_members SET rewarded=0;");SQL("UPDATE battery_packs SET charge=0;");SQL("UPDATE world_traces SET claimed_by=NULL;");
     Healthy=false; Auth[p]=false;
     print("CRASH_READY: uncommitted transfer must roll back after SIGKILL");
 }
@@ -123,5 +125,6 @@ stock MigrationTest(bool:oldWounds=false) {
     if(oldWounds) Test(XP[p][2]==217,"v2 migration preserves medicine skill");
     Test(ItemQty(p,0)==4,"v1 migration preserves inventory");
     Test(Scalar("SELECT qty FROM vehicle_cargo WHERE vehicle_id=1 AND item=5;")==3,"v1 migration preserves stable cargo");
+    if(fexist("v3migrationcheck.flag")) Test(Role[p]==2 && DownUntil[p]>0,"schema 3 cooperative state preserved");
     printf("MIGRATION COMPLETE healthy=%d",_:Healthy);
 }

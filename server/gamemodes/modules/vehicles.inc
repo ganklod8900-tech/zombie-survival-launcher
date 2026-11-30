@@ -55,7 +55,7 @@ stock bool:Transfer(playerid,bool:vehicle,target,item,count,bool:take) {
     if(vehicle && (target<=0 || target>=MAX_VEHICLES || !VehicleID[target] || VDead[target] || (VLocked[target] && VOwner[target]!=Account[playerid]))) return false;
     if(!BeginPlayer(playerid)) return false;
     new table[20],column[20],id,capacity;
-    if(vehicle) { table="vehicle_cargo"; column="vehicle_id"; id=VehicleID[target]; capacity=Capacity(VModel[target]); }
+    if(vehicle) { table="vehicle_cargo"; column="vehicle_id"; id=VehicleID[target]; capacity=VehicleCapacity(target); }
     else { table="base_cargo"; column="base_id"; id=target; capacity=500; }
     new q[400]; format(q,sizeof q,"SELECT COALESCE(sum(qty),0) FROM %s WHERE %s=%d;",table,column,id);
     new stored=Scalar(q);
