@@ -505,6 +505,13 @@ func configureHost(root string, port int, friends bool) error {
 	}
 	c["network"] = n
 	c["enable_query"] = true // Required to verify the live endpoint before connecting.
+	// This gamemode uses stock GTA models, not downloadable 0.3.DL artwork.
+	artwork, ok := c["artwork"].(map[string]any)
+	if !ok {
+		artwork = map[string]any{}
+	}
+	artwork["enable"] = false
+	c["artwork"] = artwork
 	password, _ := c["password"].(string)
 	if password == "" {
 		raw := make([]byte, 18)
@@ -542,6 +549,9 @@ func currentHostConfig(root, port string) error {
 		return e
 	}
 	var c struct {
+		Artwork struct {
+			Enable bool `json:"enable"`
+		} `json:"artwork"`
 		Network struct {
 			Port  int  `json:"port"`
 			Allow bool `json:"allow_037_clients"`
@@ -550,7 +560,7 @@ func currentHostConfig(root, port string) error {
 	if e = json.Unmarshal(b, &c); e != nil {
 		return e
 	}
-	if !c.Network.Allow || fmt.Sprint(c.Network.Port) != port {
+	if c.Artwork.Enable || !c.Network.Allow || fmt.Sprint(c.Network.Port) != port {
 		return errors.New("Настройка совместимости или порт требуют обновления")
 	}
 	identity, e := hostIdentity(root)

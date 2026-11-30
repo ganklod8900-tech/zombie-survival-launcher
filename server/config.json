@@ -2,7 +2,7 @@
   "announce": false,
   "artwork": {
     "cdn": "",
-    "enable": true,
+    "enable": false,
     "models_path": "models",
     "port": 7777,
     "web_server_bind": ""

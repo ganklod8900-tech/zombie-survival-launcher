@@ -1,3 +1,7 @@
+# Исправление v0.9.1
+
+Проверка **реально работающего** сервера перед запуском GTA: автоматическое обновление прежнего процесса, поддержка 0.3.7-R5 и совпадение идентификатора своего мира. [Скачать ZS-Launcher-v0.9.1.exe](https://github.com/ganklod8900-tech/zombie-survival-launcher/releases/download/v0.9.1/ZS-Launcher-v0.9.1.exe). Версия указана также в заголовке окна. Сохранения остаются.
+
 # Обновление v0.9.0
 
 Тёмный лаунчер, автоматическая установка сетевого клиента и компонентов Microsoft, установка своей GTA из ZIP и исправленная остановка Windows-сервера с сохранением мира. [Инструкция](launcher/README_RU.txt) · [Скачать EXE](https://github.com/ganklod8900-tech/zombie-survival-launcher/releases/latest/download/ZS-Launcher.exe) · [Снимок окна Windows](https://github.com/ganklod8900-tech/zombie-survival-launcher/blob/launcher-preview/docs/launcher-preview.png).

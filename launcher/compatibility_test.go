@@ -41,10 +41,13 @@ func TestConfigureHostRepairsExisting037ClientAdmission(t *testing.T) {
 		if e = json.Unmarshal(raw, &c); e != nil {
 			t.Fatal(e)
 		}
+		if c.Artwork.Enable {
+			t.Fatal("unused 0.3.DL artwork must be disabled for this classic GTA gamemode")
+		}
 		if !c.Network.Allow {
 			t.Fatal("0.3.7-R5 open.mp client would still be rejected")
 		}
-		if c.Password != "existing-password" || c.Name != "My existing world" || !c.Artwork.Enable || c.Artwork.Models != "custom-models" || !c.Network.Encryption || c.Network.Radius != 245 {
+		if c.Password != "existing-password" || c.Name != "My existing world" || c.Artwork.Enable || c.Artwork.Models != "custom-models" || !c.Network.Encryption || c.Network.Radius != 245 {
 			t.Fatal("unrelated configuration changed")
 		}
 		expectedBind := "127.0.0.1"
