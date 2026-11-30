@@ -15,3 +15,14 @@ openmultiplayer GitHub Releases with pinned SHA-256 hashes. They remain separate
 third-party programs under their upstream license terms:
 https://github.com/openmultiplayer/open.mp and
 https://github.com/openmultiplayer/launcher . No GTA game files are included.
+
+Automatic client setup obtains unmodified official SA-MP/open.mp resources from
+https://assets.open.mp/samp_clients.7z and the version 7 open.mp client plugin
+from https://assets.open.mp/omp-client-7.dll . Version metadata is published at
+https://api.open.mp/launcher . The pinned SHA-256 values and per-file manifest
+are included in client_install.go and assets/client-files.json. These files
+remain under their upstream terms and are downloaded separately.
+The 7z reader github.com/bodgit/sevenzip and dependencies are pure Go. Their
+license texts are included in THIRD_PARTY_LICENSES.txt.
+Microsoft Visual C++ and DirectX installers are downloaded unmodified from
+Microsoft servers and remain subject to Microsoft terms.

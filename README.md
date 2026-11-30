@@ -1,3 +1,7 @@
+# Обновление v0.9.0
+
+Тёмный лаунчер, автоматическая установка сетевого клиента и компонентов Microsoft, установка своей GTA из ZIP и исправленная остановка Windows-сервера с сохранением мира. [Инструкция](launcher/README_RU.txt) · [Скачать EXE](https://github.com/ganklod8900-tech/zombie-survival-launcher/releases/latest/download/ZS-Launcher.exe) · [Снимок окна Windows](https://github.com/ganklod8900-tech/zombie-survival-launcher/blob/launcher-preview/docs/launcher-preview.png).
+
 # Исправление v0.8.1
 
 Исправлена ошибка **CONNECTION REJECTED: Incorrect Version**: новый и существующий сервер принимают протокол 0.3.7, используемый клиентом open.mp. Закрой старую игру и лаунчер, запусти [новый EXE](https://github.com/ganklod8900-tech/zombie-survival-launcher/releases/latest/download/ZS-Launcher.exe) и нажми «Играть». Сохранения и аккаунты остаются.
