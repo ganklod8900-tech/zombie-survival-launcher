@@ -43,6 +43,7 @@ stock bool:SaveVehicle(v) {
     VRevision[v]++; return true;
 }
 stock NearestVehicle(playerid) {
+    if(GetPlayerInterior(playerid)!=0 || GetPlayerVirtualWorld(playerid)!=0) return INVALID_VEHICLE_ID;
     for(new v=1;v<MAX_VEHICLES;v++) if(VehicleID[v] && !VDead[v]) {
         new Float:x,Float:y,Float:z; GetVehiclePos(v,x,y,z);
         if(IsPlayerInRangeOfPoint(playerid,5.0,x,y,z)) return v;
@@ -69,7 +70,8 @@ stock bool:Transfer(playerid,bool:vehicle,target,item,count,bool:take) {
         format(q,sizeof q,"UPDATE %s SET qty=qty+%d WHERE %s=%d AND item=%d;",table,count,column,id,item);
         if(!SQL(q)) return Rollback();
     }
-    return CommitPlayer(playerid,"transfer");
+    new details[128];format(details,sizeof details,"container=%s;id=%d;item=%d;qty=%d;take=%d",table,id,item,count,_:take);
+    return CommitPlayer(playerid,"transfer",details);
 }
 stock bool:VehicleAction(playerid,v,const action[]) {
     if(v==INVALID_VEHICLE_ID || !VehicleID[v] || VDead[v]) return false;
@@ -106,7 +108,7 @@ stock bool:VehicleAction(playerid,v,const action[]) {
     return true;
 }
 
-stock RepairTime(playerid) { return 6000-480*SkillLevel(playerid,1); }
+stock RepairTime(playerid) { new duration=6000-480*SkillLevel(playerid,1);return Role[playerid]==2 ? duration*3/4:duration; }
 stock bool:PrepareRepair(playerid,v) {
     if(RepairTarget[playerid] || v==INVALID_VEHICLE_ID || GetPlayerState(playerid)!=PLAYER_STATE_ONFOOT || VDead[v]) return false;
     if(ItemQty(playerid,8)<1 || ItemQty(playerid,7)<2 || ItemQty(playerid,6)<1 || (VLocked[v] && VOwner[v]!=Account[playerid])) return false;

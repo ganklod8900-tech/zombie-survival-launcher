@@ -1,3 +1,7 @@
+# Обновление v0.4.0
+
+Орды, вылазки, события мира, развитие базы, помощь раненым и роли: [команды и обновление сохранений](server/V0_4_RU.md). [Скачать сборку](https://github.com/ganklod8900-tech/zombie-survival-launcher/releases/latest).
+
 # Обновление v0.3.0
 
 Панель лаунчера, загрузки с продолжением, статус сервера и управление хостом: [инструкция](launcher/FEATURES_RU.md). [Скачать последнюю сборку](https://github.com/ganklod8900-tech/zombie-survival-launcher/releases/latest).

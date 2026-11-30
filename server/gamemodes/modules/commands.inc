@@ -1,3 +1,5 @@
+new CommandAt[MAX_PLAYERS];
+stock ParsePeer(const value[]) {if(!value[0] || strlen(value)>2) return INVALID_PLAYER_ID;for(new i;value[i];i++) if(value[i]<'0' || value[i]>'9') return INVALID_PLAYER_ID;new p=strval(value);return p>=0 && p<MAX_PLAYERS ? p:INVALID_PLAYER_ID;}
 stock bool:Token(const line[],&index,out[],size) {
     while(line[index] && line[index]<=32) index++;
     new n;
@@ -5,18 +7,49 @@ stock bool:Token(const line[],&index,out[],size) {
     out[n]=0; return n>0;
 }
 stock FindItem(const name[]) { for(new i;i<ITEMS;i++) if(!strcmp(name,ItemNames[i],true)) return i; return -1; }
-stock Message(playerid,bool:ok) { return SendClientMessage(playerid,ok ? COLOR:BAD,ok ? "Done. Committed to SQLite.":"Cannot do this: check distance, access, capacity and resources."); }
+stock Message(playerid,bool:ok) { return SendClientMessage(playerid,ok ? COLOR:BAD,ok ? "Action accepted. Persistent changes commit on completion.":"Cannot do this: check distance, access, capacity and resources."); }
 public OnPlayerCommandText(playerid,cmdtext[]) {
     if(!Healthy || !Auth[playerid] || !Spawned[playerid]) return 1;
+    new now=GetTickCount();if(CommandAt[playerid] && now-CommandAt[playerid]<200) return 1;CommandAt[playerid]=now;
     new index,cmd[32],a[32],b[32],c[32];
     Token(cmdtext,index,cmd,sizeof cmd); Token(cmdtext,index,a,sizeof a); Token(cmdtext,index,b,sizeof b); Token(cmdtext,index,c,sizeof c);
+    if(DownUntil[playerid] && strcmp(cmd,"/help",true) && strcmp(cmd,"/stats",true) && strcmp(cmd,"/bag",true) && strcmp(cmd,"/save",true)) {SendClientMessage(playerid,BAD,"You are downed. Ask a teammate for aid; the timer keeps running after reconnect.");return 1;}
+    if(!strcmp(cmd,"/world",true)) {ShowWorldRules(playerid);return 1;}
+    if(!strcmp(cmd,"/role",true)) {
+        if(!a[0]) {ShowRole(playerid);return 1;}
+        new role=-1;
+        if(!strcmp(a,"survivor",true)) role=0;
+        if(!strcmp(a,"medic",true)) role=1;
+        if(!strcmp(a,"mechanic",true)) role=2;
+        if(!strcmp(a,"scout",true)) role=3;
+        Message(playerid,SelectRole(playerid,role));return 1;
+    }
+    if(!strcmp(cmd,"/lure",true)) {Message(playerid,PlaceLure(playerid));return 1;}
+    if(!strcmp(cmd,"/alarm",true)) {Message(playerid,ToggleAlarm(playerid));return 1;}
+    if(!strcmp(cmd,"/event",true)) {if(!strcmp(a,"claim",true)) Message(playerid,ClaimWorldEvent(playerid));else ShowWorldEvent(playerid);return 1;}
+    if(!strcmp(cmd,"/facility",true)) {
+        new base=NearBase(playerid),kind=FacilityKind(b);
+        if(!a[0] || !strcmp(a,"list",true)) {ShowFacilities(playerid);return 1;}
+        if(GetPlayerState(playerid)!=PLAYER_STATE_ONFOOT) {Message(playerid,false);return 1;}
+        if(!strcmp(a,"build",true)) Message(playerid,FacilityBuild(playerid,base,kind));
+        else if(!strcmp(a,"tend",true)) Message(playerid,FacilityTend(playerid,base));
+        else if(!strcmp(a,"harvest",true)) Message(playerid,FacilityHarvest(playerid,base,kind));else Message(playerid,false);return 1;
+    }
+    if(!strcmp(cmd,"/aid",true)) {
+        new peer=ParsePeer(b);
+        if(!strcmp(a,"revive",true) || !strcmp(a,"bandage",true)) Message(playerid,BeginAid(playerid,peer,!strcmp(a,"bandage",true)));
+        else if(!strcmp(a,"carry",true) || !strcmp(a,"load",true)) Message(playerid,CarryPlayer(playerid,peer,!strcmp(a,"load",true)));
+        else if(!strcmp(a,"drop",true)) {DropCarried(playerid);SendClientMessage(playerid,COLOR,"Carried teammate released.");}
+        else SendClientMessage(playerid,COLOR,"/aid revive|bandage|carry|load ID; /aid drop");return 1;
+    }
     if(!strcmp(cmd,"/help",true)) {
         SendClientMessage(playerid,COLOR,"/bag /buy item /use item /craft recipe /recipes /skills /wounds /save /search /sites /trunk put|take item count /stash put|take item count");
+        SendClientMessage(playerid,COLOR,"/role /aid /lure /alarm /event /facility /world | /sites marks expeditions on the map");
         SendClientMessage(playerid,COLOR,"/claimcar /lock /engine /refuel /repair /car /build wood|metal /generator build|fuel|toggle"); return 1;
     }
     if(!strcmp(cmd,"/skills",true)) { ShowSkills(playerid); return 1; }
     if(!strcmp(cmd,"/wounds",true)) { ShowWounds(playerid); return 1; }
-    if(!strcmp(cmd,"/recipes",true)) { SendClientMessage(playerid,COLOR,"bandage: cloth 2 | splint: wood 2 + cloth 1 | molotov: fuel + cloth + water | bat: wood 3 + scrap 1; tools. Weapons require powered base."); return 1; }
+    if(!strcmp(cmd,"/recipes",true)) { SendClientMessage(playerid,COLOR,"Weapon crafting requires a shelter with generator power and /facility build bench."); SendClientMessage(playerid,COLOR,"bandage: cloth 2 | splint: wood 2 + cloth 1 | molotov: fuel + cloth + water | bat: wood 3 + scrap 1; tools."); return 1; }
     if(!strcmp(cmd,"/craft",true)) {
         new recipe=FindRecipe(a);
         if(GetPlayerState(playerid)!=PLAYER_STATE_ONFOOT || (recipe>=2 && !PoweredWorkshop(playerid))) { Message(playerid,false); return 1; }
@@ -76,19 +109,14 @@ public OnPlayerCommandText(playerid,cmdtext[]) {
     if(!strcmp(cmd,"/build",true)) { Message(playerid,(!strcmp(a,"wood",true) || !strcmp(a,"metal",true)) && Build(playerid,!strcmp(a,"metal",true))); return 1; }
     if(!strcmp(cmd,"/generator",true)) { Message(playerid,GeneratorAction(playerid,a)); return 1; }
     if(!strcmp(cmd,"/search",true)) {
-        if(GetPlayerState(playerid)!=PLAYER_STATE_ONFOOT) return 1;
+        if(GetPlayerState(playerid)!=PLAYER_STATE_ONFOOT || GetPlayerInterior(playerid)!=0 || GetPlayerVirtualWorld(playerid)!=0) return 1;
         for(new s;s<10;s++) if(IsPlayerInRangeOfPoint(playerid,6.0,Sites[s][0],Sites[s][1],Sites[s][2])) {
-            Search[playerid]=s; SearchStarted[playerid]=gettime(); SendClientMessage(playerid,COLOR,"Searching for 5 seconds. Stay here; moving or damage cancels."); return 1;
+            Search[playerid]=s; SearchStarted[playerid]=gettime(); SendClientMessage(playerid,COLOR,"Searching: 5s (scout: 3s). Stay here; moving or damage cancels.");
+            EmitNoise(100+playerid,Sites[s][0],Sites[s][1],Sites[s][2],Role[playerid]==3 ? 35.0:60.0,6); return 1;
         }
         SendClientMessage(playerid,COLOR,"No supply site nearby. /sites lists coordinates."); return 1;
     }
-    if(!strcmp(cmd,"/sites",true)) {
-        for(new s;s<10;s++) {
-            new msg[96];
-            format(msg,sizeof msg,"Site %d: %.0f %.0f %.1f",s,Sites[s][0],Sites[s][1],Sites[s][2]);
-            SendClientMessage(playerid,COLOR,msg);
-        }
-        return 1;
-    }
+    if(!strcmp(cmd,"/sites",true)) {ShowExpeditions(playerid);return 1;}
+
     SendClientMessage(playerid,COLOR,"Unknown command. /help"); return 1;
 }

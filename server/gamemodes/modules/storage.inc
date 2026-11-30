@@ -36,20 +36,24 @@ stock bool:Snapshot(playerid) {
         for(new slot;slot<13;slot++) {
             if(GetTickCount()<WeaponPendingUntil[playerid][slot]) continue;
             GetPlayerWeaponData(playerid,WEAPON_SLOT:slot,w,ammo);
+            // Firearm ammo is debited only by accepted shot callbacks, never twice
+            // by a delayed client report in a checkpoint.
+            if(w>=WEAPON_COLT45 && w<=WEAPON_SNIPER) continue;
             if(ammo<0) ammo=0;
-            format(q,sizeof q,"INSERT OR REPLACE INTO weapons(account_id,slot,weapon,ammo) VALUES(%d,%d,%d,%d);",Account[playerid],slot,_:w,ammo);
+            // Client reports may lower ammo but can never invent weapons or rounds.
+            format(q,sizeof q,"UPDATE weapons SET ammo=MIN(ammo,%d) WHERE account_id=%d AND slot=%d AND weapon=%d;",ammo,Account[playerid],slot,_:w);
             if(!SQL(q)) return false;
         }
     }
-    return true;
+    return StageCoopState(playerid);
 }
 stock bool:BeginPlayer(playerid) {
     if(!Healthy || !Auth[playerid] || !SQL("BEGIN IMMEDIATE;")) return false;
     if(!Snapshot(playerid)) return Rollback();
     return true;
 }
-stock bool:CommitPlayer(playerid,const action[]) {
-    new q[256]; format(q,sizeof q,"INSERT INTO events(account_id,action) VALUES(%d,'%s');",Account[playerid],action);
+stock bool:CommitPlayer(playerid,const action[],const details[]="") {
+    new q[512]; format(q,sizeof q,"INSERT INTO events(account_id,action,payload) VALUES(%d,'%s','%s');",Account[playerid],action,details);
     if(!SQL(q) || !SQL("COMMIT;")) return Rollback();
     Revision[playerid]++; return true;
 }
@@ -61,10 +65,12 @@ stock BagSize(playerid) {
     new q[160]; format(q,sizeof q,"SELECT COALESCE(sum(qty),0) FROM inventory WHERE account_id=%d;",Account[playerid]); return Scalar(q);
 }
 stock bool:Spend(playerid,item,amount) {
+    if(item<0 || item>=ITEMS || amount<1 || amount>2000) return false;
     new q[200]; format(q,sizeof q,"UPDATE inventory SET qty=qty-%d WHERE account_id=%d AND item=%d AND qty>=%d;",amount,Account[playerid],item,amount);
     return SQL(q) && Scalar("SELECT changes();")==1;
 }
 stock bool:Grant(playerid,item,amount) {
+    if(item<0 || item>=ITEMS || amount<1 || amount>20) return false;
     if(BagSize(playerid)+amount>20) return false;
     new q[256]; format(q,sizeof q,"INSERT OR IGNORE INTO inventory(account_id,item,qty) VALUES(%d,%d,0);",Account[playerid],item);
     if(!SQL(q)) return false;
@@ -84,7 +90,7 @@ stock bool:LoadCharacter(playerid) {
     format(q,sizeof q,"SELECT bleeding,fracture FROM character_wounds WHERE account_id=%d;",Account[playerid]);r=DB_ExecuteQuery(Database,q);
     if(!r || DB_GetRowCount(r)!=1) { if(r) DB_FreeResultSet(r); return false; }
     Bleeding[playerid]=DB_GetFieldInt(r,0)!=0; Fracture[playerid]=DB_GetFieldInt(r,1)!=0;
-    DB_FreeResultSet(r); return true;
+    DB_FreeResultSet(r); return LoadCoopState(playerid);
 }
 stock bool:Login(playerid,const token[]) {
     new name[MAX_PLAYER_NAME]; GetPlayerName(playerid,name,sizeof name);

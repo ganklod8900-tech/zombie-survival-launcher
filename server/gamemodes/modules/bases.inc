@@ -4,13 +4,14 @@ new StructureDB[STRUCTURES], StructureObject[STRUCTURES], Float:StructureHP[STRU
 new Float:StructurePos[STRUCTURES][3];
 new GeneratorObject[3],LampObject[3];
 stock NearBase(playerid) {
+    if(GetPlayerInterior(playerid)!=0 || GetPlayerVirtualWorld(playerid)!=0) return 0;
     for(new i;i<3;i++) if(IsPlayerInRangeOfPoint(playerid,35.0,BasePos[i][0],BasePos[i][1],BasePos[i][2])) return i+1;
     return 0;
 }
 stock RefreshGenerators() {
     new DBResult:r=DB_ExecuteQuery(Database,"SELECT id,generator,power,fuel FROM bases ORDER BY id;");
     for(new i;i<3 && i<DB_GetRowCount(r);i++) {
-        new built=DB_GetFieldInt(r,1),on=DB_GetFieldInt(r,2); new Float:fuel=DB_GetFieldFloat(r,3);
+        new built=DB_GetFieldInt(r,1),on=GridOff ? 0:DB_GetFieldInt(r,2); new Float:fuel=DB_GetFieldFloat(r,3);
         if(built && GeneratorObject[i]==INVALID_OBJECT_ID) GeneratorObject[i]=CreateObject(929,BasePos[i][0]+6,BasePos[i][1]+3,BasePos[i][2]-0.7,0,0,0);
         if(on && fuel>0.0 && LampObject[i]==INVALID_OBJECT_ID) LampObject[i]=CreateObject(1294,BasePos[i][0]+7,BasePos[i][1],BasePos[i][2]+1.0,0,0,0);
         if((!on || fuel<=0.0) && LampObject[i]!=INVALID_OBJECT_ID) { DestroyObject(LampObject[i]); LampObject[i]=INVALID_OBJECT_ID; }

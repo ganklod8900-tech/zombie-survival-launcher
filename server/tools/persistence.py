@@ -15,11 +15,11 @@ def initialize(path=DB,lock_held=False):
     c=connect(path)
     try:
         version=c.execute('PRAGMA user_version').fetchone()[0]
-        if version>2: raise ValueError(f'Unsupported future schema {version}; do not downgrade')
-        if version==1 and not lock_held:
+        if version>3: raise ValueError(f'Unsupported future schema {version}; do not downgrade')
+        if version in (1,2) and not lock_held:
             c.close()
             with server_lock(path): return initialize(path,lock_held=True)
-        if version==1: backup(path,directory=Path(path).parent/'before-migration',retain=12)
+        if version in (1,2): backup(path,directory=Path(path).parent/'before-migration',retain=12)
         c.executescript('BEGIN IMMEDIATE;\n'+(ROOT/'schema.sql').read_text()+'\nCOMMIT;')
         check_connection(c)
     finally: c.close()
@@ -30,7 +30,7 @@ def check_connection(c):
     result=c.execute('PRAGMA integrity_check').fetchall()
     if result!=[('ok',)]: raise ValueError(f'Database integrity: {result}')
     if c.execute('PRAGMA foreign_key_check').fetchall(): raise ValueError('Broken foreign keys')
-    if c.execute('PRAGMA user_version').fetchone()[0] not in (1,2): raise ValueError('Unsupported schema')
+    if c.execute('PRAGMA user_version').fetchone()[0] not in (1,2,3): raise ValueError('Unsupported schema')
 
 def check(path=DB):
     c=sqlite3.connect(Path(path).resolve().as_uri()+'?mode=ro',uri=True)
@@ -129,3 +129,32 @@ def rotate_token(name,path=DB):
                 if result.rowcount!=1: raise ValueError('Unknown player')
         finally:c.close()
         return token
+
+WORLD_RULES = {
+    'difficulty': (0, 2), 'zombies': (0, 40), 'loot_seconds': (60, 86400),
+    'friendly_fire': (0, 1), 'death_cash': (0, 100), 'death_bag': (0, 1),
+    'event_seconds': (300, 86400),
+}
+def world_rules(path=DB):
+    c=sqlite3.connect(Path(path).resolve().as_uri()+'?mode=ro',uri=True)
+    try:
+        c.row_factory=sqlite3.Row
+        row=c.execute('SELECT * FROM world_rules WHERE id=1').fetchone()
+        return {name:row[name] for name in WORLD_RULES}
+    finally:c.close()
+
+def set_world_rule(name,value,path=DB):
+    if name not in WORLD_RULES:raise ValueError('Unknown world setting')
+    low,high=WORLD_RULES[name]
+    if type(value) is not int or not low<=value<=high:raise ValueError(f'{name}: expected integer {low}..{high}')
+    with server_lock(path):
+        initialize(path,lock_held=True)
+        snapshot=backup(path)
+        c=connect(path)
+        try:
+            with c:
+                c.execute('BEGIN IMMEDIATE')
+                c.execute(f'UPDATE world_rules SET {name}=? WHERE id=1',(value,))
+                c.execute("INSERT INTO events(action,payload) VALUES('world_rule',?)",(f'{name}={value}',))
+        finally:c.close()
+        return snapshot

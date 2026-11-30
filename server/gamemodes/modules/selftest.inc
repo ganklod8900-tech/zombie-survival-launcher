@@ -36,7 +36,7 @@ stock SelfTest() {
     Test(Loot(p,0),"loot transaction");
     Test(!Loot(p,0),"shared cooldown prevents duplicate loot");
     Auth[p]=false;
-    AdvancedTest();
+    AdvancedTest();CoopSelfTest();
     printf("SELFTEST COMPLETE healthy=%d",_:Healthy);
 }
 
@@ -49,7 +49,7 @@ stock RestartTest() {
     Test(ItemQty(p,0)==5 && ItemQty(p,2)==2,"restart inventory persistence");
     Test(Scalar("SELECT CAST(fuel AS INTEGER) FROM vehicles WHERE id=1;")==42,"restart stable car and fuel");
     Test(Scalar("SELECT available_at FROM world_loot WHERE site_id=0;")>gettime(),"restart shared loot cooldown");
-    AdvancedRestartTest();
+    AdvancedRestartTest();CoopRestartTest();
     printf("RESTART COMPLETE healthy=%d",_:Healthy);
 }
 stock CrashProbe() {
@@ -62,6 +62,8 @@ stock CrashProbe() {
     SQL("BEGIN IMMEDIATE;");
     format(q,sizeof q,"UPDATE inventory SET qty=0 WHERE account_id=%d;",id); SQL(q);
     SQL("UPDATE base_cargo SET qty=500 WHERE base_id=1 AND item=0;");
+    SQL("DELETE FROM event_claims;"); SQL("UPDATE world_event SET claimed_by=NULL;");
+    SQL("UPDATE character_coop SET role=0;"); SQL("UPDATE facilities SET stored=4;");
     Healthy=false; Auth[p]=false;
     print("CRASH_READY: uncommitted transfer must roll back after SIGKILL");
 }
@@ -114,10 +116,11 @@ stock AdvancedRestartTest() {
     format(q,sizeof q,"SELECT ammo FROM weapons WHERE account_id=%d AND slot=8;",Account[p]);Test(Scalar(q)==1,"process restart preserves crafted weapon");
     Test(Scalar("SELECT qty FROM inventory WHERE account_id=(SELECT id FROM accounts WHERE name='__peer') AND item=5;")==1,"process restart preserves shared transfer recipient");
 }
-stock MigrationTest() {
+stock MigrationTest(bool:oldWounds=false) {
     new p=MAX_PLAYERS-1;Account[p]=Scalar("SELECT id FROM accounts WHERE name='Legacy_Player';");
     Test(Account[p]>0 && LoadCharacter(p) && Cash[p]==1234 && HP[p]==73.0,"v1 migration preserves player");
-    Test(!Bleeding[p] && !Fracture[p],"v1 migration initializes healthy wound state");
+    Test(Bleeding[p]==oldWounds && Fracture[p]==oldWounds,"migration initializes or preserves injuries");
+    if(oldWounds) Test(XP[p][2]==217,"v2 migration preserves medicine skill");
     Test(ItemQty(p,0)==4,"v1 migration preserves inventory");
     Test(Scalar("SELECT qty FROM vehicle_cargo WHERE vehicle_id=1 AND item=5;")==3,"v1 migration preserves stable cargo");
     printf("MIGRATION COMPLETE healthy=%d",_:Healthy);

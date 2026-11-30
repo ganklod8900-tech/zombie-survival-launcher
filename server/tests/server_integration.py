@@ -32,7 +32,7 @@ with tempfile.TemporaryDirectory(prefix='zs-integration-',dir=a.temp_parent) as 
             assert expected in out and 'SELFTEST FAIL' not in out and 'STORAGE FAILURE' not in out,out
         finally:(server/'scriptfiles'/flag).unlink(missing_ok=True)
     run('selftest.flag','SELFTEST COMPLETE healthy=1')
-    print('PASS actual server: NPC natives, SHA-256 compatibility, cargo, rollback, refuel and player saves')
+    print('PASS actual server: NPC natives, cargo, noise horde cap, four event types, revive, facilities and role transactions')
     run('restartcheck.flag','RESTART COMPLETE healthy=1')
     print('PASS actual server: process restart preserves characters, inventory, money, cars and cooldowns')
     (server/'scriptfiles/crashcheck.flag').touch()
@@ -57,8 +57,11 @@ with tempfile.TemporaryDirectory(prefix='zs-integration-',dir=a.temp_parent) as 
     account=c.execute("SELECT id FROM accounts WHERE name='__crash'").fetchone()[0]
     assert c.execute('SELECT qty FROM inventory WHERE account_id=? AND item=0',(account,)).fetchone()[0]==5
     assert c.execute('SELECT qty FROM base_cargo WHERE base_id=1 AND item=0').fetchone()[0]==5
+    assert c.execute('SELECT count(*) FROM event_claims').fetchone()[0]==4
+    assert c.execute("SELECT role FROM character_coop WHERE account_id=(SELECT id FROM accounts WHERE name='__coop')").fetchone()[0]==1
+    assert c.execute('SELECT sum(stored) FROM facilities').fetchone()[0]==0
     c.close()
-    print('PASS actual server: SIGKILL during an uncommitted transfer rolls back; committed transfer survives')
+    print('PASS actual server: SIGKILL rolls back cargo, event receipts, roles and facility mutations; previous commits survive')
     run('restartcheck.flag','RESTART COMPLETE healthy=1')
     print('PASS actual server: clean recovery after forced termination')
     # Genuine v1 fixture: a direct old-database boot must refuse migration;
@@ -83,6 +86,18 @@ with tempfile.TemporaryDirectory(prefix='zs-integration-',dir=a.temp_parent) as 
     assert list((database.parent/'before-migration').glob('*.sqlite'))
     run('migrationcheck.flag','MIGRATION COMPLETE healthy=1')
     print('PASS actual server: v1 save upgraded with pre-migration backup, players and cargo preserved')
+    # v2 is the version used by the previous public launcher release.
+    for suffix in ('','-wal','-shm'):Path(str(database)+suffix).unlink(missing_ok=True)
+    c=sqlite3.connect(database);c.executescript((ROOT/'tests/fixtures/schema_v2.sql').read_text())
+    c.execute("INSERT INTO accounts(name,salt,token_hash) VALUES('Legacy_Player','salt',?)",('0'*64,))
+    c.execute('INSERT INTO characters(account_id,cash,health,medicine) VALUES(1,1234,73,217)')
+    c.execute('INSERT INTO character_wounds VALUES(1,1,1)')
+    c.execute('INSERT INTO inventory VALUES(1,0,4)')
+    c.execute('INSERT INTO vehicles(owner_id,model,x,y,z) VALUES(1,413,2490,-1650,13.5)')
+    c.execute('INSERT INTO vehicle_cargo VALUES(1,5,3)');c.commit();c.close()
+    run('v2migrationcheck.flag','ZS MIGRATION REQUIRED')
+    initialize(database);run('v2migrationcheck.flag','MIGRATION COMPLETE healthy=1')
+    print('PASS actual server: v2 upgrade preserves medicine, wounds, money and cargo with verified backup')
     # Exercise the launcher-controlled Python host against the actual server.
     for name in ('start.py','schema.sql'):
         shutil.copy2(ROOT/name,server/name)
@@ -115,7 +130,7 @@ with tempfile.TemporaryDirectory(prefix='zs-integration-',dir=a.temp_parent) as 
                 n=rules[offset];offset+=1;key=rules[offset:offset+n].decode();offset+=n
                 n=rules[offset];offset+=1;value=rules[offset:offset+n].decode();offset+=n;values[key]=value
             assert values['coop_human_limit']=='10' and values['coop_humans']=='0',values
-            assert values['coop_version']=='0.3.0' and values['coop_state']=='ready',values
+            assert values['coop_version']=='0.4.0' and values['coop_state']=='ready',values
             if not use_eof:proc.stdin.write('stop\n');proc.stdin.flush()
             proc.stdin.close();proc.wait(timeout=30)
             assert proc.returncode==0,proc.returncode
