@@ -11,7 +11,7 @@ public OnPlayerCommandText(playerid,cmdtext[]) {
     new index,cmd[32],a[32],b[32],c[32];
     Token(cmdtext,index,cmd,sizeof cmd); Token(cmdtext,index,a,sizeof a); Token(cmdtext,index,b,sizeof b); Token(cmdtext,index,c,sizeof c);
     if(!strcmp(cmd,"/help",true)) {
-        SendClientMessage(playerid,COLOR,"/bag /buy item /use item /craft recipe /recipes /skills /wounds /save /stats /search /sites /trunk put|take item count /stash put|take item count");
+        SendClientMessage(playerid,COLOR,"/bag /buy item /use item /craft recipe /recipes /skills /wounds /save /search /sites /trunk put|take item count /stash put|take item count");
         SendClientMessage(playerid,COLOR,"/claimcar /lock /engine /refuel /repair /car /build wood|metal /generator build|fuel|toggle"); return 1;
     }
     if(!strcmp(cmd,"/skills",true)) { ShowSkills(playerid); return 1; }

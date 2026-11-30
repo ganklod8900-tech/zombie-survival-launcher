@@ -428,7 +428,7 @@ func main() {
 	if v, _, _ := user32.NewProc("RegisterClassExW").Call(uintptr(unsafe.Pointer(&cls))); v == 0 {
 		return
 	}
-	hwnd, _, _ = createWindow.Call(0, uintptr(unsafe.Pointer(cls.Name)), up("Zombie Survival v0.2.0 — лаунчер кооператива"), 0x00CA0000, 100, 60, 880, 700, 0, 0, instance, 0)
+	hwnd, _, _ = createWindow.Call(0, uintptr(unsafe.Pointer(cls.Name)), up("Zombie Survival v0.2.1 — лаунчер кооператива"), 0x00CA0000, 100, 60, 880, 700, 0, 0, instance, 0)
 	bodyFont, _, _ = gdi32.NewProc("CreateFontW").Call(integer(-17), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, up("Segoe UI"))
 	defer gdi32.NewProc("DeleteObject").Call(bodyFont)
 	headerFont, _, _ = gdi32.NewProc("CreateFontW").Call(integer(-26), 0, 0, 0, 700, 0, 0, 0, 1, 0, 0, 5, 0, up("Segoe UI"))

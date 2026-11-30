@@ -145,7 +145,20 @@ class PersistenceTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):initialize(old)
         c=sqlite3.connect(old);self.assertEqual(c.execute('PRAGMA user_version').fetchone()[0],1);c.close()
 
+
+class ProtocolTests(unittest.TestCase):
+    def test_static_chat_messages_fit_client_limit(self):
+        import re
+        modules=Path(__file__).resolve().parents[1]/'gamemodes'
+        for source in modules.rglob('*'):
+            if source.suffix not in ('.inc','.pwn'):continue
+            for line_number,line in enumerate(source.read_text().splitlines(),1):
+                if 'SendClientMessage' not in line:continue
+                for literal in re.findall(r'"([^"\\]*(?:\\.[^"\\]*)*)"',line):
+                    self.assertLessEqual(len(literal),144,f'{source.name}:{line_number}')
+
 if __name__=='__main__':unittest.main()
+
 
 
 

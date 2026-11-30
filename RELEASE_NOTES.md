@@ -1,4 +1,6 @@
-# v0.2.0 — server crafting, injuries and skills (preview)
+# v0.2.1 — co-op survival preview
+
+Includes all v0.2.0 features below and fixes the overlong `/help` message. Existing release files are kept unchanged.
 
 - Four transactional crafting recipes: bandage, splint, Molotov and bat.
 - Persistent bleeding/fracture states, treatment, medicine bonuses and on-foot movement correction.

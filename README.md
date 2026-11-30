@@ -6,7 +6,7 @@ No GTA game files are included. Use your own classic GTA San Andreas copy and th
 
 ## Download
 
-[Windows launcher and server packages](https://github.com/ganklod8900-tech/zombie-survival-launcher/releases/latest). The current v0.2.0 build is a preview: Windows UI and ten real clients have not yet been tested.
+[Windows launcher and server packages](https://github.com/ganklod8900-tech/zombie-survival-launcher/releases/latest). The current v0.2.1 build is a preview: Windows UI and ten real clients have not yet been tested.
 
 ## v0.2.0
 
