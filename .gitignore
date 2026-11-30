@@ -12,8 +12,9 @@ restore.pending
 **/__pycache__/
 # Downloaded tools and local builds
 vendor/
-release/
-build/
+/release/
+launcher/release/
+/build/
 *.exe
 server/components/
 server/qawno/

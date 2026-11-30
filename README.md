@@ -28,6 +28,9 @@ The server core is a separate port of the essential mechanics; it does not yet i
 
 ```sh
 cd server
+python tools/install_runtime.py
+python tools/schema_codegen.py
+python tools/build.py
 python tests/test_persistence.py
 python tests/test_installer.py
 ```
