@@ -1,7 +1,7 @@
 """Run against the actual pinned open.mp runtime, no GTA client needed.
 The supplied runtime is copied; its original saves are never modified.
 """
-import argparse,json,os,shutil,sqlite3,subprocess,tempfile,threading,queue,time
+import argparse,json,os,shutil,sqlite3,subprocess,tempfile,threading,queue,time,socket,struct,shlex,sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 p=argparse.ArgumentParser()
@@ -83,4 +83,45 @@ with tempfile.TemporaryDirectory(prefix='zs-integration-',dir=a.temp_parent) as 
     assert list((database.parent/'before-migration').glob('*.sqlite'))
     run('migrationcheck.flag','MIGRATION COMPLETE healthy=1')
     print('PASS actual server: v1 save upgraded with pre-migration backup, players and cargo preserved')
+    # Exercise the launcher-controlled Python host against the actual server.
+    for name in ('start.py','schema.sql'):
+        shutil.copy2(ROOT/name,server/name)
+    shutil.copytree(ROOT/'tools',server/'tools',dirs_exist_ok=True)
+    if a.emulator:
+        executable=server/'omp-server'
+        executable.rename(server/'omp-server.bin')
+        wrapped=[str(a.emulator),'-L',str(a.sysroot),'-E','LD_LIBRARY_PATH='+libs,str(server/'omp-server.bin')]
+        executable.write_text('#!/bin/sh\nexec '+shlex.join(wrapped)+'\n');executable.chmod(0o700)
+    def query(op):
+        header=b'SAMP'+socket.inet_aton('127.0.0.1')+struct.pack('<H',17777)+op
+        with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as udp:
+            udp.settimeout(.3);udp.sendto(header,('127.0.0.1',17777));data=udp.recv(65507)
+        assert data[:11]==header
+        return data[11:]
+    for use_eof in (False,True):
+        proc=subprocess.Popen([sys.executable,'start.py','--controlled'],cwd=server,stdin=subprocess.PIPE,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,text=True)
+        try:
+            deadline=time.monotonic()+20
+            while True:
+                try:
+                    info=query(b'i');rules=query(b'r')
+                    if b'coop_version' in rules:break
+                except (OSError,AssertionError):pass
+                assert proc.poll() is None,'controlled host exited early'
+                assert time.monotonic()<deadline,'controlled host did not respond'
+                time.sleep(.15)
+            count=struct.unpack_from('<H',rules)[0];offset=2;values={}
+            for _ in range(count):
+                n=rules[offset];offset+=1;key=rules[offset:offset+n].decode();offset+=n
+                n=rules[offset];offset+=1;value=rules[offset:offset+n].decode();offset+=n;values[key]=value
+            assert values['coop_human_limit']=='10' and values['coop_humans']=='0',values
+            assert values['coop_version']=='0.3.0' and values['coop_state']=='ready',values
+            if not use_eof:proc.stdin.write('stop\n');proc.stdin.flush()
+            proc.stdin.close();proc.wait(timeout=30)
+            assert proc.returncode==0,proc.returncode
+        finally:
+            if proc.poll() is None:proc.kill();proc.wait(timeout=5)
+    assert list((server/'scriptfiles/backups').glob('*.sqlite'))
+    c=sqlite3.connect(database);assert c.execute('PRAGMA integrity_check').fetchone()[0]=='ok';c.close()
+    print('PASS actual server: UDP human limit/status rules; controlled stop and launcher EOF both save and back up')
 (ROOT/'tests/last_server_test.txt').write_text('\n'.join(log))

@@ -1,4 +1,5 @@
 stock FailClosed(const context[]) {
+    SetServerRule("coop_state", "storage_error");
     Healthy=false; printf("ZS STORAGE FAILURE: %s. Gameplay stopped; do not delete the database.",context);
     for(new p;p<MAX_PLAYERS;p++) if(IsPlayerConnected(p) && !IsPlayerNPC(p)) { TogglePlayerControllable(p,false); SendClientMessage(p,BAD,"Storage error: gameplay paused to protect saves. Contact the host."); }
 }

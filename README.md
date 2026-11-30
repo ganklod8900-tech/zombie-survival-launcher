@@ -1,3 +1,7 @@
+# Обновление v0.3.0
+
+Панель лаунчера, загрузки с продолжением, статус сервера и управление хостом: [инструкция](launcher/FEATURES_RU.md). [Скачать последнюю сборку](https://github.com/ganklod8900-tech/zombie-survival-launcher/releases/latest).
+
 # zombie-survival-launcher
 
 Windows launcher and open.mp server core for up to 10 human players.

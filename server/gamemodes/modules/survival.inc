@@ -54,6 +54,9 @@ stock ClosestHuman(Float:x,Float:y,Float:z,Float:range) {
 }
 forward Tick();
 public Tick() {
+    new queryHumans, queryBots;
+    for(new p;p<MAX_PLAYERS;p++) if(IsPlayerConnected(p)) { if(IsPlayerNPC(p)) queryBots++; else queryHumans++; }
+    SetServerRule("coop_humans", "%d", queryHumans); SetServerRule("coop_npcs", "%d", queryBots);
     if(!Healthy) return 1;
     Seconds++;
     for(new p;p<MAX_PLAYERS;p++) {

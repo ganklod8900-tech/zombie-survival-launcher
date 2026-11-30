@@ -1,0 +1,42 @@
+"""Prepare public release files locally; private key stays outside the repository.
+Run Pawn compilation and tests first. This script never uploads anything.
+"""
+import argparse,hashlib,json,os,re,shutil,subprocess,zipfile
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1]
+p=argparse.ArgumentParser()
+p.add_argument('--tag',required=True)
+p.add_argument('--key',type=Path,required=True)
+p.add_argument('--go',default='go')
+a=p.parse_args()
+if not re.fullmatch(r'v\d+\.\d+\.\d+',a.tag):p.error('invalid tag')
+key=a.key.resolve()
+if key.is_relative_to(ROOT):p.error('private key must be outside repository')
+server=ROOT/'server';launcher=ROOT/'launcher';out=ROOT/'distribution'/a.tag
+if out.exists():p.error('release directory already exists; do not overwrite a prepared release')
+if not (server/'gamemodes/zs.amx').is_file():p.error('compile Pawn first')
+if json.loads((server/'config.json').read_text()).get('password'):p.error('public config must not have a connection password')
+tracked=subprocess.check_output(['git','ls-files','server'],cwd=ROOT,text=True).splitlines()
+files=[ROOT/name for name in tracked if not name.endswith('.zip')]
+files += [server/'gamemodes/zs.amx',server/'tests/last_server_test.txt']
+with zipfile.ZipFile(launcher/'assets/server.zip','w',zipfile.ZIP_DEFLATED) as z:
+    for f in sorted(set(files)):
+        name=f.name.lower()
+        if not f.is_file() or name.endswith('.key') or '.sqlite' in name or name.endswith('.db'):raise RuntimeError('unsafe or missing release input: '+str(f))
+        z.write(f,'zs-multiplayer/'+f.relative_to(server).as_posix())
+out.mkdir(parents=True)
+env={**os.environ,'GOOS':'windows','GOARCH':'386','CGO_ENABLED':'0'}
+subprocess.run([a.go,'build','-trimpath','-ldflags=-H=windowsgui -s -w','-o',str(out/'ZS-Launcher.exe'),'.'],cwd=launcher,env=env,check=True)
+subprocess.run([a.go,'build','-trimpath','-ldflags=-s -w','-o',str(out/'ZS-Publish.exe'),'./cmd/release'],cwd=launcher,env=env,check=True)
+subprocess.run([a.go,'run','./cmd/release','--key',str(key),'--version',a.tag.removeprefix('v'),'--bundle','assets/server.zip','--base-url','https://github.com/ganklod8900-tech/zombie-survival-launcher/releases/download/'+a.tag,'--out',str(out)],cwd=launcher,check=True)
+shutil.copy2(launcher/'server.json',out/'server.json')
+with zipfile.ZipFile(out/'ZS-Launcher-Windows.zip','w',zipfile.ZIP_DEFLATED) as z:
+    for name in ('README_RU.txt','FEATURES_RU.md','UPDATES_RU.md','LICENSE','server.json'):
+        z.write(launcher/name,'ZS-Launcher/'+name)
+    z.write(out/'ZS-Launcher.exe','ZS-Launcher/ZS-Launcher.exe')
+    z.write(out/'ZS-Publish.exe','ZS-Launcher/tools/ZS-Publish.exe')
+    for f in sorted(launcher.rglob('*')):
+        if f.is_file() and (f.suffix=='.go' or f.name in ('go.mod','server.json') or f==launcher/'assets/server.zip'):
+            z.write(f,'ZS-Launcher/source/'+f.relative_to(launcher).as_posix())
+(out/'SHA256SUMS.txt').write_text(''.join(hashlib.sha256(f.read_bytes()).hexdigest()+'  '+f.name+'\n' for f in sorted(out.iterdir()) if f.name!='SHA256SUMS.txt'))
+print('Prepared',out)

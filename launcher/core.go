@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"io"
 	"net"
-	"net/http"
 	"os"
 	"path"
 	"path/filepath"
@@ -36,13 +35,20 @@ func (r contextReader) Read(b []byte) (int, error) {
 }
 
 type Settings struct {
-	Game string `json:"game"`
-	Host string `json:"host"`
-	Port string `json:"port"`
-	Name string `json:"nickname"`
+	Game       string `json:"game"`
+	Host       string `json:"host"`
+	Port       string `json:"port"`
+	Name       string `json:"nickname"`
+	InstallDir string `json:"install_dir"`
+	CacheDir   string `json:"cache_dir"`
+	HostDir    string `json:"host_dir"`
+	LimitMiB   int    `json:"download_limit_mib"`
+	AutoStatus bool   `json:"auto_status"`
 }
 
-func defaults() Settings { return Settings{Host: "127.0.0.1", Port: "7777", Name: "Your_Name"} }
+func defaults() Settings {
+	return Settings{Host: "127.0.0.1", Port: "7777", Name: "Your_Name", AutoStatus: true}
+}
 func loadSettings(file string) Settings {
 	s := defaults()
 	b, e := os.ReadFile(file)
@@ -144,86 +150,6 @@ func hashFile(file string) (string, error) {
 	h := sha256.New()
 	_, e = io.Copy(h, f)
 	return hex.EncodeToString(h.Sum(nil)), e
-}
-func download(ctx context.Context, url, digest, destination string, progress func(string)) error {
-	if h, e := hashFile(destination); e == nil && h == digest {
-		return nil
-	}
-	if !strings.HasPrefix(url, "https://") {
-		return errors.New("Загрузка разрешена только по HTTPS")
-	}
-	if e := os.MkdirAll(filepath.Dir(destination), 0700); e != nil {
-		return e
-	}
-	tmp, e := os.CreateTemp(filepath.Dir(destination), "download-*.partial")
-	if e != nil {
-		return e
-	}
-	defer os.Remove(tmp.Name())
-	client := &http.Client{Timeout: 10 * time.Minute, CheckRedirect: func(r *http.Request, via []*http.Request) error {
-		if r.URL.Scheme != "https" || len(via) > 10 {
-			return errors.New("Недопустимое перенаправление")
-		}
-		return nil
-	}}
-	req, e := http.NewRequestWithContext(ctx, "GET", url, nil)
-	if e != nil {
-		tmp.Close()
-		return e
-	}
-	req.Header.Set("User-Agent", "ZS-Coop-Launcher/1.0")
-	resp, e := client.Do(req)
-	if e != nil {
-		tmp.Close()
-		return e
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != 200 {
-		tmp.Close()
-		return fmt.Errorf("Сервер загрузки: HTTP %d", resp.StatusCode)
-	}
-	h := sha256.New()
-	buf := make([]byte, 128*1024)
-	var total int64
-	last := time.Now()
-	for {
-		n, re := resp.Body.Read(buf)
-		if n > 0 {
-			total += int64(n)
-			if total > 150<<20 {
-				tmp.Close()
-				return errors.New("Файл превышает лимит 150 МБ")
-			}
-			if _, e = tmp.Write(buf[:n]); e != nil {
-				tmp.Close()
-				return e
-			}
-			h.Write(buf[:n])
-			if time.Since(last) > time.Second {
-				progress(fmt.Sprintf("Загрузка клиента: %d МБ", total>>20))
-				last = time.Now()
-			}
-		}
-		if re == io.EOF {
-			break
-		}
-		if re != nil {
-			tmp.Close()
-			return re
-		}
-	}
-	if hex.EncodeToString(h.Sum(nil)) != digest {
-		tmp.Close()
-		return errors.New("SHA-256 не совпал. Файл не будет запущен")
-	}
-	if e = tmp.Sync(); e != nil {
-		tmp.Close()
-		return e
-	}
-	if e = tmp.Close(); e != nil {
-		return e
-	}
-	return replaceFile(tmp.Name(), destination)
 }
 func safeArchiveName(name string) (string, error) {
 	name = strings.ReplaceAll(name, "\\", "/")

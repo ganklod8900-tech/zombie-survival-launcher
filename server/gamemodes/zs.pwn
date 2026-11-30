@@ -30,6 +30,8 @@ new const ItemNames[ITEMS][]={"food","water","medkit","vaccine","fuel","wood","s
 main() {}
 public OnGameModeInit() {
     SetGameModeText("Zombie Survival Co-op / 10");
+    SetServerRule("coop_humans", "0"); SetServerRule("coop_human_limit", "10");
+    SetServerRule("coop_npcs", "0"); SetServerRule("coop_version", "0.3.0"); SetServerRule("coop_state", "ready");
     UsePlayerPedAnims(); ManualVehicleEngineAndLights(); DisableInteriorEnterExits(); EnableStuntBonusForAll(false);
     Database=DB_Open("survival.sqlite");
     if (!Database) { print("FATAL: cannot open survival.sqlite"); SendRconCommand("exit"); return 0; }
