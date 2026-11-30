@@ -67,7 +67,7 @@
   "network": {
     "acks_limit": 3000,
     "aiming_sync_rate": 30,
-    "allow_037_clients": false,
+    "allow_037_clients": true,
     "bind": "127.0.0.1",
     "cookie_reseed_time": 300000,
     "grace_period": 5000,

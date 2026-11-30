@@ -494,6 +494,10 @@ func configureHost(root string, port int, friends bool) error {
 	if !ok {
 		n = map[string]any{}
 	}
+	// The official launcher uses the 0.3.7 base protocol, including with
+	// open.mp encryption. With artwork enabled, false restricts admission to DL.
+	// Apply this to existing hosts as well as freshly installed config files.
+	n["allow_037_clients"] = true
 	n["port"] = port
 	n["bind"] = "127.0.0.1"
 	if friends {

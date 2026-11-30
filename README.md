@@ -1,3 +1,7 @@
+# Исправление v0.8.1
+
+Исправлена ошибка **CONNECTION REJECTED: Incorrect Version**: новый и существующий сервер принимают протокол 0.3.7, используемый клиентом open.mp. Закрой старую игру и лаунчер, запусти [новый EXE](https://github.com/ganklod8900-tech/zombie-survival-launcher/releases/latest/download/ZS-Launcher.exe) и нажми «Играть». Сохранения и аккаунты остаются.
+
 # Обновление v0.8.0
 
 Новый простой экран: «Мой мир» / «У друга» и одна кнопка **«Играть»**. Автоматическая подготовка и запуск, персональные приглашения, сохранение мира при выходе. [Инструкция](launcher/README_RU.txt) · [Скачать EXE](https://github.com/ganklod8900-tech/zombie-survival-launcher/releases/latest/download/ZS-Launcher.exe).
