@@ -14,16 +14,18 @@ import (
 )
 
 type ServerInfo struct {
-	Name       string `json:"name"`
-	Mode       string `json:"mode"`
-	Slots      int    `json:"slots"`
-	MaxSlots   int    `json:"max_slots"`
-	Humans     int    `json:"humans"`
-	HumanLimit int    `json:"human_limit"`
-	NPCs       int    `json:"npcs"`
-	Version    string `json:"version"`
-	State      string `json:"state"`
-	PingMS     int64  `json:"ping_ms"`
+	AllowedClients string `json:"allowed_clients"`
+	Instance       string `json:"instance"`
+	Name           string `json:"name"`
+	Mode           string `json:"mode"`
+	Slots          int    `json:"slots"`
+	MaxSlots       int    `json:"max_slots"`
+	Humans         int    `json:"humans"`
+	HumanLimit     int    `json:"human_limit"`
+	NPCs           int    `json:"npcs"`
+	Version        string `json:"version"`
+	State          string `json:"state"`
+	PingMS         int64  `json:"ping_ms"`
 }
 
 func textValue(r *bytes.Reader, max int) (string, error) {
@@ -178,6 +180,8 @@ func queryServer(ctx context.Context, host, port string) (ServerInfo, error) {
 			if c, e := strconv.Atoi(rules["coop_npcs"]); e == nil && c >= 0 && c <= 1000 {
 				out.NPCs = c
 			}
+			out.AllowedClients = cleanStatus(rules["allowed_clients"])
+			out.Instance = cleanStatus(rules["coop_instance"])
 			out.Version = cleanStatus(rules["coop_version"])
 			out.State = cleanStatus(rules["coop_state"])
 		}

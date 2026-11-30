@@ -38,7 +38,7 @@ func TestServerQueryHumanCountSeparateFromNPCs(t *testing.T) {
 			}
 			payload := infoFixture()
 			if b[10] == 'r' {
-				rules := map[string]string{"coop_humans": "2", "coop_human_limit": "10", "coop_npcs": "2", "coop_version": "0.3.0", "coop_state": "ready"}
+				rules := map[string]string{"coop_humans": "2", "coop_human_limit": "10", "coop_npcs": "2", "coop_version": "0.3.0", "coop_state": "ready", "allowed_clients": "0.3.7, 0.3.DL", "coop_instance": sessionInstance("fixture")}
 				buf := new(bytes.Buffer)
 				binary.Write(buf, binary.LittleEndian, uint16(len(rules)))
 				for k, v := range rules {
@@ -56,7 +56,7 @@ func TestServerQueryHumanCountSeparateFromNPCs(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if out.Humans != 2 || out.HumanLimit != 10 || out.NPCs != 2 || out.MaxSlots != 50 {
+	if out.Humans != 2 || out.HumanLimit != 10 || out.NPCs != 2 || out.MaxSlots != 50 || out.AllowedClients != "0.3.7, 0.3.DL" || out.Instance != sessionInstance("fixture") {
 		t.Fatal(out)
 	}
 }

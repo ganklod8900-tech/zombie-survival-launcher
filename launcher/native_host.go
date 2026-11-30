@@ -399,6 +399,9 @@ func (h *HostController) Stop(ctx context.Context) error {
 		if e = atomicWrite(workerStopPath(root, s.Session), []byte("stop\n")); e != nil {
 			return e
 		}
+		if e = stopLegacyWorker(ctx, root, s); e != nil {
+			return e
+		}
 		done = make(chan struct{})
 		go func() {
 			for {

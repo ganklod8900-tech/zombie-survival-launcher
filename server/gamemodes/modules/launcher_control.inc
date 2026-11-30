@@ -7,6 +7,8 @@ stock LauncherControlInit() {
     if(!file) return 0;
     fread(file,LauncherSession,sizeof LauncherSession);fclose(file);
     if(strlen(LauncherSession)!=64) { LauncherSession[0]=0;return 0; }
+    new instance[65];SHA256_Hash(LauncherSession,"route",instance,sizeof instance);
+    SetServerRule("coop_instance",instance);
     SetTimer("LauncherControlTick",250,true);
     return 1;
 }

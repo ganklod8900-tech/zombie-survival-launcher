@@ -504,6 +504,7 @@ func configureHost(root string, port int, friends bool) error {
 		n["bind"] = "0.0.0.0"
 	}
 	c["network"] = n
+	c["enable_query"] = true // Required to verify the live endpoint before connecting.
 	password, _ := c["password"].(string)
 	if password == "" {
 		raw := make([]byte, 18)
@@ -533,4 +534,31 @@ func hostAllowsFriends(root string) bool {
 		return false
 	}
 	return config.Network.Bind == "0.0.0.0"
+}
+
+func currentHostConfig(root, port string) error {
+	b, e := os.ReadFile(filepath.Join(root, "config.json"))
+	if e != nil {
+		return e
+	}
+	var c struct {
+		Network struct {
+			Port  int  `json:"port"`
+			Allow bool `json:"allow_037_clients"`
+		} `json:"network"`
+	}
+	if e = json.Unmarshal(b, &c); e != nil {
+		return e
+	}
+	if !c.Network.Allow || fmt.Sprint(c.Network.Port) != port {
+		return errors.New("Настройка совместимости или порт требуют обновления")
+	}
+	identity, e := hostIdentity(root)
+	if e != nil {
+		return e
+	}
+	if identity.Version != launcherVersion {
+		return errors.New("Работающий мир подготовлен другим лаунчером")
+	}
+	return nil
 }

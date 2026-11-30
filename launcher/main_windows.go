@@ -569,7 +569,7 @@ func main() {
 		return
 	}
 	fitLauncher()
-	hwnd, _, _ = createWindow.Call(0, uintptr(unsafe.Pointer(cls.Name)), up("Zombie Survival — Играть"), 0x00CA0000, 100, 0, uintptr(px(950)), uintptr(px(830)), 0, 0, instance, 0)
+	hwnd, _, _ = createWindow.Call(0, uintptr(unsafe.Pointer(cls.Name)), up("Zombie Survival v"+launcherVersion+" — Играть"), 0x00CA0000, 100, 0, uintptr(px(950)), uintptr(px(830)), 0, 0, instance, 0)
 	bodyFont, _, _ = gdi32.NewProc("CreateFontW").Call(integer(-int32(px(17))), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, up("Segoe UI"))
 	defer gdi32.NewProc("DeleteObject").Call(bodyFont)
 	headerFont, _, _ = gdi32.NewProc("CreateFontW").Call(integer(-int32(px(26))), 0, 0, 0, 700, 0, 0, 0, 1, 0, 0, 5, 0, up("Segoe UI"))

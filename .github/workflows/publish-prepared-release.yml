@@ -26,8 +26,11 @@ jobs:
           [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           cd "distribution/$RELEASE_TAG"
           sha256sum -c SHA256SUMS.txt
-          test "$(find . -maxdepth 1 -type f | wc -l)" -eq 8
+          expected=8
+          if test -f "ZS-Launcher-$RELEASE_TAG.exe"; then expected=9; fi
+          test "$(find . -maxdepth 1 -type f | wc -l)" -eq "$expected"
           gh release view "$RELEASE_TAG" >/dev/null 2>&1 || gh release create "$RELEASE_TAG" --draft --target "$GITHUB_SHA" --title "$RELEASE_TAG — co-op preview" --notes-file ../../RELEASE_NOTES.md
           gh release upload "$RELEASE_TAG" ZS-Launcher.exe ZS-Launcher-Windows.zip ZS-Publish.exe zs-server.zip manifest.json manifest.json.sig server.json SHA256SUMS.txt --clobber
-          test "$(gh release view "$RELEASE_TAG" --json assets --jq '.assets | length')" -eq 8
+          if test "$expected" -eq 9; then gh release upload "$RELEASE_TAG" "ZS-Launcher-$RELEASE_TAG.exe" --clobber; fi
+          test "$(gh release view "$RELEASE_TAG" --json assets --jq '.assets | length')" -eq "$expected"
           gh release edit "$RELEASE_TAG" --draft=false --latest

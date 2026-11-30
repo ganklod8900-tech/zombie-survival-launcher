@@ -271,10 +271,7 @@ func TestNativeRealServer(t *testing.T) {
 		c.Env = append(os.Environ(), "ZS_WORKER_TEST=1", "ZS_ROOT="+root, "ZS_SESSION="+session)
 		return c
 	}}
-	if e = h.Start(ctx, root); e != nil {
-		log, _ := os.ReadFile(filepath.Join(root, "log.txt"))
-		t.Fatalf("%v\n%s", e, log)
-	}
+	startDLOnlyFixture(t, ctx, root, "27991", &h)
 	t.Cleanup(func() {
 		if h.Running() {
 			h.Stop(context.Background())

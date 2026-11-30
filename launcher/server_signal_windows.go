@@ -149,3 +149,15 @@ func recoverPreviousLauncher() bool {
 	result, _ := syscall.WaitForSingleObject(process, 10000)
 	return result == 0
 }
+
+func stopLegacyWorker(ctx context.Context, root string, state workerState) error {
+	if state.Version >= 2 {
+		return nil
+	}
+	for _, p := range processEntries() {
+		if int(p.ParentProcessID) == state.PID && isOwnServer(root, int(p.ProcessID)) {
+			return gracefulServerSignal(ctx, root, int(p.ProcessID))
+		}
+	}
+	return nil
+}

@@ -80,10 +80,25 @@ func playSelected(own bool) {
 			Client: func(ctx context.Context) error { return preparePlayClient(ctx, s) },
 			Host: func(ctx context.Context) error {
 				post(result{Text: "2 из 3 · Запускаю твой мир и загружаю сохранение…"})
-				if !hostManager.Running() {
-					if e := prepareHostUI(ctx, s); e != nil {
+				if e := ensureVerifiedWorld(ctx, worldChecks{
+					Running: hostManager.Running,
+					Current: func() error { return currentHostConfig(s.HostDir, s.Port) },
+					Stop:    hostManager.Stop,
+					Prepare: func(ctx context.Context) error {
+						if e := checkLocalPort(s.Port); e != nil {
+							return e
+						}
+						if e := prepareHostUI(ctx, s); e != nil {
+							return e
+						}
+						_, e := localAccount(ctx, s.HostDir, s.Name, false)
 						return e
-					}
+					},
+					Start:    func(ctx context.Context) error { return hostManager.Start(ctx, s.HostDir) },
+					Verify:   func(ctx context.Context) error { return verifyManagedEndpoint(ctx, s.HostDir, s.Port) },
+					Progress: func(m string) { post(result{Text: m}) },
+				}); e != nil {
+					return e
 				}
 				c, e := localAccount(ctx, s.HostDir, s.Name, false)
 				if e != nil {
@@ -94,19 +109,23 @@ func playSelected(own bool) {
 				if e != nil {
 					return e
 				}
-				if !hostManager.Running() {
-					if e = hostManager.Start(ctx, s.HostDir); e != nil {
-						return e
-					}
-				}
-				state, e := readWorker(s.HostDir)
-				if e != nil || !state.Ready {
-					return fmt.Errorf("Мир ещё не готов. Подожди и нажми «Играть»")
-				}
+
 				s.Host = "127.0.0.1"
 				return nil
 			},
 			Connect: func(ctx context.Context) error {
+				if !own {
+					info, e := queryServer(ctx, s.Host, s.Port)
+					if e != nil {
+						return fmt.Errorf("Сервер друга не отвечает. Попроси хоста запустить мир: %w", e)
+					}
+					if !accepts037(info) {
+						return fmt.Errorf("Сервер друга не подтверждает поддержку 0.3.7-R5. Хосту нужно обновить лаунчер и перезапустить мир")
+					}
+				} else if e := verifyManagedEndpoint(ctx, s.HostDir, s.Port); e != nil {
+					return e
+				}
+				post(result{Text: "Сервер проверен: клиент 0.3.7-R5 поддерживается. Подключаю…"})
 				post(result{Text: "3 из 3 · Подключаю к миру. В игре нажми Ctrl+V и Enter для входа."})
 				args, e := launchArgs(s, password)
 				if e != nil {
@@ -123,6 +142,6 @@ func playSelected(own bool) {
 				return startDetached(cmd)
 			},
 		})
-		return "Игра запускается. В окне входа нажми Ctrl+V и Enter — личный токен уже скопирован.", "", e
+		return "Сервер проверен: поддержка 0.3.7-R5 подтверждена. Игра запускается. В окне входа нажми Ctrl+V и Enter — личный токен уже скопирован.", "", e
 	})
 }

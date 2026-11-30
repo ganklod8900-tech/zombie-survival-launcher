@@ -5,6 +5,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -48,10 +49,17 @@ func TestWindowsRealOpenMPGracefulStop(t *testing.T) {
 		c.Env = append(os.Environ(), "ZS_WORKER_TEST=1", "ZS_ROOT="+root, "ZS_SESSION="+session)
 		return c
 	}}
+	startDLOnlyFixture(t, ctx, root, "27993", &h)
+	if e := h.Stop(ctx); e != nil {
+		t.Fatal(e)
+	}
 	for pass := 0; pass < 2; pass++ {
 		if e := h.Start(ctx, root); e != nil {
 			log, _ := os.ReadFile(filepath.Join(root, "log.txt"))
 			t.Fatalf("startup: %v\n%s", e, log)
+		}
+		if e := verifyManagedEndpoint(ctx, root, "27993"); e != nil {
+			t.Fatal(e)
 		}
 		start := time.Now()
 		if e := h.Stop(ctx); e != nil {
@@ -85,7 +93,11 @@ func TestWindowsRealOpenMPGracefulStop(t *testing.T) {
 		t.Fatal(e)
 	}
 	exited := make(chan error, 1)
-	go func() { exited <- raw.Wait() }()
+	legacyLock, e := acquireHostLock(savePath(root))
+	if e != nil {
+		t.Fatal(e)
+	}
+	go func() { err := raw.Wait(); legacyLock.Close(); exited <- err }()
 	defer input.Close()
 	t.Cleanup(func() {
 		if raw.ProcessState == nil {
@@ -115,7 +127,13 @@ func TestWindowsRealOpenMPGracefulStop(t *testing.T) {
 		t.Fatal("old ASCII command unexpectedly stopped Windows server")
 	case <-time.After(300 * time.Millisecond):
 	}
-	if e := gracefulServerSignal(ctx, root, raw.Process.Pid); e != nil {
+	stateBytes, _ := json.Marshal(workerState{Session: strings.Repeat("c", 64), PID: os.Getpid(), Ready: true, At: time.Now().Unix()})
+	if e := atomicWrite(workerStatePath(root), stateBytes); e != nil {
+		t.Fatal(e)
+	}
+	var attached HostController
+	attached.SetRoot(root)
+	if e := attached.Stop(ctx); e != nil {
 		t.Fatal("old server recovery", e)
 	}
 	select {
