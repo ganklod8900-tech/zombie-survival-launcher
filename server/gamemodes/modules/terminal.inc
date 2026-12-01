@@ -345,6 +345,7 @@ stock TerminalShow(playerid,page=0) {
         }
         case 22:InteractionCards(playerid);
         case TABLET_MAP_PAGE:TabletMap(playerid);
+        case TABLET_ROAD_PAGE:TabletRoadCacheList(playerid);
         case TABLET_PREF_PAGE: {
             TerminalHeader(playerid,"Настройка индикаторов");
             TerminalCard(playerid,0,"Компактные индикаторы","Еда — янтарная, вода — голубая, заражение — сиреневое","hud-pref:0");
@@ -370,6 +371,30 @@ stock TerminalChoose(playerid,row) {
     return TerminalDispatch(playerid,action);
 }
 stock TerminalDispatch(playerid,const action[]) {
+    if(!strcmp(action,"gate-open")) {
+        if(InteractionKind[playerid]!=10 || !InteractionValid(playerid)) return 0;
+        new c=InteractionID[playerid];
+        TerminalClose(playerid);InteractionReset(playerid);
+        return CampGateRequest(playerid,c);
+    }
+    if(!strcmp(action,"infected-body")) {
+        if(InteractionKind[playerid]!=11 || !InteractionValid(playerid)) return 0;
+        new slot=InteractionID[playerid],serial=InteractionStamp[playerid];
+        TerminalClose(playerid);InteractionReset(playerid);
+        if(!InfectedBodyTake(playerid,slot,serial)) HudNotice(playerid,"Добыча уже забрана или рюкзак полон.");
+        return 1;
+    }
+    if(!strcmp(action,"road-cache")) {
+        if(InteractionKind[playerid]!=12 || !InteractionValid(playerid)) return 0;
+        new slot=InteractionID[playerid];
+        TerminalClose(playerid);InteractionReset(playerid);
+        if(!TakeRoadCache(playerid,slot)) HudNotice(playerid,"Ящик недавно обыскали или рюкзак полон.");
+        return 1;
+    }
+    if(!strcmp(action,"road:near")) {
+        TerminalClose(playerid);
+        return MarkNearestRoadCar(playerid);
+    }
     if(TabletAction(playerid,action) || LivingMenuAction(playerid,action)) return 1;
     if(!strfind(action,"page:")) return TerminalShow(playerid,strval(action[5]));
     if(!strfind(action,"item:")) {TerminalItem[playerid]=strval(action[5]);return TerminalShow(playerid,10);}
@@ -379,7 +404,7 @@ stock TerminalDispatch(playerid,const action[]) {
     if(!strfind(action,"district:")) {TerminalItem[playerid]=strval(action[9]);return TerminalShow(playerid,20);}
     if(!strfind(action,"camp:")) {
         new c=strval(action[5]);TerminalClose(playerid);if(c<0 || c>=CAMP_COUNT) return 0;
-        SetPlayerCheckpoint(playerid,CampPos[c][0],CampPos[c][1],CampPos[c][2],5.0);HudNotice(playerid,"Лагерь отмечен на радаре");return 1;
+        return MarkCampEntrance(playerid,c);
     }
     if(!strfind(action,"site:")) {
         new s=strval(action[5]);TerminalClose(playerid);if(s<0 || s>=10) return 0;

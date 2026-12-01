@@ -44,7 +44,14 @@ with tempfile.TemporaryDirectory(prefix='zs-integration-',dir=a.temp_parent) as 
     print('PASS actual server: living camps, resident tasks, talents, raid guards, story, convoy, editor rights and extension restart')
     run('selftest.flag','SELFTEST COMPLETE healthy=1')
     print('PASS actual server: permanent keys, break-in/claim separation, tuning natives, garage, wreck recovery and atomic sale')
+    with sqlite3.connect(server/'scriptfiles/survival.sqlite') as saved:
+        fleet_before=saved.execute('SELECT id,vehicle_id FROM road_vehicle_slots WHERE vehicle_id IS NOT NULL ORDER BY id').fetchall()
+    assert len(fleet_before)>=65,fleet_before
     run('restartcheck.flag','RESTART COMPLETE healthy=1')
+    with sqlite3.connect(server/'scriptfiles/survival.sqlite') as saved:
+        fleet_after=saved.execute('SELECT id,vehicle_id FROM road_vehicle_slots WHERE vehicle_id IS NOT NULL ORDER BY id').fetchall()
+    assert fleet_after==fleet_before,(fleet_before,fleet_after)
+    print(f'PASS actual server: {len(fleet_after)} roadside cars keep their identities across restart')
     print('PASS actual server: process restart preserves characters, inventory, money, cars and cooldowns')
     (server/'scriptfiles/crashcheck.flag').touch()
     child=subprocess.Popen(cmd,cwd=server,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
@@ -165,7 +172,7 @@ with tempfile.TemporaryDirectory(prefix='zs-integration-',dir=a.temp_parent) as 
                 n=rules[offset];offset+=1;value=rules[offset:offset+n].decode();offset+=n;values[key]=value
             assert values['coop_human_limit']=='10' and values['coop_humans']=='0',values
             assert '0.3.7' in values['allowed_clients'],values
-            assert values['coop_version']=='0.14.2' and values['coop_state']=='ready',values
+            assert values['coop_version']=='0.15.0' and values['coop_state']=='ready',values
             if not use_eof:proc.stdin.write('stop\n');proc.stdin.flush()
             proc.stdin.close();proc.wait(timeout=30)
             assert proc.returncode==0,proc.returncode

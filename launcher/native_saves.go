@@ -234,13 +234,13 @@ func initializeSave(ctx context.Context, root string) error {
 			return e
 		}
 	}
-	var hasLiving int
-	if e = db.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='lws_meta';").Scan(&hasLiving); e != nil {
+	var extensions int
+	if e = db.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN('lws_meta','road_vehicle_slots','roadside_caches');").Scan(&extensions); e != nil {
 		db.Close()
 		return e
 	}
 	db.Close()
-	if version > 0 && (version < nativeSchemaVersion || hasLiving == 0) {
+	if version > 0 && (version < nativeSchemaVersion || extensions < 3) {
 		if _, e = backupSave(ctx, file, filepath.Join(root, "scriptfiles", "before-migration")); e != nil {
 			return e
 		}

@@ -9,7 +9,7 @@ stock InfectedNear(Float:x,Float:y,Float:z,Float:radius,skip=-1) {
 }
 stock bool:InfectedSpawnPoint(Float:x,Float:y,Float:z,&Float:sx,&Float:sy,&Float:sz) {
     for(new attempt;attempt<16;attempt++) {
-        new Float:angle=float(random(360)),Float:distance=65.0+float(random(26));
+        new Float:angle=float(random(360)),Float:distance=46.0+float(random(37));
         sx=x+floatsin(angle,degrees)*distance;
         sy=y+floatcos(angle,degrees)*distance;
         if(sx>-2950.0 && sx<2950.0 && sy>-2950.0 && sy<2950.0 && TerrainWalkable(sx,sy,sz) && floatabs(sz+0.9-z)<12.0 && CampPerimeter(sx,sy)<0 && WorldRefugeAt(sx,sy,sz+0.9,75.0)<0) return true;
@@ -19,7 +19,7 @@ stock bool:InfectedSpawnPoint(Float:x,Float:y,Float:z,&Float:sx,&Float:sy,&Float
 stock bool:GroundInfected(npcid) {
     new Float:x,Float:y,Float:z,Float:ground;
     if(!NPC_GetPos(npcid,x,y,z) || !TerrainWalkable(x,y,ground) || floatabs(z-ground-0.9)>4.0) return false;
-    NPC_SetPos(npcid,x,y,ground+0.9);
+    if(floatabs(z-ground-0.9)>0.22) NPC_SetPos(npcid,x,y,ground+0.9);
     return true;
 }
 // All zombies stay within the pinned 40-NPC budget, including noise-driven bursts.
@@ -52,7 +52,8 @@ stock TickHordes() {
                     NPC_SetPos(Zombie[i],sx,sy,sz+0.9);
                     NPC_SetHealth(Zombie[i],InfectedHP(ZKind[i]));
                     ZCreated[i]=gettime();
-                    ZTarget[i]=INVALID_PLAYER_ID;
+                    ResetInfectedSenses(i);
+                    NPC_SetFacingAngle(Zombie[i],float(random(360)));
                     ZCredited[i]=false;
                     burst--;
                     alive++;
@@ -80,19 +81,14 @@ stock TickHordes() {
             Zombie[i]=INVALID_PLAYER_ID;
             continue;
         }
-        new target=ClosestHuman(x,y,z,110.0),noise=HeardNoise(x,y,z);
-        if(ZDomain[i]==1 && target==INVALID_PLAYER_ID) {
-            new Float:tx,Float:ty,Float:tz;HordeNearestTarget(i,tx,ty,tz);NPC_Move(n,tx,ty,tz,InfectedMove(ZKind[i]),NPC_MOVE_SPEED_AUTO,1.0);continue;
+        new target=InfectedVisualTarget(i,x,y,z),noise=HeardNoise(x,y,z),now=gettime();
+        if(ZDomain[i]==0 && ClosestHuman(x,y,z,160.0)==INVALID_PLAYER_ID && noise<0) {
+            NPC_Destroy(n);Zombie[i]=INVALID_PLAYER_ID;continue;
         }
-        if(target==INVALID_PLAYER_ID && noise<0) {
-            NPC_Destroy(n);
-            Zombie[i]=INVALID_PLAYER_ID;
-            continue;
-        }
-        if(target!=INVALID_PLAYER_ID && (NearBase(target)>0 || SafeDistrict(target)>=0)) {
-            NPC_Destroy(n);
-            Zombie[i]=INVALID_PLAYER_ID;
-            continue;
+        ZTarget[i]=target!=INVALID_PLAYER_ID ? target:noise>=0 ? -2:INVALID_PLAYER_ID;
+        if(target!=INVALID_PLAYER_ID) {
+            GetPlayerPos(target,ZTrail[i][0],ZTrail[i][1],ZTrail[i][2]);
+            ZMemoryUntil[i]=now+6;
         }
         ScreamInfected(i,target,x,y,z);
         new blocked=-1;
@@ -119,13 +115,24 @@ stock TickHordes() {
                 if(Infection[target]<=0.0 && random(100)<30) Infection[target]=1.0;
             }
         }
-        else if(noise>=0 && (target==INVALID_PLAYER_ID || !IsPlayerInRangeOfPoint(target,8.0,x,y,z))) {
-            if(ZTarget[i]!=-2 || !NPC_IsMoving(n) || Seconds%2==0) NPC_Move(n,NoisePos[noise][0],NoisePos[noise][1],NoisePos[noise][2],InfectedMove(ZKind[i]),NPC_MOVE_SPEED_AUTO,2.0);
-            ZTarget[i]=-2;
+        else if(target!=INVALID_PLAYER_ID) {
+            InfectedStep(i,x,y,z,ZTrail[i][0],ZTrail[i][1],InfectedMove(ZKind[i]));
         }
-        else if(target!=INVALID_PLAYER_ID && (ZTarget[i]!=target || !NPC_IsMoving(n))) {
-            NPC_MoveToPlayer(n,target,InfectedMove(ZKind[i]),NPC_MOVE_SPEED_AUTO,1.5,500,true);
-            ZTarget[i]=target;
+        else if(noise>=0 && (x-NoisePos[noise][0])*(x-NoisePos[noise][0])+(y-NoisePos[noise][1])*(y-NoisePos[noise][1])>4.0) {
+            InfectedStep(i,x,y,z,NoisePos[noise][0],NoisePos[noise][1],InfectedMove(ZKind[i]));
+        }
+        else if(ZMemoryUntil[i]>now) {
+            InfectedStep(i,x,y,z,ZTrail[i][0],ZTrail[i][1],NPC_MOVE_TYPE_WALK);
+        }
+        else if(ZDomain[i]==1) {
+            new Float:tx,Float:ty,Float:tz;HordeNearestTarget(i,tx,ty,tz);
+            InfectedStep(i,x,y,z,tx,ty,NPC_MOVE_TYPE_WALK);
+        }
+        else if(ZWanderAt[i]<=now) {
+            new Float:heading=float(random(360));
+            ZWanderAt[i]=now+4+random(7);
+            NPC_SetFacingAngle(n,heading);
+            InfectedStep(i,x,y,z,x-floatsin(heading,degrees)*7.0,y+floatcos(heading,degrees)*7.0,NPC_MOVE_TYPE_WALK);
         }
     }
     return 1;

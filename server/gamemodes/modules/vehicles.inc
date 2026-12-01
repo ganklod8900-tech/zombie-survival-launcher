@@ -15,7 +15,7 @@ stock LoadVehicles() {
         }
     }
     if(!SeedTunableCars()) return 0;
-    new DBResult:r=DB_ExecuteQuery(Database,"SELECT * FROM vehicles WHERE destroyed=0 AND id NOT IN(SELECT vehicle_id FROM vehicle_garage WHERE parked=1) ORDER BY id LIMIT 128;");
+    new DBResult:r=DB_ExecuteQuery(Database,"SELECT * FROM vehicles WHERE destroyed=0 AND id NOT IN(SELECT vehicle_id FROM vehicle_garage WHERE parked=1) ORDER BY id LIMIT 180;");
     for(new i,n=DB_GetRowCount(r);i<n;i++) {
         new model=DB_GetFieldIntByName(r,"model");
         new v=CreateVehicle(model,DB_GetFieldFloatByName(r,"x"),DB_GetFieldFloatByName(r,"y"),DB_GetFieldFloatByName(r,"z"),DB_GetFieldFloatByName(r,"angle"),-1,-1,-1);

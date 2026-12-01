@@ -1,3 +1,7 @@
+# Обновление v0.15.0
+
+Заставы и тайники по штату, укреплённые лагеря с воротами, новые правила обнаружения заражённых и брошенные машины у дорог. [Скачать лаунчер Windows](https://github.com/ganklod8900-tech/zombie-survival-launcher/releases/download/v0.15.0/ZS-Launcher-v0.15.0.exe).
+
 # Обновление v0.14.2
 
 Исправлены пустые меню. **M** открывает русский планшет, **Alt** — список действий рядом. [Скачать новый EXE](https://github.com/ganklod8900-tech/zombie-survival-launcher/releases/download/v0.14.2/ZS-Launcher-v0.14.2.exe).

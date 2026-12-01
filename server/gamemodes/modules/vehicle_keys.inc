@@ -24,7 +24,7 @@ stock bool:LoadAllCarSecurity() {
     return true;
 }
 stock bool:HasCarKey(playerid,v) {
-    if(v<=0 || v>=MAX_VEHICLES || !VehicleID[v] || !Auth[playerid]) return false;
+    if(v<=0 || v>=MAX_VEHICLES || !VehicleID[v] || !VOwner[v] || !Auth[playerid]) return false;
     new q[250];
     format(q,sizeof q,"SELECT count(*) FROM vehicle_keys JOIN vehicle_security USING(vehicle_id) WHERE vehicle_id=%d AND account_id=%d AND vehicle_keys.epoch=vehicle_security.epoch;",VehicleID[v],Account[playerid]);
     return Scalar(q)==1;
@@ -68,23 +68,25 @@ stock bool:ConsumeLockpick(playerid) {
 stock bool:BeginCarJob(playerid,v,kind) {
     if(kind<1 || kind>2 || CarJob[playerid] || DownUntil[playerid] || !CarJobNear(playerid,v) || VehicleInWorkshop(v)) return false;
     if(kind==1) {
-        if(HasCarKey(playerid,v) || !ConsumeLockpick(playerid)) return false;
+        if(HasCarKey(playerid,v) || (VLocked[v] && !ConsumeLockpick(playerid))) return false;
         new e,l,a,d,b,t,o;
         GetVehicleParamsEx(v,e,l,a,d,b,t,o);
-        SetVehicleParamsEx(v,e,l,1,d,b,t,o);
-        AlarmUntil[v]=gettime()+45;
-        new Float:x,Float:y,Float:z;
-        GetVehiclePos(v,x,y,z);
-        EmitNoise(1000+v,x,y,z,200.0,45);
+        if(VLocked[v]) {
+            SetVehicleParamsEx(v,e,l,1,d,b,t,o);
+            AlarmUntil[v]=gettime()+45;
+            new Float:x,Float:y,Float:z;
+            GetVehiclePos(v,x,y,z);
+            EmitNoise(1000+v,x,y,z,132.0,20);
+        }
     }
     else if(VOwner[v] || ActiveOwned(Account[playerid])>=2 || HackStable[playerid]!=VehicleID[v] || HackEpoch[playerid]!=VKeyEpoch[v] || HackUntil[playerid]<=gettime() || ItemQty(playerid,8)<1 || ItemQty(playerid,7)<2 || ItemQty(playerid,6)<2) return false;
     CarJob[playerid]=kind;
     CarJobStable[playerid]=VehicleID[v];
     CarJobEpoch[playerid]=VKeyEpoch[v];
-    CarJobUntil[playerid]=gettime()+(kind==1 ? (Role[playerid]==2 ? 12:20):15);
+    CarJobUntil[playerid]=gettime()+(kind==1 ? (!VLocked[v] ? 7:Role[playerid]==2 ? 12:20):15);
     Search[playerid]=-1;
     RepairTarget[playerid]=0;
-    RussianChat(playerid,COLOR,"Взлом начат. Не отходи от машины. Движение или урон прервут взлом.");
+    RussianChat(playerid,COLOR,kind==2 ? "Изготавливаю ключ. Оставайся у машины.":VLocked[v] ? "Взлом начат. Оставайся у машины.":"Дверь открыта. Подключаю зажигание, оставайся рядом.");
     return true;
 }
 stock bool:FinishCarJob(playerid,v,kind,epoch,bool:checkPlace=true) {

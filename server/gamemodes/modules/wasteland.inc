@@ -1,69 +1,125 @@
-// Deterministic scenes throughout San Andreas, streamed independently per player.
-// Four nearby 320m cells; 48 objects/player maximum, no global object exhaustion.
-#define WASTE_OBJECTS 48
+// Personal scenery streams around the same deterministic world coordinates for
+// all players. A per-player cap leaves room for underground raid interiors.
+#define WASTE_OBJECTS 108
 new WasteObjects[MAX_PLAYERS][WASTE_OBJECTS],WasteCount[MAX_PLAYERS],WasteCell[MAX_PLAYERS];
+
 stock ClearWasteland(playerid) {
     for(new i;i<WasteCount[playerid];i++) if(IsValidPlayerObject(playerid,WasteObjects[playerid][i])) DestroyPlayerObject(playerid,WasteObjects[playerid][i]);
     WasteCount[playerid]=0;WasteCell[playerid]=-1;
 }
+
 stock WasteProp(playerid,model,Float:x,Float:y,Float:offset,Float:angle) {
     if(WasteCount[playerid]>=WASTE_OBJECTS) return 0;
     new Float:z;
-    if(!TerrainWalkable(x,y,z) || CampPerimeter(x,y,85.0)>=0) return 0;
-    new object=CreatePlayerObject(playerid,model,x,y,z+offset,0.0,0.0,angle,240.0);
+    if(!TerrainWalkable(x,y,z) || CampPerimeter(x,y,73.0)>=0 || WorldRefugeAt(x,y,z+0.9,50.0)>=0) return 0;
+    new object=CreatePlayerObject(playerid,model,x,y,z+offset,0.0,0.0,angle,260.0);
     if(!IsValidPlayerObject(playerid,object)) return 0;
     WasteObjects[playerid][WasteCount[playerid]++]=object;
     return 1;
 }
-stock WasteScene(playerid,cx,cy) {
-    if(cx<0 || cx>=19 || cy<0 || cy>=19) return 0;
-    new Float:x=-2880.0+float(cx)*320.0,Float:y=-2880.0+float(cy)*320.0,Float:z;
-    if(!TerrainWalkable(x,y,z) || CampPerimeter(x,y,110.0)>=0) return 0;
-    new kind=(cx*17+cy*31)%4;
-    // Ruined roadblock, abandoned cargo, field quarantine or forest remains.
-    WasteProp(playerid,3594,x,y,0.7,float((cx*47+cy*29)%360));
-    WasteProp(playerid,12957,x+8.0,y+7.0,0.5,40.0);
-    WasteProp(playerid,1459,x-6.0,y-5.0,0.7,15.0);
-    WasteProp(playerid,1459,x+7.0,y-6.0,0.7,165.0);
-    WasteProp(playerid,1271,x+3.0,y+3.0,0.4,25.0);
-    WasteProp(playerid,1271,x+4.0,y+3.0,0.4,0.0);
-    WasteProp(playerid,1370,x-4.0,y+5.0,0.5,0.0);
-    WasteProp(playerid,kind==2 ? 3265:839,x-9.0,y+9.0,kind==2 ? 0.0:0.4,90.0);
-    if(kind==0 || kind==2) {
-        WasteProp(playerid,964,x-5.0,y+3.0,0.2,12.0);
-        WasteProp(playerid,1459,x+13.0,y+2.0,0.7,95.0);
-        WasteProp(playerid,1459,x-13.0,y+1.0,0.7,85.0);
+
+stock WasteSet(playerid,Float:x,Float:y,Float:angle,kind,bool:major=false) {
+    new Float:z;
+    if(!TerrainWalkable(x,y,z) || CampPerimeter(x,y,76.0)>=0) return 0;
+    // Along and across cues keep the centre of a through-route clear.
+    new Float:dx=floatsin(angle,degrees),Float:dy=floatcos(angle,degrees);
+    new Float:lx=x+dy*13.0,Float:ly=y-dx*13.0;
+    new Float:rx=x-dy*15.0,Float:ry=y+dx*15.0;
+    switch(kind) {
+        case 0: {
+            WasteProp(playerid,1459,lx,ly,0.6,angle);
+            WasteProp(playerid,1459,rx,ry,0.6,angle);
+            WasteProp(playerid,3594,lx+dx*6.0,ly+dy*6.0,0.7,angle+20.0);
+            WasteProp(playerid,1238,rx+dx*3.0,ry+dy*3.0,0.5,angle);
+            if(major) {
+                WasteProp(playerid,3243,lx-dx*8.0,ly-dy*8.0,0.0,angle);
+                WasteProp(playerid,964,rx-dx*6.0,ry-dy*6.0,0.0,angle);
+            }
+        }
+        case 1: {
+            WasteProp(playerid,3243,lx,ly,0.0,angle);
+            WasteProp(playerid,1432,lx+dx*5.0,ly+dy*5.0,0.0,angle);
+            WasteProp(playerid,1271,rx,ry,0.4,angle);
+            WasteProp(playerid,1370,rx+dx*4.0,ry+dy*4.0,0.5,angle);
+            if(major) {
+                WasteProp(playerid,2068,lx-dx*8.0,ly-dy*8.0,2.7,angle);
+                WasteProp(playerid,12957,rx-dx*6.0,ry-dy*6.0,0.5,angle);
+            }
+        }
+        case 2: {
+            WasteProp(playerid,964,lx,ly,0.0,angle+12.0);
+            WasteProp(playerid,1271,lx+dx*2.0,ly+dy*2.0,0.4,angle);
+            WasteProp(playerid,1370,rx,ry,0.5,angle);
+            WasteProp(playerid,3594,rx+dx*7.0,ry+dy*7.0,0.7,angle+30.0);
+            if(major) {
+                WasteProp(playerid,3577,lx-dx*5.0,ly-dy*5.0,0.7,angle);
+                WasteProp(playerid,1459,rx-dx*5.0,ry-dy*5.0,0.6,angle);
+            }
+        }
+        case 3: {
+            WasteProp(playerid,837,lx,ly,0.25,angle+25.0);
+            WasteProp(playerid,839,rx,ry,0.35,angle-30.0);
+            WasteProp(playerid,1432,lx+dx*6.0,ly+dy*6.0,0.0,angle);
+            WasteProp(playerid,1271,rx-dx*5.0,ry-dy*5.0,0.35,angle);
+            if(major) WasteProp(playerid,3243,lx-dx*8.0,ly-dy*8.0,0.0,angle);
+        }
+        default: {
+            WasteProp(playerid,3265,lx,ly,0.0,angle);
+            WasteProp(playerid,964,rx,ry,0.0,angle);
+            WasteProp(playerid,1459,lx+dx*7.0,ly+dy*7.0,0.6,angle);
+            WasteProp(playerid,1459,rx-dx*7.0,ry-dy*7.0,0.6,angle);
+            if(major) {
+                WasteProp(playerid,3243,rx+dx*9.0,ry+dy*9.0,0.0,angle);
+                WasteProp(playerid,12957,lx-dx*8.0,ly-dy*8.0,0.5,angle);
+            }
+        }
     }
-    else {WasteProp(playerid,837,x+12.0,y-2.0,0.2,45.0);WasteProp(playerid,839,x-12.0,y-4.0,0.3,110.0);}
+    if(major) {
+        // The next stretch has a secondary encounter with a different silhouette.
+        WasteProp(playerid,1459,rx+dx*21.0,ry+dy*21.0,0.7,angle+66.0);
+        WasteProp(playerid,1271,rx+dx*23.0,ry+dy*23.0,0.4,angle);
+        WasteProp(playerid,1370,lx-dx*17.0,ly-dy*17.0,0.5,angle);
+    }
     return 1;
 }
+
 stock TickWasteland(playerid,bool:force=false) {
     if(!Auth[playerid] || !Spawned[playerid]) return 0;
     if(GetPlayerInterior(playerid)!=0 || GetPlayerVirtualWorld(playerid)!=0) {
-        if(WasteCount[playerid]) ClearWasteland(playerid);
+        if(WasteCell[playerid]!=-1) ClearWasteland(playerid);
         return 0;
     }
     new Float:x,Float:y,Float:z;GetPlayerPos(playerid,x,y,z);
-    new cx=floatround((x+2880.0)/320.0,floatround_floor),cy=floatround((y+2880.0)/320.0,floatround_floor),cell=cx+cy*20;
+    new cx=floatround((x+3000.0)/144.0,floatround_floor),cy=floatround((y+3000.0)/144.0,floatround_floor),cell=cx+cy*43;
     if(!force && WasteCell[playerid]==cell) return 1;
     ClearWasteland(playerid);WasteCell[playerid]=cell;
-    for(new dx;dx<2;dx++) for(new dy;dy<2;dy++) WasteScene(playerid,cx+dx,cy+dy);
+    for(new s;s<sizeof WorldLocation;s++) {
+        new Float:sx=WorldLocation[s][0],Float:sy=WorldLocation[s][1],Float:dx=sx-x,Float:dy=sy-y;
+        if(dx*dx+dy*dy<410.0*410.0) WasteSet(playerid,sx,sy,WorldLocation[s][2],floatround(WorldLocation[s][3]),true);
+    }
+    // A centred neighbourhood continues between the authored sites, including on
+    // both sides of a cell boundary. Reject water and severe slopes per prop.
+    for(new dy=-2;dy<=2 && WasteCount[playerid]<WASTE_OBJECTS;dy++) for(new dx=-2;dx<=2;dx++) {
+        new a=cx+dx,b=cy+dy;
+        if(a<0 || a>=42 || b<0 || b>=42) continue;
+        new sign=(a+b)%2 ? 1:-1;
+        new Float:sx=-3000.0+float(a)*144.0+72.0+float(sign*((a*17+b*7)%31));
+        new Float:sy=-3000.0+float(b)*144.0+72.0+float(sign*((b*13+a*3)%37));
+        WasteSet(playerid,sx,sy,float((a*47+b*29)%360),(a*17+b*31)%5);
+    }
     return 1;
 }
+
 stock LoadWastelandLandmarks() {
-    // Bespoke quarantine scenes at all ten expedition destinations.
     for(new s;s<10;s++) {
         new Float:x=Sites[s][0],Float:y=Sites[s][1],Float:z;
         if(!TerrainWalkable(x,y,z)) continue;
         CreateObject(1459,x-6.0,y-5.0,z+0.7,0.0,0.0,20.0,200.0);
-        CreateObject(1459,x+6.0,y-5.0,z+0.7,0.0,0.0,160.0,200.0);
-        CreateObject(3594,x+10.0,y,z+0.7,0.0,0.0,float(s*37),200.0);
-        CreateObject(1271,x-4.0,y+4.0,z+0.4,0.0,0.0,0.0,200.0);
-        CreateObject(964,x+4.0,y+4.0,z+0.1,0.0,0.0,0.0,200.0);
-        CreateObject(1370,x-8.0,y+2.0,z+0.5,0.0,0.0,0.0,200.0);
-        new label[100];format(label,sizeof label,"QUARANTINE SECTOR %02d\nSUPPLY SEARCH AREA",s+1);
-        Create3DTextLabel(label,0xD8B57AFF,x,y-4.0,z+2.0,30.0,0);
+        CreateObject(964,x+5.0,y+5.0,z+0.1,0.0,0.0,0.0,200.0);
+        CreateObject(1271,x+7.0,y+5.0,z+0.4,0.0,0.0,0.0,200.0);
+        new label[160];format(label,sizeof label,"Карантинный сектор %02d\nТочка припасов",s+1);
+        RussianLabel(label,0xD8B57AFF,x,y-4.0,z+2.0,45.0,0);
     }
-    SetServerRule("coop_world","Wasteland / all regions");
+    SetServerRule("coop_world","San Andreas / quarantine sectors");
     return 1;
 }

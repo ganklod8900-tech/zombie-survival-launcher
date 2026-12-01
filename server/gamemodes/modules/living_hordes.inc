@@ -121,6 +121,7 @@ stock HordeSpawn(h,bool:force=false) {
         ZCredited[slot]=false;
         ZScreamAfter[slot]=0;
         NPC_Spawn(n);
+        ResetInfectedSenses(slot);
         NPC_SetSkin(n,ZKind[slot]==3?264:ZKind[slot]==2?230:ZKind[slot]==1?68:137);
         NPC_SetPos(n,x,y,z+0.9);
         NPC_SetHealth(n,InfectedHP(ZKind[slot]));

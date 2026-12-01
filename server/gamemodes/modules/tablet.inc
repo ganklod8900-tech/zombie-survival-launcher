@@ -1,6 +1,7 @@
 // The map is a tactical plot on the native 640 x 448 textdraw canvas.
 #define TABLET_MAP_PAGE 41
 #define TABLET_PREF_PAGE 42
+#define TABLET_ROAD_PAGE 43
 #define TABLET_MAP_FIRST 58
 #define TABLET_MARKERS 36
 new TabletMarkerCount[MAX_PLAYERS], TabletMarkerAction[MAX_PLAYERS][TABLET_MARKERS][32];
@@ -42,6 +43,11 @@ stock TabletRoute(p) {
     switch(LWStoryPhase) {
         case 0,1: {
             new camp=TabletNearestCamp(p);
+            if(PlayerCamp(p)!=camp) {
+                TerminalClose(p);
+                if(!MarkCampEntrance(p,camp)) return 0;
+                return HudNotice(p,"Маршрут к цели отмечен");
+            }
             x=CampPos[camp][0];y=CampPos[camp][1];z=CampPos[camp][2];
         }
         case 2: {x=LWRaidEntry[3][0];y=LWRaidEntry[3][1];z=LWRaidEntry[3][2];}
@@ -92,6 +98,8 @@ stock TabletMap(p) {
         TerminalCard(p,3,"Мои машины","Найти машину через гараж","page:4");
         TerminalCard(p,4,"Орды","Последние позиции и предупреждения","lwpage:38");
         TerminalCard(p,5,"Вылазки","Выбери здание и поставь метку","lwpage:31");
+        TerminalCard(p,6,"Найти транспорт","Отметить ближайшую брошенную машину","road:near");
+        TerminalCard(p,7,"Придорожные точки","Ближайшие завалы и тайники","page:43");
         return 1;
     }
     TerminalDraw[p][56]=HudSprite(p,53.0,122.0,258.0,218.0,0x16232EFF);
@@ -160,7 +168,32 @@ stock TabletMap(p) {
     return 1;
 }
 
+stock TabletRoadCacheList(p) {
+    TerminalHeader(p,"Придорожные точки");
+    new bool:used[sizeof WorldLocation],Float:x,Float:y,Float:z;
+    GetPlayerPos(p,x,y,z);
+    for(new row;row<10;row++) {
+        new slot=RoadCacheNearest(x,y,used,8500.0);
+        if(slot<0) break;
+        used[slot]=true;
+        new text[105],details[75],action[24];
+        new Float:dx=RoadCachePos[slot][0]-x,Float:dy=RoadCachePos[slot][1]-y;
+        format(text,sizeof text,"%s №%02d",RoadCacheNames[floatround(WorldLocation[slot][3])],slot+1);
+        format(details,sizeof details,"%.0f м · отметить точку",floatsqroot(dx*dx+dy*dy));
+        format(action,sizeof action,"road:cache:%d",slot);
+        TerminalCard(p,row,text,details,action);
+    }
+}
 stock bool:TabletAction(p,const action[]) {
+    if(!strfind(action,"road:cache:")) {
+        new slot=strval(action[11]);
+        if(slot>=0 && slot<sizeof WorldLocation && RoadCacheActive[slot] && GetPlayerVirtualWorld(p)==0) {
+            TerminalClose(p);
+            SetPlayerCheckpoint(p,RoadCachePos[slot][0],RoadCachePos[slot][1],RoadCachePos[slot][2],5.0);
+            HudNotice(p,"Придорожная точка отмечена.");
+        }
+        return true;
+    }
     if(!strcmp(action,"track:objective")) {
         TabletRoute(p);
         return true;

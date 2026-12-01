@@ -50,6 +50,57 @@ stock CampSelfTest() {
     Test(CampTreatment(p) && Cash[p]==450 && HP[p]==100.0 && !Bleeding[p] && !Fracture[p] && Infection[p]==40.0,"camp medic commits fee and wounds but preserves infection");
     Test(!CampTreatment(p) && Cash[p]==450,"full-health medic cannot charge twice");
     // Exercise the live default without any injected client renderer.
+    Test(InfectedCone(0.0,0.0,22.0,32.0) && !InfectedCone(0.0,0.0,-22.0,32.0) &&
+        !InfectedCone(0.0,0.0,65.0,32.0),"walkers detect a close forward target but not a distant or rear target");
+    Test(InfectedSightRange(0,true,false,1)<14.0 && InfectedSightRange(0,false,true,1)<32.0 &&
+        !InfectedGroundView(2480.0,-1668.0,13.4,2480.0,-1674.0,26.0),"crouching, night and vertical cover reduce detection");
+    new fleet=Scalar("SELECT count(*) FROM road_vehicle_slots WHERE vehicle_id IS NOT NULL;");
+    new natives;
+    for(new v=1;v<MAX_VEHICLES;v++) if(VehicleID[v] && IsValidVehicle(v)) natives++;
+    printf("WORLD FLEET: %d roadside vehicles, %d active native vehicles",fleet,natives);
+    Test(fleet>=65 && natives>=fleet,"road slots create many real native vehicles");
+    new roadSlot=Scalar("SELECT min(id) FROM road_vehicle_slots WHERE vehicle_id IS NOT NULL;"),roadQuery[240];
+    format(roadQuery,sizeof roadQuery,"SELECT vehicle_id FROM road_vehicle_slots WHERE id=%d;",roadSlot);
+    new oldRoadID=Scalar(roadQuery),roadVehicle=CarByID(oldRoadID);
+    if(roadVehicle!=INVALID_VEHICLE_ID) {
+        VDead[roadVehicle]=true;
+        Test(SaveVehicle(roadVehicle),"destroyed road car is recorded");
+        DestroyDeadCar(roadVehicle,oldRoadID);
+        RoadFleetNext=0;
+        Test(RoadFleet() && Scalar(roadQuery)==0,"vacant road slot waits before spawning a replacement");
+        new updateRoad[180];
+        format(updateRoad,sizeof updateRoad,"UPDATE road_vehicle_slots SET ready=0 WHERE id=%d;",roadSlot);
+        SQL(updateRoad);
+        Test(RoadFleet(true) && Scalar(roadQuery)>oldRoadID,"expired road slot gets a new car once");
+    } else Test(false,"road slot points to an active native vehicle");
+
+    Test(Scalar("SELECT count(*) FROM road_vehicle_slots JOIN vehicles ON vehicle_id=vehicles.id WHERE x>1100 AND y<(-650);")>=12 &&
+        Scalar("SELECT count(*) FROM road_vehicle_slots JOIN vehicles ON vehicle_id=vehicles.id WHERE x<(-1600);")>=12 &&
+        Scalar("SELECT count(*) FROM road_vehicle_slots JOIN vehicles ON vehicle_id=vehicles.id WHERE x>1000 AND y>750;")>=12,
+        "road vehicles cover all three metropolitan areas");
+    Test(Scalar("SELECT count(*) FROM roadside_caches;")>=24,"new scenery includes stocked searchable locations");
+    new c=0;
+    Test(IsValidObject(CampGateObject[c]) && !CampGatePassage(c,CampGateX[c],CampGateY[c],CampGateZ[c]+0.9),
+        "fortified camp starts physically closed");
+    Test(CampBlocksCrossing(CampGateX[c],CampGateY[c]-4.0,CampGateX[c],CampGateY[c]+2.0,CampGateZ[c]+0.9),
+        "closed gate rejects an outside to inside crossing");
+    NPC_SetPos(p,CampGateX[c],CampGateY[c]-4.0,CampGateZ[c]+0.9);
+    Test(CampGateRequest(p,c) && GateReady[p]>=gettime()+5,"visitors wait for quarantine inspection");
+    GateReady[p]=gettime()-1;TickCampGates();
+    Test(CampGatePassage(c,CampGateX[c],CampGateY[c]+2.0,CampGateZ[c]+0.9) &&
+        !CampGatePassage(c,CampGateX[c]+14.0,CampGateY[c]+2.0,CampGateZ[c]+0.9),"only the opened gate allows a crossing");
+    CampGateUntil[c]=gettime()-1;
+    NPC_SetPos(p,CampPos[0][0],CampPos[0][1],CampPos[0][2]);
+    TickCampGates();
+    new cache=Scalar("SELECT min(id) FROM roadside_caches;");
+    NPC_SetPos(p,RoadCachePos[cache][0],RoadCachePos[cache][1],RoadCachePos[cache][2]);
+    Test(TakeRoadCache(p,cache) && !TakeRoadCache(p,cache),"roadside loot is committed once per cooldown");
+    new beforeBody=BagSize(p);
+    InfectedBodyDrop(3,RoadCachePos[cache][0],RoadCachePos[cache][1],RoadCachePos[cache][2]);
+    new corpseSerial=BodySerial[0];
+    Test(InfectedBodyTake(p,0,corpseSerial) && !InfectedBodyTake(p,0,corpseSerial) && BagSize(p)==beforeBody+1,
+        "infected loot cannot be collected twice");
+    NPC_SetPos(p,CampPos[0][0],CampPos[0][1],CampPos[0][2]);
     Test(HudCreate(p) && !RichInterface[p],"player starts with the compatible HUD");
     Hunger[p]=25.0;
     HudUpdate(p);

@@ -38,12 +38,12 @@ stock MotorTest() {
     CampaignSeed(p,7,1);CampaignSeed(p,6,2);Test(CraftLockpick(p,false) && LockpickCount(p)==1,"post-sale lockpick craft");
     Test(DropBag(p,false) && LockpickCount(p)==0,"dropping bag moves lockpicks out of inventory");
     new bag=Scalar("SELECT max(id) FROM world_traces WHERE kind=0;");Test(TakeTrace(p,bag,false) && LockpickCount(p)==1 && !TakeTrace(peer,bag,false),"bag pickup restores lockpicks exactly once");
-    format(q,sizeof q,"INSERT OR REPLACE INTO world_state(key,value) VALUES('test_motor_vehiclecount','%d');",Scalar("SELECT count(*) FROM vehicles;"));SQL(q);Auth[p]=false;Auth[peer]=false;
+    format(q,sizeof q,"INSERT OR REPLACE INTO world_state(key,value) VALUES('test_motor_vehiclecount','%d');",Scalar("SELECT count(*) FROM vehicles WHERE model IN(560,562,565,567,575,536,534,559,561);"));SQL(q);Auth[p]=false;Auth[peer]=false;
 }
 stock MotorRestartTest() {
     new p=MAX_PLAYERS-9;Account[p]=Scalar("SELECT id FROM accounts WHERE name='__keymate';");Auth[p]=true;Test(LoadCharacter(p) && Cash[p]==450,"buyer money and account persist after restart");
     new q[300];format(q,sizeof q,"SELECT id FROM vehicles WHERE owner_id=%d AND model=560;",Account[p]);new stable=Scalar(q),v=CarByID(stable);
-    Test(Scalar("SELECT count(*) FROM vehicles;")==Scalar("SELECT CAST(value AS INTEGER) FROM world_state WHERE key='test_motor_vehiclecount';"),"tunable abandoned lots are not duplicated on restart");
+    Test(Scalar("SELECT count(*) FROM vehicles WHERE model IN(560,562,565,567,575,536,534,559,561);")==Scalar("SELECT CAST(value AS INTEGER) FROM world_state WHERE key='test_motor_vehiclecount';"),"tunable abandoned lots are not duplicated on restart");
     Test(Scalar("SELECT count(*) FROM world_traces WHERE kind=0 AND owner_id=(SELECT id FROM accounts WHERE name='__motor') AND claimed_by IS NOT NULL;")==1,"lockpick backpack stays claimed after restart");
     Test(stable>0 && v!=INVALID_VEHICLE_ID && HasCarKey(p,v),"permanent vehicle owner and key survive restart");
     Test(VTune[v][0]==3 && VTune[v][3]==1 && VParts[v][7]>0 && floatabs(VOdometer[v]-1.234)<0.001,"visual and mechanical tuning survive restart");Auth[p]=false;

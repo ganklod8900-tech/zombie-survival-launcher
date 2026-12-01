@@ -23,11 +23,17 @@ new LWTier[3],LWDefense[3],LWMorale[3],LWHeat[3],LWPerks[MAX_PLAYERS][4];
 new LWCampChoice[MAX_PLAYERS],LWChoice[MAX_PLAYERS],LWOffset[MAX_PLAYERS];
 new LWHordeState[3],LWHordeTarget[3],LWHordeStrength[3],LWHordeKills[3],LWHordeEpoch[3];
 new Float:LWHordePos[3][3];
+new ZKind[ZCOUNT];
 new ZDomain[ZCOUNT],ZGroup[ZCOUNT],ZLocal[ZCOUNT];
 new LWRaidSite[MAX_PLAYERS],LWRaidCycle[MAX_PLAYERS],LWRaidSearch[MAX_PLAYERS],LWRaidSearchAt[MAX_PLAYERS],LWRaidSearchGeneration[MAX_PLAYERS];
 new LWInputKind[MAX_PLAYERS],LWInputItem[MAX_PLAYERS],SpawnShieldUntil[MAX_PLAYERS];
 new Search[MAX_PLAYERS], SearchStarted[MAX_PLAYERS], LastVehicle[MAX_PLAYERS];
 new const ItemNames[ITEMS][]={"food","water","medkit","vaccine","fuel","wood","scrap","parts","tools","cloth","bandage","splint"};
+forward InfectedFootsteps(p);
+forward MarkNearestRoadCar(p);
+forward MarkCampEntrance(p,c);
+forward InfectedBodyTick();
+forward InfectedBodyDrop(kind,Float:x,Float:y,Float:z);
 forward bool:LivingRadioEvent(p);
 forward bool:LivingEvacEvent(p);
 forward LivingRank(p,kind);
@@ -42,6 +48,7 @@ forward WorldZoneAt(Float:x,Float:y,Float:z);
 forward WorldRefugeAt(Float:x,Float:y,Float:z,Float:radius=45.0);
 forward WorldRefugeSpawn(p);
 forward bool:LivingProtectedAt(Float:x,Float:y,Float:z);
+forward bool:CampBlocksCrossing(Float:x,Float:y,Float:tx,Float:ty,Float:z);
 forward LivingNoise(Float:x,Float:y,Float:z,Float:radius);
 forward RaidNPCStep(slot);
 forward HordeNearestTarget(slot,&Float:x,&Float:y,&Float:z);
@@ -93,6 +100,9 @@ new const ItemLabels[ITEMS][]={"еда","вода","аптечка","вакци�
 #include "modules/vehicle_garage.inc"
 #include "modules/districts.inc"
 #include "modules/expeditions.inc"
+#include "modules/world_locations.inc"
+#include "modules/road_fleet.inc"
+#include "modules/road_caches.inc"
 #include "modules/noise.inc"
 #include "modules/facilities.inc"
 #include "modules/climate.inc"
@@ -103,6 +113,8 @@ new const ItemLabels[ITEMS][]={"еда","вода","аптечка","вакци�
 #include "modules/radio.inc"
 #include "modules/evacuation.inc"
 #include "modules/infected_types.inc"
+#include "modules/infected_loot.inc"
+#include "modules/camp_gates.inc"
 #include "modules/hordes.inc"
 #include "modules/wasteland.inc"
 #include "modules/living_schema.inc"
@@ -129,7 +141,7 @@ main() {}
 public OnGameModeInit() {
     SetGameModeText("Zombie Survival Co-op / 10");
     SetServerRule("coop_humans", "0"); SetServerRule("coop_human_limit", "10");
-    SetServerRule("coop_npcs", "0"); SetServerRule("coop_version", "0.14.2"); SetServerRule("coop_state", "ready");
+    SetServerRule("coop_npcs", "0"); SetServerRule("coop_version", "0.15.0"); SetServerRule("coop_state", "ready");
     UsePlayerPedAnims(); ManualVehicleEngineAndLights(); DisableInteriorEnterExits(); EnableStuntBonusForAll(false);
     Database=DB_Open("survival.sqlite");
     if (!Database) { print("FATAL: cannot open survival.sqlite"); SendRconCommand("exit"); return 0; }
@@ -149,7 +161,9 @@ public OnGameModeInit() {
     LoadBases(); if(!Healthy) { SendRconCommand("exit"); return 0; }
     if(!LoadWorldRules() || !LoadClimate() || !LoadFacilities() || !LoadWorldEvent() || !LoadVehicleMods() || !LoadAllCarSecurity() || !LoadAllTuning() || !LoadDistricts(true) || !LoadRadio() || !LoadEvacuation() || !RefreshTraces(true)) {SendRconCommand("exit");return 0;}
     if(!LoadTerrain()) {Healthy=false;SendRconCommand("exit");return 0;}
-    LoadCamps();
+    LoadCamps();LoadCampGates();
+    if(!RoadFleet(true)) {FailClosed("Road vehicle initialization");return 0;}
+    if(!LoadRoadCaches()) {FailClosed("Roadside supplies");return 0;}
     MarkExpeditions();LoadWastelandLandmarks();
     if(!LivingLoad()) {FailClosed("Living world initialization");return 0;}
     LauncherControlInit();
@@ -176,6 +190,7 @@ public OnGameModeExit() {
     return 1;
 }
 public OnPlayerConnect(playerid) {
+    CampBoundaryReset(playerid);GateHintAfter[playerid]=0;
     RichInterface[playerid]=false;
     if (IsPlayerNPC(playerid)) return 1;
     LivingPlayerExit(playerid);TerminalClose(playerid);InteractionReset(playerid);TerminalInputKind[playerid]=0;ClearWasteland(playerid);HudDestroy(playerid);HudNoticeUntil[playerid]=0;ScreamNoticeAfter[playerid]=0;CampSelection[playerid]=-1;
@@ -224,6 +239,7 @@ public OnDialogResponse(playerid,dialogid,response,listitem,inputtext[]) {
 }
 public OnPlayerRequestSpawn(playerid) { return Auth[playerid]; }
 public OnPlayerSpawn(playerid) {
+    CampBoundaryReset(playerid);
     if(IsPlayerNPC(playerid)) return 1;
     if(!Auth[playerid]) { TogglePlayerSpectating(playerid,true); return 0; }
     Spawned[playerid]=true; SetPlayerTeam(playerid,FriendlyFire ? NO_TEAM:1);
@@ -293,6 +309,7 @@ public DestroyDeadCar(vehicleid,stableid) {
 }
 
 public OnPlayerUpdate(playerid) {
+    if(!CheckCampCrossing(playerid)) return 0;
     if(Auth[playerid] && Spawned[playerid] && Fracture[playerid] && GetPlayerState(playerid)==PLAYER_STATE_ONFOOT) {
         new Float:x,Float:y,Float:z; GetPlayerVelocity(playerid,x,y,z);
         new Float:horizontal=floatsqroot(x*x+y*y);

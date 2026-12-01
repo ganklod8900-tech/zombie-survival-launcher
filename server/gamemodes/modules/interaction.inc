@@ -21,6 +21,8 @@ stock bool:InteractionPick(playerid,&kind,&id,&stamp) {
         return false;
     }
     if(!Healthy || !Auth[playerid] || !Spawned[playerid] || DownUntil[playerid] || GetPlayerVirtualWorld(playerid)!=0 || GetPlayerInterior(playerid)!=0) return false;
+    new gate=CampGateNear(playerid);
+    if(GetPlayerState(playerid)==PLAYER_STATE_DRIVER && gate>=0) {kind=10;id=gate;return true;}
     if(GetPlayerState(playerid)==PLAYER_STATE_DRIVER || GetPlayerState(playerid)==PLAYER_STATE_PASSENGER) {
         new v=GetPlayerVehicleID(playerid);
         if(v>0 && v<MAX_VEHICLES && VehicleID[v] && !VDead[v]) {
@@ -43,6 +45,11 @@ stock bool:InteractionPick(playerid,&kind,&id,&stamp) {
         }
     }
     if(kind==1) return true;
+    if(gate>=0) {kind=10;id=gate;return true;}
+    for(new i;i<INFECTED_BODIES;i++) if(BodyExpire[i]>gettime() &&
+        InteractionCandidate(playerid,BodyPos[i][0],BodyPos[i][1],BodyPos[i][2],3.1,best)) {
+        kind=11;id=i;stamp=BodySerial[i];
+    }
     for(new c;c<CAMP_COUNT;c++) for(new a;a<4;a++) if(IsValidActor(CampActors[c][a])) {
         GetActorPos(CampActors[c][a],x,y,z);
         if(InteractionCandidate(playerid,x,y,z,3.0,best)) {
@@ -88,6 +95,10 @@ stock bool:InteractionPick(playerid,&kind,&id,&stamp) {
             }
         }
     }
+    for(new i;i<sizeof WorldLocation;i++) if(RoadCacheActive[i] &&
+        InteractionCandidate(playerid,RoadCachePos[i][0],RoadCachePos[i][1],RoadCachePos[i][2],3.5,best)) {
+        kind=12;id=i;stamp=0;
+    }
     new q[500];
     GetPlayerPos(playerid,x,y,z);
     format(q,sizeof q,"SELECT id,x,y,z FROM world_traces WHERE kind=0 AND claimed_by IS NULL AND expires>%d AND (x-(%.4f))*(x-(%.4f))+(y-(%.4f))*(y-(%.4f))+(z-(%.4f))*(z-(%.4f))<9 ORDER BY id DESC LIMIT 16;",gettime(),x,x,y,y,z,z);
@@ -127,6 +138,9 @@ stock InteractionHint(playerid) {
         case 5:format(text,sizeof text,"Рядом брошенный рюкзак");
         case 6:format(text,sizeof text,"Рядом генератор");
         case 7:format(text,sizeof text,"Рядом общий склад");
+        case 10:format(text,sizeof text,"Рядом ворота лагеря");
+        case 11:format(text,sizeof text,"Рядом добыча заражённого");
+        case 12:format(text,sizeof text,"Рядом ящик припасов");
         case 9: {
             if(id==0) format(text,sizeof text,"Вскрыть дверь за 1 отмычку · есть %d",LockpickCount(playerid));
             else if(id==5) format(text,sizeof text,"Рядом выход из здания");
@@ -189,7 +203,7 @@ stock InteractionCards(playerid) {
             TerminalCard(playerid,0,"Двигатель","Завести или заглушить при наличии ключа","/engine");
             TerminalCard(playerid,1,"Запереть или открыть","Нужен ключ","/lock");
             format(action,sizeof action,"Нужна 1 отмычка · есть %d",LockpickCount(playerid));
-            TerminalCard(playerid,2,"Взломать",action,"/breakin");
+            TerminalCard(playerid,2,VLocked[id] ? "Взломать":"Подключить зажигание",VLocked[id] ? action:"7 секунд · отмычка не нужна","/breakin");
             TerminalCard(playerid,3,"Сделать ключ","Для машины, которую можно забрать","/keycraft");
             TerminalCard(playerid,4,"Багажник","Выбери предмет для передачи","page:1");
             TerminalCard(playerid,5,"Заправить","Потратить топливо из рюкзака","/refuel");
@@ -221,6 +235,20 @@ stock InteractionCards(playerid) {
             TerminalCard(playerid,0,"Открыть склад","Выбери предмет и количество","page:1");
         }
         case 9:LivingMenuCards(playerid,40);
+        case 10: {
+            TerminalHeader(playerid,CampNames[id]);
+            TerminalCard(playerid,0,"Вызвать охрану","Карантинная проверка у ворот","gate-open");
+        }
+        case 12: {
+            TerminalHeader(playerid,"Оставленные припасы");
+            TerminalCard(playerid,0,"Обыскать ящик","Добыча общая, повторится через 6 минут","road-cache");
+        }
+        case 11: {
+            TerminalHeader(playerid,"Добыча заражённого");
+            new detail[110];format(detail,sizeof detail,"Забрать: %s",ItemLabels[BodyItem[id]]);
+            TerminalCard(playerid,0,"Обыскать","Свободное место в рюкзаке","infected-body");
+            TerminalCard(playerid,1,detail,"Добыча общая, забирается один раз","infected-body");
+        }
         case 8: {
             TerminalHeader(playerid,"Постройки лагеря");
             if(id%3==0) TerminalCard(playerid,0,"Собрать воду","Когда водосборник наполнится","/facility harvest water");

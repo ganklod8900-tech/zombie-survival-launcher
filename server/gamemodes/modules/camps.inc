@@ -20,14 +20,15 @@ new const Float:CampPos[CAMP_COUNT][4]={
     }
 }
 ;
+new const Float:CampHalfSize[CAMP_COUNT][2]={{64.0,50.0},{60.0,49.0},{72.0,55.0}};
 new CampObjects[CAMP_COUNT][40],CampObjectCount[CAMP_COUNT],CampActors[CAMP_COUNT][4];
 new CampSelection[MAX_PLAYERS],ScreamNoticeAfter[MAX_PLAYERS];
-stock CampAt(Float:x,Float:y,Float:z,Float:radius=55.0) {
-    for(new c;c<CAMP_COUNT;c++) if(floatabs(z-CampPos[c][2])<8.0 && (x-CampPos[c][0])*(x-CampPos[c][0])+(y-CampPos[c][1])*(y-CampPos[c][1])<radius*radius) return c;
+stock CampAt(Float:x,Float:y,Float:z) {
+    for(new c;c<CAMP_COUNT;c++) if(floatabs(z-CampPos[c][2])<15.0 && floatabs(x-CampPos[c][0])<CampHalfSize[c][0] && floatabs(y-CampPos[c][1])<CampHalfSize[c][1]) return c;
     return -1;
 }
 stock CampPerimeter(Float:x,Float:y,Float:radius=75.0) {
-    for(new c;c<CAMP_COUNT;c++) if((x-CampPos[c][0])*(x-CampPos[c][0])+(y-CampPos[c][1])*(y-CampPos[c][1])<radius*radius) return c;
+    for(new c;c<CAMP_COUNT;c++) if((floatabs(x-CampPos[c][0])<CampHalfSize[c][0] && floatabs(y-CampPos[c][1])<CampHalfSize[c][1]) || (x-CampPos[c][0])*(x-CampPos[c][0])+(y-CampPos[c][1])*(y-CampPos[c][1])<radius*radius) return c;
     return -1;
 }
 stock PlayerCamp(playerid) {
@@ -185,7 +186,7 @@ stock CampDialogResponse(playerid,dialogid,response,listitem) {
     if(!response || !Auth[playerid] || !Spawned[playerid]) return 1;
     if(dialogid==CAMPS_DIALOG) {
         if(listitem>=0 && listitem<CAMP_COUNT) {
-            SetPlayerCheckpoint(playerid,CampPos[listitem][0],CampPos[listitem][1],CampPos[listitem][2],5.0);
+            MarkCampEntrance(playerid,listitem);
             RussianChat(playerid,COLOR,"Лагерь отмечен на радаре. Услуги доступны в убежище.");
         }
         return 1;

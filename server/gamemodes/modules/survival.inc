@@ -70,6 +70,7 @@ public Tick() {
         if(!Auth[p] || !Spawned[p]) continue;
         if(WVehicle[p]) continue;
         Capture(p);
+        InfectedFootsteps(p);
         RaidSearchTick(p);
         TickCarJob(p);
         if(!TickTeam(p)) continue;
@@ -100,8 +101,9 @@ public Tick() {
             }
         }
     }
-    TickNoise();TickHordes();
-    for(new p;p<MAX_PLAYERS;p++) if(Auth[p]) for(new v=1;v<MAX_VEHICLES;v++) if(VehicleID[v] && !VDead[v]) SetVehicleParamsForPlayer(v,p,0,HasCarKey(p,v) ? 0:_:VLocked[v]);
+    TickNoise();TickHordes();TickCampGates();InfectedBodyTick();
+    if(Seconds%15==0 && !RoadFleet()) {FailClosed("Road vehicle update");return 1;}
+    for(new p;p<MAX_PLAYERS;p++) if(Auth[p]) for(new v=1;v<MAX_VEHICLES;v++) if(VehicleID[v] && !VDead[v] && IsVehicleStreamedIn(v,p)) SetVehicleParamsForPlayer(v,p,0,VLocked[v] && !HasCarKey(p,v));
     if(Seconds%5==0) {LivingTick(5);TickClimate();TickFacilities();TickWorldEvents();TickDistricts(gettime());AdvanceRadio(gettime());TickEvacuation();TickTraces(Seconds);}
     if(Seconds%5==0) { SQL("UPDATE bases SET fuel=MAX(0,fuel-0.27777778),power=CASE WHEN fuel<=0.27777778 THEN 0 ELSE power END WHERE power=1;"); RefreshGenerators(); }
     return 1;
@@ -119,7 +121,8 @@ public OnNPCDeath(npcid,killerid,WEAPON:reason) {
     if(slot<0) return 1;ZCredited[slot]=true;
     new Float:x,Float:y,Float:z;NPC_GetPos(npcid,x,y,z);if(ZDomain[slot]==2)RaidGuardSave(slot);else if(ZDomain[slot]==1)HordeKilled(slot);DistrictKill(x,y,z);
     if(killerid>=0 && killerid<MAX_PLAYERS && Auth[killerid]) {
-        if(BeginPlayer(killerid)) { if(Grant(killerid,random(2),1) && StageXP(killerid,0,5) && CommitPlayer(killerid,"zombie_drop")) AcceptXP(killerid,0,5); else Rollback(); }
+        if(BeginPlayer(killerid)) { if(StageXP(killerid,0,5) && CommitPlayer(killerid,"zombie_kill")) AcceptXP(killerid,0,5); else Rollback(); }
+        if(ZDomain[slot]!=2) InfectedBodyDrop(ZKind[slot],x,y,z);
     }
     return 1;
 }

@@ -62,7 +62,7 @@ stock LivingResidentVisuals() {
     return 1;
 }
 stock LivingMarks(p) {
-    EditorMarks(p);
+    EditorMarks(p);RoadCacheMarks(p);
     if(LWConvoyVehicle!=INVALID_VEHICLE_ID&&IsValidVehicle(LWConvoyVehicle)){
         new Float:x,Float:y,Float:z;
         GetVehiclePos(LWConvoyVehicle,x,y,z);

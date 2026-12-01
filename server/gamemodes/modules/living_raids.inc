@@ -276,41 +276,47 @@ stock RaidGuardSave(slot) {
 }
 stock RaidNPCStep(slot) {
     new n=Zombie[slot],site=ZGroup[slot];
-    if(!NPC_IsValid(n))return 0;
-    new target=INVALID_PLAYER_ID;
-    new Float:best=1600.0,Float:x,Float:y,Float:z;
+    if(!NPC_IsValid(n)) return 0;
+    new target=INVALID_PLAYER_ID,bool:occupied;
+    new Float:best=1000.0,Float:x,Float:y,Float:z,Float:angle;
     NPC_GetPos(n,x,y,z);
-    for(new p;p<MAX_PLAYERS;p++)if(Auth[p]&&Spawned[p]&&!DownUntil[p]&&RaidCurrent(p)==site&&GetPlayerVirtualWorld(p)==LW_RAID_WORLD+site){
+    NPC_GetFacingAngle(n,angle);
+    for(new p;p<MAX_PLAYERS;p++) if(Auth[p] && Spawned[p] && !DownUntil[p] &&
+        RaidCurrent(p)==site && GetPlayerVirtualWorld(p)==LW_RAID_WORLD+site) {
+        occupied=true;
         new Float:a,Float:b,Float:c;
         GetPlayerPos(p,a,b,c);
         new Float:d=(x-a)*(x-a)+(y-b)*(y-b)+(z-c)*(z-c);
-        if(d<best){
-            best=d;
-            target=p;
+        new Float:range=GetPlayerSpecialAction(p)==SPECIAL_ACTION_DUCK ? 8.0:23.0;
+        if(d<best && InfectedCone(angle,a-x,b-y,range) && floatabs(z-c)<3.0) {
+            best=d;target=p;
         }
     }
-    if(target==INVALID_PLAYER_ID){
-        RaidGuardSave(slot);
-        NPC_Destroy(n);
-        Zombie[slot]=INVALID_PLAYER_ID;
+    if(!occupied || NPC_IsDead(n)) {
+        RaidGuardSave(slot);NPC_Destroy(n);Zombie[slot]=INVALID_PLAYER_ID;
         return 0;
     }
-    if(NPC_IsDead(n)){
-        RaidGuardSave(slot);
-        NPC_Destroy(n);
-        Zombie[slot]=INVALID_PLAYER_ID;
-        return 0;
+    if(x<985.0 || x>1015.0 || y<990.5 || y>1020.0 || floatabs(z-300.9)>4.0) {
+        NPC_SetPos(n,1000.0,1005.0,300.9);NPC_StopMove(n);
+        return 1;
     }
-    if(x<985.0||x>1015.0||y<990.5||y>1020.0||floatabs(z-300.9)>4.0){
-        NPC_SetPos(n,1000.0,1005.0,300.9);
+    if(floatabs(z-300.9)>0.22) NPC_SetPos(n,x,y,300.9);
+    if(target!=INVALID_PLAYER_ID) {
+        GetPlayerPos(target,ZTrail[slot][0],ZTrail[slot][1],ZTrail[slot][2]);
+        ZMemoryUntil[slot]=gettime()+5;
     }
-    else NPC_SetPos(n,x,y,300.9);
-    if(best<3.0){
-        NPC_StopMove(n);
-        NPC_MeleeAttack(n,1000);
-        if(Seconds%2==0)Hurt(target,InfectedHit(ZKind[slot]),true);
+    if(target!=INVALID_PLAYER_ID && best<2.9) {
+        NPC_StopMove(n);NPC_MeleeAttack(n,1000);
+        if(Seconds%2==0) Hurt(target,InfectedHit(ZKind[slot]),true);
     }
-    else NPC_MoveToPlayer(n,target,NPC_MOVE_TYPE_WALK,NPC_MOVE_SPEED_AUTO,1.5,500,true);
+    else if(ZMemoryUntil[slot]>gettime()) {
+        new Float:tx=ZTrail[slot][0],Float:ty=ZTrail[slot][1];
+        if(tx>=985.0 && tx<=1015.0 && ty>=990.5 && ty<=1020.0) NPC_Move(n,tx,ty,300.9,NPC_MOVE_TYPE_WALK,NPC_MOVE_SPEED_AUTO,0.8);
+    }
+    else if(ZWanderAt[slot]<=gettime()) {
+        ZWanderAt[slot]=gettime()+5+random(6);
+        NPC_SetFacingAngle(n,float(random(360)));
+    }
     return 1;
 }
 stock RaidSpawnGuards(site) {

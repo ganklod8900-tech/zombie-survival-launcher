@@ -1,0 +1,102 @@
+#define ROAD_FLEET_LIMIT 168
+#define ROAD_CARS_PER_LOCATION 2
+new RoadFleetNext;
+stock RoadSpawnPoint(slot,&Float:x,&Float:y,&Float:z,&Float:angle) {
+    new location=slot/ROAD_CARS_PER_LOCATION;
+    if(location<0 || location>=sizeof WorldLocation) return 0;
+    angle=WorldLocation[location][2];
+    new Float:ox=WorldLocation[location][0],Float:oy=WorldLocation[location][1],Float:base;
+    if(!TerrainHeight(ox,oy,base)) return 0;
+    new side=slot%ROAD_CARS_PER_LOCATION ? 1:-1;
+    for(new i;i<12;i++) {
+        new Float:along=float(side)*(8.0+float(i%4)*6.0), Float:across=float(side)*(5.0+float(i/4)*6.0);
+        x=ox+floatsin(angle,degrees)*along+floatcos(angle,degrees)*across;
+        y=oy+floatcos(angle,degrees)*along-floatsin(angle,degrees)*across;
+        if(!TerrainWalkable(x,y,z) || floatabs(z-base)>6.0 || CampPerimeter(x,y,66.0)>=0) continue;
+        new Float:corner;
+        if(!TerrainHeight(x+2.0,y-2.0,corner) || floatabs(corner-z)>0.85) continue;
+        if(!TerrainHeight(x-2.0,y+2.0,corner) || floatabs(corner-z)>0.85) continue;
+        z+=0.8;
+        if(side<0) angle+=180.0;
+        return 1;
+    }
+    return 0;
+}
+stock bool:RoadPlant(slot,bool:force=false) {
+    new Float:x,Float:y,Float:z,Float:angle;
+    if(!RoadSpawnPoint(slot,x,y,z,angle)) return false;
+    for(new v=1;v<MAX_VEHICLES;v++) if(VehicleID[v] && !VDead[v]) {
+        new Float:vx,Float:vy,Float:vz;GetVehiclePos(v,vx,vy,vz);
+        if((vx-x)*(vx-x)+(vy-y)*(vy-y)+(vz-z)*(vz-z)<25.0) return false;
+    }
+    if(!force) for(new p;p<MAX_PLAYERS;p++) if(Auth[p] && Spawned[p] && GetPlayerVirtualWorld(p)==0 && IsPlayerInRangeOfPoint(p,44.0,x,y,z)) return false;
+    new const models[]={401,422,400,413,482,489,543,418,468,478,546,554,471,470,499,475};
+    new model=models[slot%sizeof models],v=CreateVehicle(model,x,y,z,angle,-1,-1,-1);
+    if(v==INVALID_VEHICLE_ID) return false;
+    new q[420],stable,bool:ok=SQL("BEGIN IMMEDIATE;");
+    if(ok) {
+        format(q,sizeof q,"INSERT INTO vehicles(model,x,y,z,angle,locked,fuel,health,engine,battery,tyres) VALUES(%d,%.3f,%.3f,%.3f,%.3f,%d,%d,%d,%d,%d,%d);",model,x,y,z,angle,_:(slot%5!=0),24+slot%39,720+slot%201,55+slot%43,30+slot%61,55+slot%41);
+        ok=SQL(q);
+    }
+    if(ok) {
+        stable=Scalar("SELECT last_insert_rowid();");
+        format(q,sizeof q,"UPDATE road_vehicle_slots SET vehicle_id=%d,ready=0 WHERE id=%d AND vehicle_id IS NULL;",stable,slot);
+        ok=SQL(q) && Scalar("SELECT changes();")==1;
+    }
+    if(ok) ok=SQL("COMMIT;");
+    if(!ok) {Rollback();DestroyVehicle(v);return false;}
+    format(q,sizeof q,"SELECT v.*,0 AS parked,0 AS odometer FROM vehicles v WHERE id=%d;",stable);
+    new DBResult:r=DB_ExecuteQuery(Database,q);
+    if(!r || !DB_GetRowCount(r)) {
+        if(r) DB_FreeResultSet(r);
+        DestroyVehicle(v);
+        FailClosed("Road fleet load");
+        return false;
+    }
+    new bool:locked=DB_GetFieldIntByName(r,"locked")!=0;
+    new okLoad=LoadSpawnedCar(v,r);
+    DB_FreeResultSet(r);
+    VLocked[v]=locked;
+    SetVehicleParamsEx(v,0,0,0,locked,0,0,0);
+    return okLoad!=0;
+}
+stock bool:RoadFleet(bool:force=false) {
+    if(!force && RoadFleetNext>gettime()) return true;
+    RoadFleetNext=gettime()+45;
+    new now=gettime(),q[410],count;
+    if(force) for(new i;i<sizeof WorldLocation*ROAD_CARS_PER_LOCATION;i++) {
+        new Float:x,Float:y,Float:z,Float:a;
+        if(!RoadSpawnPoint(i,x,y,z,a)) continue;
+        format(q,sizeof q,"INSERT OR IGNORE INTO road_vehicle_slots(id) VALUES(%d);",i);
+        if(!SQL(q)) return false;
+    }
+    format(q,sizeof q,"UPDATE road_vehicle_slots SET vehicle_id=NULL,ready=%d WHERE vehicle_id IN(SELECT id FROM vehicles WHERE destroyed=1 OR owner_id IS NOT NULL);",now+600);
+    if(!SQL(q)) return false;
+    format(q,sizeof q,"SELECT id FROM road_vehicle_slots WHERE vehicle_id IS NULL AND ready<=%d ORDER BY id;",now);
+    new DBResult:r=DB_ExecuteQuery(Database,q);
+    if(!r) return false;
+    for(new v=1;v<MAX_VEHICLES;v++) if(VehicleID[v] && !VDead[v]) count++;
+    new slots[sizeof WorldLocation*ROAD_CARS_PER_LOCATION],n;
+    for(new i,m=DB_GetRowCount(r);i<m && n<sizeof slots;i++) {slots[n++]=DB_GetFieldInt(r,0);DB_SelectNextRow(r);}
+    DB_FreeResultSet(r);
+    for(new i;i<n && count<ROAD_FLEET_LIMIT && Healthy;i++) if(RoadPlant(slots[i],force)) count++;
+    return Healthy;
+}
+
+stock MarkNearestRoadCar(p) {
+    if(GetPlayerVirtualWorld(p)!=0 || GetPlayerInterior(p)!=0) return 0;
+    new Float:x,Float:y,Float:z;
+    GetPlayerPos(p,x,y,z);
+    new chosen=INVALID_VEHICLE_ID,Float:best=100000000.0;
+    for(new v=1;v<MAX_VEHICLES;v++) if(VehicleID[v] && !VDead[v] && !VOwner[v] && GetVehicleVirtualWorld(v)==0) {
+        new Float:vx,Float:vy,Float:vz;GetVehiclePos(v,vx,vy,vz);
+        new Float:dx=vx-x,Float:dy=vy-y,Float:distance=dx*dx+dy*dy;
+        if(distance<best) {best=distance;chosen=v;}
+    }
+    if(chosen==INVALID_VEHICLE_ID) {HudNotice(p,"Сейчас не видно брошенных машин.");return 0;}
+    GetVehiclePos(chosen,x,y,z);
+    SetPlayerCheckpoint(p,x,y,z,6.0);
+    new text[150];format(text,sizeof text,"Машина отмечена на радаре: %.0f м. %s",floatsqroot(best),VLocked[chosen] ? "Нужна отмычка.":"Дверь открыта.");
+    HudNotice(p,text);
+    return 1;
+}
