@@ -1,4 +1,4 @@
-new CommandAt[MAX_PLAYERS];
+new CommandAt[MAX_PLAYERS],MenuRequestAt[MAX_PLAYERS];
 stock ParsePeer(const value[]) {
     if(!value[0] || strlen(value)>2) return INVALID_PLAYER_ID;
     for(new i;value[i];i++) if(value[i]<'0' || value[i]>'9') return INVALID_PLAYER_ID;
@@ -30,10 +30,16 @@ stock Message(playerid,bool:ok) {
 public OnPlayerCommandText(playerid,cmdtext[]) {
     if(!Healthy || !Auth[playerid] || !Spawned[playerid]) return 1;
     new now=GetTickCount();
+    if(!strcmp(cmdtext,"/menu",true) || !strcmp(cmdtext,"/interact",true)) {
+        if(MenuRequestAt[playerid] && now-MenuRequestAt[playerid]<200) return 1;
+        MenuRequestAt[playerid]=now;
+        if(!strcmp(cmdtext,"/interact",true)) InteractionOpen(playerid);
+        else if(IsTerminalOpen(playerid)) TerminalClose(playerid);
+        else TerminalShow(playerid);
+        return 1;
+    }
     if(CommandAt[playerid] && now-CommandAt[playerid]<200) return 1;
     CommandAt[playerid]=now;
-    if(!strcmp(cmdtext,"/menu",true)) {if(IsTerminalOpen(playerid)) TerminalClose(playerid);else TerminalShow(playerid);return 1;}
-    if(!strcmp(cmdtext,"/interact",true)) {InteractionOpen(playerid);return 1;}
     new index,cmd[32],a[32],b[32],c[32];
     Token(cmdtext,index,cmd,sizeof cmd);
     Token(cmdtext,index,a,sizeof a);

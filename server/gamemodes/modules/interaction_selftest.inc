@@ -29,8 +29,11 @@ stock InteractionSelfTest(p) {
         Auth[peer]=false;Spawned[peer]=false;DownUntil[peer]=0;NPC_Destroy(peer);
     }
     InteractionReset(p);TerminalClose(p);NPC_SetPos(p,1400.0,-1400.0,13.3);
-    new cmd[16];format(cmd,sizeof cmd,"/menu");CommandAt[p]=0;OnPlayerCommandText(p,cmd);
-    Test(TerminalOpen[p],"M command bridge opens the terminal");CommandAt[p]=0;OnPlayerCommandText(p,cmd);
+    new cmd[16];format(cmd,sizeof cmd,"/menu");CommandAt[p]=0;MenuRequestAt[p]=0;OnPlayerCommandText(p,cmd);
+    Test(TerminalOpen[p],"M command bridge opens the terminal");
+    new before=Revision[p];TerminalChoose(p,10);
+    Test(Revision[p]==before+1,"first fast menu click is independent of the opener cooldown");
+    CommandAt[p]=0;MenuRequestAt[p]=0;OnPlayerCommandText(p,cmd);MenuRequestAt[p]=0;OnPlayerCommandText(p,cmd);
     Test(!TerminalOpen[p],"second M command closes the terminal");
     SetPlayerVirtualWorld(p,12);Test(!InteractionPick(p,kind,id,stamp),"interaction excludes other virtual worlds");SetPlayerVirtualWorld(p,0);
 }

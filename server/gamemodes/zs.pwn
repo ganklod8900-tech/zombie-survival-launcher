@@ -129,7 +129,7 @@ public OnGameModeExit() {
 public OnPlayerConnect(playerid) {
     if (IsPlayerNPC(playerid)) return 1;
     TerminalClose(playerid);InteractionReset(playerid);TerminalInputKind[playerid]=0;ClearWasteland(playerid);HudDestroy(playerid);HudNoticeUntil[playerid]=0;ScreamNoticeAfter[playerid]=0;CampSelection[playerid]=-1;
-    CommandAt[playerid]=0;CarJob[playerid]=0;HackUntil[playerid]=0;SaleStable[playerid]=0;WVehicle[playerid]=0;WClone[playerid]=INVALID_VEHICLE_ID;
+    CommandAt[playerid]=0;MenuRequestAt[playerid]=0;CarJob[playerid]=0;HackUntil[playerid]=0;SaleStable[playerid]=0;WVehicle[playerid]=0;WClone[playerid]=INVALID_VEHICLE_ID;
     ResetTeam(playerid); Role[playerid]=0;RoleAfter[playerid]=0;DownUntil[playerid]=0;
     Generation[playerid]++; RepairTarget[playerid]=0;
     LastVehicle[playerid]=0; Auth[playerid]=false; Spawned[playerid]=false; Attempts[playerid]=0; Search[playerid]=-1; Account[playerid]=0; Joined[playerid]=gettime();
