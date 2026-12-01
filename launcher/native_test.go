@@ -390,3 +390,30 @@ func TestNativeLiveWALSnapshot(t *testing.T) {
 		t.Fatal("uncommitted data in backup", cash)
 	}
 }
+
+func TestHomeWorldUsesSavedCharacterAndCampaign(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	if got := readHomeWorld(ctx, root, "Host_Player"); got.exists {
+		t.Fatal("missing world shown as existing")
+	}
+	if err := initializeSave(ctx, root); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := localAccount(ctx, root, "Host_Player", false); err != nil {
+		t.Fatal(err)
+	}
+	db, err := openSave(ctx, savePath(root), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = db.Exec("UPDATE characters SET world=603; UPDATE lws_story SET phase=2;")
+	db.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := readHomeWorld(ctx, root, "Host_Player")
+	if !got.exists || got.location != "Военный бункер" || !strings.Contains(got.chapter, "Глава 3 из 6") {
+		t.Fatalf("unexpected world summary: %+v", got)
+	}
+}

@@ -46,7 +46,6 @@ var tasks sync.WaitGroup
 var hostOperation bool
 var busy bool
 var serverStatusField uintptr
-var probing bool
 var playButton uintptr
 
 const wmResult = 0x8001
@@ -67,6 +66,9 @@ type result struct {
 	CopyAck                              chan error
 	InviteCode                           string
 	Done                                 bool
+	World                                *homeWorld
+	WorldSerial                          uint64
+	Stage                                int
 }
 
 var messages = make(chan result, 128)
@@ -162,7 +164,7 @@ func persist() {
 	}
 }
 func post(r result) {
-	if r.Done || r.ServerStatus != "" || r.CopyAck != nil {
+	if r.Done || r.ServerStatus != "" || r.CopyAck != nil || r.World != nil || r.Stage > 0 {
 		select {
 		case messages <- r:
 		case <-rootContext.Done():
@@ -182,6 +184,7 @@ func startTask(initial string, fn func() (string, string, error)) {
 		return
 	}
 	busy = true
+	showStage(0)
 	setText.Call(playButton, up("ПОДГОТОВКА…"))
 	showControl(cancelButton, operationCancel != nil)
 	for _, h := range []uintptr{nameField, invitationField} {
@@ -272,17 +275,7 @@ func ready(s Settings) error {
 	}
 	return clientComponents(s.Game, os.Getenv("LOCALAPPDATA"))
 }
-func probeStatus() {
-	if preferences.PlayMode != "friend" {
-		message := "Твой мир сохранится здесь, на этом компьютере."
-		if hostManager.Running() {
-			message = "Твой мир запущен · сохранения включены"
-		}
-		setText.Call(serverStatusField, up(message))
-		return
-	}
-	setText.Call(serverStatusField, up(invitationSummary(text(invitationField))))
-}
+func probeStatus() { probeWorldCard() }
 
 func command(id int) {
 	if handleSimpleCommand(id) {
@@ -408,6 +401,12 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 			return uintptr(makeInviteID) | (0x534B << 16)
 		}
 	case 0x111:
+		// Only process edit notifications belonging to the active home screen.
+		if (w>>16)&0xffff == 0x300 && (l == nameField || l == invitationField) {
+			worldProbeSerial++
+			worldProbeBusy = false
+			return 0
+		}
 		if int(w&0xffff) == cancelPlayID {
 			if operationCancel != nil {
 				operationCancel()
@@ -441,8 +440,20 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 				if r.News != "" {
 					user32.NewProc("MessageBoxW").Call(hwnd, up(r.News), up("Новости"), 0x40)
 				}
-				if r.ServerStatus != "" {
-					probing = false
+				if r.Stage > 0 {
+					showStage(r.Stage)
+				}
+				if r.World != nil && r.WorldSerial == worldProbeSerial {
+					worldProbeBusy = false
+					currentWorld = *r.World
+					if r.ServerStatus != "" {
+						setText.Call(serverStatusField, up(r.ServerStatus))
+					} else {
+						setText.Call(serverStatusField, up("Подключение по приглашению"))
+					}
+					refreshWorldCard()
+					updatePlayLabel()
+				} else if r.World == nil && r.ServerStatus != "" {
 					setText.Call(serverStatusField, up(r.ServerStatus))
 				}
 				refreshHostLabel()
@@ -452,6 +463,9 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 				}
 				if r.Done {
 					busy = false
+					showStage(0)
+					refreshWorldCard()
+					probeStatus()
 					hostOperation = false
 					operationCancel = nil
 					showControl(cancelButton, false)
@@ -487,7 +501,9 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 	case 0x113:
 		refreshHostLabel()
 		updatePlayLabel()
-		probeStatus()
+		if preferences.AutoStatus {
+			probeStatus()
+		}
 		return 0
 	case 0x10:
 		if h == inviteWindow {
@@ -651,6 +667,22 @@ func updatePlayLabel() {
 	if busy {
 		return
 	}
-	setText.Call(playButton, up("ИГРАТЬ"))
+	label := "Создать мой мир"
+	if preferences.PlayMode == "friend" {
+		label = "Войти к другу"
+	} else if currentWorld.exists || hostManager.Running() {
+		label = "Продолжить мой мир"
+	}
+	setText.Call(playButton, up(label))
 	refreshHome()
+}
+
+func showStage(stage int) {
+	labels := [...]string{"Состояние запуска", "1 из 3   ·   Установка клиента", "2 из 3   ·   Запуск мира", "3 из 3   ·   Подключение"}
+	if stage >= 0 && stage < len(labels) {
+		playStage = stage
+		setText.Call(worldStage, up(labels[stage]))
+		r := nativeRect{int32(px(55)), int32(px(606)), int32(px(884)), int32(px(611))}
+		user32.NewProc("InvalidateRect").Call(hwnd, uintptr(unsafe.Pointer(&r)), 0)
+	}
 }

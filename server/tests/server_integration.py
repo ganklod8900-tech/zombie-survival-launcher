@@ -165,7 +165,7 @@ with tempfile.TemporaryDirectory(prefix='zs-integration-',dir=a.temp_parent) as 
                 n=rules[offset];offset+=1;value=rules[offset:offset+n].decode();offset+=n;values[key]=value
             assert values['coop_human_limit']=='10' and values['coop_humans']=='0',values
             assert '0.3.7' in values['allowed_clients'],values
-            assert values['coop_version']=='0.13.0' and values['coop_state']=='ready',values
+            assert values['coop_version']=='0.14.0' and values['coop_state']=='ready',values
             if not use_eof:proc.stdin.write('stop\n');proc.stdin.flush()
             proc.stdin.close();proc.wait(timeout=30)
             assert proc.returncode==0,proc.returncode

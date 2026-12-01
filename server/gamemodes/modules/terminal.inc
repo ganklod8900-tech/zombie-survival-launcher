@@ -1,5 +1,5 @@
 // Native open.mp interface: no browser, CEF or command entry required.
-#define TERMINAL_PARTS 45
+#define TERMINAL_PARTS 104
 #define TERMINAL_INPUT 6200
 new PlayerText:TerminalDraw[MAX_PLAYERS][TERMINAL_PARTS];
 new bool:TerminalOpen[MAX_PLAYERS];
@@ -7,23 +7,34 @@ new TerminalPage[MAX_PLAYERS],TerminalItem[MAX_PLAYERS],TerminalRows[MAX_PLAYERS
 new TerminalAction[MAX_PLAYERS][12][80],TerminalPrompt[MAX_PLAYERS][80];
 new TerminalInputKind[MAX_PLAYERS],TerminalPeerAction[MAX_PLAYERS][24];
 new TerminalPeerID[MAX_PLAYERS][12],TerminalPeerGen[MAX_PLAYERS][12];
+#include "tablet.inc"
 stock bool:IsTerminalOpen(playerid) {return TerminalOpen[playerid];}
 stock TerminalClose(playerid,bool:cursor=true) {
     if(TerminalOpen[playerid]) {
         TerminalOpen[playerid]=false;
-        for(new i;i<TERMINAL_PARTS;i++) PlayerTextDrawDestroy(playerid,TerminalDraw[playerid][i]);
+        for(new i;i<TERMINAL_PARTS;i++) if(IsValidPlayerTextDraw(playerid,TerminalDraw[playerid][i])) PlayerTextDrawDestroy(playerid,TerminalDraw[playerid][i]);
         if(cursor) CancelSelectTextDraw(playerid);
-        if(HUDReady[playerid]) {for(new i;i<HUD_PARTS;i++) PlayerTextDrawShow(playerid,SurvivalHUD[playerid][i]);HudUpdate(playerid);}
+        if(HUDReady[playerid] && cursor) HudUpdate(playerid);
     }
     return 1;
 }
 stock TerminalCard(playerid,row,const title[],const subtitle[],const action[]) {
     if(row<0 || row>=12) return 0;
-    new i=6+row*3,Float:x=52.0+float(row%3)*181.0,Float:y=122.0+float(row/3)*57.0;
-    TerminalDraw[playerid][i]=HudSprite(playerid,x,y,172.0,49.0,0x22333FEE);
+    new i=6+row*3,Float:x=52.0+float(row%3)*181.0,Float:y=122.0+float(row/3)*57.0, Float:width=172.0, Float:height=49.0;
+    if(TerminalPage[playerid]==TABLET_MAP_PAGE) {
+        x=321.0+float(row%2)*133.0;
+        y=122.0+float(row/2)*56.0;
+        width=126.0;
+    }
+    if(TerminalPage[playerid]==22) {
+        x=159.0+float(row%2)*165.0;
+        y=127.0+float(row/2)*52.0;
+        width=158.0;
+    }
+    TerminalDraw[playerid][i]=HudSprite(playerid,x,y,width,height,0x253644FF);
     PlayerTextDrawSetSelectable(playerid,TerminalDraw[playerid][i],true);
-    TerminalDraw[playerid][i+1]=HudLabel(playerid,x+9.0,y+7.0,title,0.25);
-    TerminalDraw[playerid][i+2]=HudLabel(playerid,x+9.0,y+28.0,subtitle,0.16);
+    TerminalDraw[playerid][i+1]=HudLabel(playerid,x+9.0,y+7.0,title,0.22);
+    TerminalDraw[playerid][i+2]=HudLabel(playerid,x+9.0,y+28.0,subtitle,0.15);
     PlayerTextDrawColour(playerid,TerminalDraw[playerid][i+2],0x9CB1BFFF);
     format(TerminalAction[playerid][row],80,"%s",action);
     if(row>=TerminalRows[playerid]) TerminalRows[playerid]=row+1;
@@ -41,21 +52,34 @@ stock TerminalHeader(playerid,const title[]) {
     TerminalOpen[playerid]=true;
     if(HUDReady[playerid]) for(new i;i<HUD_PARTS;i++) PlayerTextDrawHide(playerid,SurvivalHUD[playerid][i]);
     TerminalRows[playerid]=0;
+    TabletMarkerCount[playerid]=0;
     for(new i;i<12;i++) TerminalAction[playerid][i][0]=0;
     for(new i;i<TERMINAL_PARTS;i++) TerminalDraw[playerid][i]=INVALID_PLAYER_TEXT_DRAW;
-    TerminalDraw[playerid][0]=HudSprite(playerid,36.0,45.0,568.0,349.0,0x0D1723F2);
-    TerminalDraw[playerid][1]=HudSprite(playerid,36.0,45.0,568.0,3.0,0xB5E6ACFF);
-    TerminalDraw[playerid][2]=HudLabel(playerid,53.0,59.0,"DEAD STATE  /  SURVIVOR TERMINAL",0.31);
-    TerminalDraw[playerid][3]=HudLabel(playerid,53.0,85.0,title,0.23);
+    new bool:context=TerminalPage[playerid]==22;
+    new Float:left=context?142.0:36.0,Float:width=context?356.0:568.0,Float:indent=left+17.0;
+    TerminalDraw[playerid][0]=HudSprite(playerid,left,45.0,width,349.0,0x0D1723F2);
+    TerminalDraw[playerid][1]=HudSprite(playerid,left,45.0,width,3.0,0xE7B870FF);
+    TerminalDraw[playerid][2]=HudLabel(playerid,indent,59.0,context?"NEARBY ACTIONS":"ZOMBIE SURVIVAL  /  FIELD TABLET",0.27);
+    TerminalDraw[playerid][3]=HudLabel(playerid,indent,101.0,title,0.22);
     new line[110];
     format(line,sizeof line,"FOOD %d   WATER %d   INF %d   CASH $%d",HudPercent(Hunger[playerid]),HudPercent(Thirst[playerid]),HudPercent(Infection[playerid]),Cash[playerid]);
-    TerminalDraw[playerid][4]=HudLabel(playerid,53.0,105.0,line,0.17);
-    TerminalDraw[playerid][5]=HudLabel(playerid,53.0,366.0,"M / ESC - CLOSE    SELECT AN ACTION WITH THE MOUSE",0.17);
-    TerminalDraw[playerid][42]=HudSprite(playerid,418.0,362.0,80.0,23.0,0x35505BFF);
+    TerminalDraw[playerid][4]=HudLabel(playerid,indent,346.0,line,0.17);
+    if(TerminalPage[playerid]!=22) {
+        new const tabs[][]={"PACK","MAP","TEAM","VEHICLES","JOURNAL"};
+        new const pages[]={1,TABLET_MAP_PAGE,6,3,30};
+        for(new t;t<sizeof tabs;t++) {
+            new Float:x=53.0+float(t)*109.0, i=45+2*t;
+            TerminalDraw[playerid][i]=HudSprite(playerid,x,78.0,102.0,18.0,TerminalPage[playerid]==pages[t]?0x966032FF:0x233643FF);
+            PlayerTextDrawSetSelectable(playerid,TerminalDraw[playerid][i],true);
+            TerminalDraw[playerid][i+1]=HudLabel(playerid,x+6.0,80.0,tabs[t],0.17);
+        }
+    }
+    TerminalDraw[playerid][5]=HudLabel(playerid,indent,366.0,"ESC - CLOSE",0.17);
+    TerminalDraw[playerid][42]=HudSprite(playerid,context?296.0:418.0,362.0,80.0,23.0,0x35505BFF);
     PlayerTextDrawSetSelectable(playerid,TerminalDraw[playerid][42],true);
-    TerminalDraw[playerid][43]=HudLabel(playerid,430.0,367.0,"HOME",0.23);
-    TerminalDraw[playerid][44]=HudLabel(playerid,523.0,367.0,"CLOSE",0.23);
-    PlayerTextDrawTextSize(playerid,TerminalDraw[playerid][44],592.0,15.0);
+    TerminalDraw[playerid][43]=HudLabel(playerid,context?308.0:430.0,367.0,"HOME",0.23);
+    TerminalDraw[playerid][44]=HudLabel(playerid,context?380.0:523.0,367.0,"CLOSE",0.23);
+    PlayerTextDrawTextSize(playerid,TerminalDraw[playerid][44],context?490.0:592.0,15.0);
     PlayerTextDrawSetSelectable(playerid,TerminalDraw[playerid][44],true);
     return 1;
 }
@@ -68,17 +92,18 @@ stock TerminalShow(playerid,page=0) {
     TerminalPage[playerid]=page;
     switch(page) {
         case 0: {
-            TerminalHeader(playerid,"YOUR NEXT MOVE");
-            TerminalCard(playerid,0,"BACKPACK","ITEMS / USE / TRANSFER","page:1");
-            TerminalCard(playerid,1,"CRAFTING","RECIPES / TOOLS / KEYS","page:2");
-            TerminalCard(playerid,2,"NEARBY VEHICLE","ENGINE / LOCKS / REPAIR","page:3");
-            TerminalCard(playerid,3,"MY GARAGE","OWNED CARS / RECOVERY","page:4");
+            TerminalHeader(playerid,LWStoryNames[LWStoryPhase]);
+            new objective[80];TabletObjective(playerid,objective,sizeof objective);
+            TerminalCard(playerid,0,"TRACK OBJECTIVE",objective,"track:objective");
+            TerminalCard(playerid,1,"CAMPAIGN JOURNAL","TEAM PROGRESS","page:30");
+            TerminalCard(playerid,2,"TACTICAL MAP","CAMPS / RAIDS / CARS / HORDES","page:41");
+            TerminalCard(playerid,3,"LIVING WORLD","SETTLEMENTS / EDITOR / TALENTS","lwpage:23");
             TerminalCard(playerid,4,"CAMP SERVICES","SUPPLIES / MEDIC / STORAGE","page:14");
-            TerminalCard(playerid,5,"MAP & ROUTES","CAMPS / LOOT / EXPEDITIONS","page:5");
-            TerminalCard(playerid,6,"TEAM & RADIO","RESCUE / ROLES / MESSAGES","page:6");
+            TerminalCard(playerid,5,"CRAFTING","TOOLS / KEYS / RECIPES","page:2");
+            TerminalCard(playerid,6,"HEALTH","WOUNDS / TREATMENT","page:8");
             TerminalCard(playerid,7,"BUILD & POWER","BARRICADES / GENERATOR","page:7");
-            TerminalCard(playerid,8,"HEALTH","TREATMENT / INJURIES","page:8");
-            TerminalCard(playerid,9,"LIVING WORLD","SETTLEMENTS / CAMPAIGN / RAIDS","lwpage:23");
+            TerminalCard(playerid,8,"MY GARAGE","OWNED CARS / RECOVERY","page:4");
+            TerminalCard(playerid,9,"INTERFACE","HUD SIZE / NEEDS DISPLAY","page:42");
             TerminalCard(playerid,10,"SAVE NOW","YOUR WORLD ALSO AUTOSAVES","/save");
             TerminalCard(playerid,11,"SURVIVOR GUIDE","HELP / RULES / CONTROLS","/help");
         }
@@ -256,10 +281,18 @@ stock TerminalShow(playerid,page=0) {
             TerminalCard(playerid,0,"CARGO RACK","UPGRADE STORAGE","/upgrade rack");TerminalCard(playerid,1,"RADIATOR","IMPROVE COOLING","/upgrade radiator");TerminalCard(playerid,2,"MUFFLER","REDUCE ENGINE NOISE","/upgrade muffler");TerminalCard(playerid,3,"CRAFT BATTERY","AT A POWERED WORKSHOP","/battery craft");TerminalCard(playerid,4,"CHARGE BATTERY","AT A POWERED WORKSHOP","/battery charge");TerminalCard(playerid,5,"INSTALL BATTERY","OWN OR KEYED CAR","/battery install");TerminalCard(playerid,6,"REMOVE BATTERY","TAKE FROM CAR","/battery remove");TerminalCard(playerid,7,"BATTERY STATUS","VIEW YOUR BATTERIES","/battery");
         }
         case 22:InteractionCards(playerid);
+        case TABLET_MAP_PAGE:TabletMap(playerid);
+        case TABLET_PREF_PAGE: {
+            TerminalHeader(playerid,"INTERFACE / CHOOSE YOUR HUD");
+            TerminalCard(playerid,0,"STANDARD HUD","NEEDS APPEAR WHEN LOW","hud-pref:0");
+            TerminalCard(playerid,1,"LARGE HUD","LARGER LABELS / NEEDS WHEN LOW","hud-pref:1");
+            TerminalCard(playerid,2,"FULL HUD","ALWAYS SHOW FOOD AND WATER","hud-pref:2");
+            TerminalCard(playerid,3,"RUSSIAN MENU","CYRILLIC SA-MP DIALOG","hud-russian");
+        }
         default:if(page>=23 && page<=40) LivingMenuCards(playerid,page);else return TerminalShow(playerid,0);
     }
     for(new i;i<TERMINAL_PARTS;i++) if(IsValidPlayerTextDraw(playerid,TerminalDraw[playerid][i])) PlayerTextDrawShow(playerid,TerminalDraw[playerid][i]);
-    SelectTextDraw(playerid,0xB5E6ACFF);
+    SelectTextDraw(playerid,0xE7B870FF);
     return 1;
 }
 stock TerminalChoose(playerid,row) {
@@ -270,7 +303,10 @@ stock TerminalChoose(playerid,row) {
         if(!Auth[peer] || !Spawned[peer] || Generation[peer]!=TerminalPeerGen[playerid][row]) {HudNotice(playerid,"TEAMMATE LEFT - SELECT AGAIN");return TerminalShow(playerid,12);}
     }
     new action[80];format(action,sizeof action,"%s",TerminalAction[playerid][row]);
-    if(LivingMenuAction(playerid,action)) return 1;
+    return TerminalDispatch(playerid,action);
+}
+stock TerminalDispatch(playerid,const action[]) {
+    if(TabletAction(playerid,action) || LivingMenuAction(playerid,action)) return 1;
     if(!strfind(action,"page:")) return TerminalShow(playerid,strval(action[5]));
     if(!strfind(action,"item:")) {TerminalItem[playerid]=strval(action[5]);return TerminalShow(playerid,10);}
     if(!strfind(action,"garage:")) {TerminalItem[playerid]=strval(action[7]);return TerminalShow(playerid,11);}
@@ -323,10 +359,18 @@ public OnPlayerClickPlayerTextDraw(playerid,PlayerText:playertextid) {
     if(!TerminalOpen[playerid]) return 1;
     if(playertextid==TerminalDraw[playerid][42]) return TerminalShow(playerid);
     if(playertextid==TerminalDraw[playerid][44]) return TerminalClose(playerid);
+    new const pages[]={1,TABLET_MAP_PAGE,6,3,30};
+    if(TerminalPage[playerid]!=22) for(new i;i<sizeof pages;i++) if(playertextid==TerminalDraw[playerid][45+2*i]) {InteractionReset(playerid);return TerminalShow(playerid,pages[i]);}
+    if(TerminalPage[playerid]==TABLET_MAP_PAGE) {
+        for(new i;i<TabletMarkerCount[playerid];i++) if(playertextid==TerminalDraw[playerid][TABLET_MAP_FIRST+i] && TabletMarkerAction[playerid][i][0]) {
+            new action[32];format(action,sizeof action,"%s",TabletMarkerAction[playerid][i]);
+            return TerminalDispatch(playerid,action);
+        }
+    }
     for(new row;row<TerminalRows[playerid];row++) if(playertextid==TerminalDraw[playerid][6+row*3]) return TerminalChoose(playerid,row);
     return 1;
 }
 public OnPlayerClickTextDraw(playerid,Text:clickedid) {
-    if(clickedid==INVALID_TEXT_DRAW) TerminalClose(playerid,false);
+    if(clickedid==INVALID_TEXT_DRAW && TerminalOpen[playerid]) {TerminalClose(playerid,false);HudUpdate(playerid);}
     return 1;
 }

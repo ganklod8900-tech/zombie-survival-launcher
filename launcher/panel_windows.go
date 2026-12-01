@@ -13,7 +13,7 @@ import (
 
 var panel, installField, cacheField, speedField, serverField, autoField, newsField, hostStatusField uintptr
 var accountField, friendsField, credentialsField uintptr
-var toolField, portSettingsField uintptr
+var toolField, portSettingsField, menuKeyField, interactKeyField uintptr
 var panelButtonsStart int
 var preferences Settings
 var hostManager HostController
@@ -98,7 +98,24 @@ func openPanel() {
 	btn("Добавить / показать", 395, 427, 225, accountID)
 	btn("Сбросить токен", 635, 427, 225, resetTokenID)
 	lab("Данные входа: выдели и скопируй. Передавай другу только его токен.", 474)
-	credentialsField = ctl("EDIT", "", 0x00A00844, 20, 501, 840, 92, 0)
+	credentialsField = ctl("EDIT", "", 0x00A00844, 20, 501, 840, 64, 0)
+	keyCombo := func(x int, labels []string, values []int, value int) uintptr {
+		handle := ctl("COMBOBOX", "", 0x00210003, x, 573, 115, 130, 0)
+		selected := 0
+		for i, label := range labels {
+			sendMessage.Call(handle, 0x143, 0, up(label))
+			if values[i] == value {
+				selected = i
+			}
+		}
+		sendMessage.Call(handle, 0x14E, uintptr(selected), 0)
+		return handle
+	}
+	ctl("STATIC", "Планшет", 0, 20, 575, 100, 26, 0)
+	menuKeyField = keyCombo(124, []string{"M", "J", "K"}, menuKeyChoices[:], preferences.Keys.Menu)
+	ctl("STATIC", "Действие рядом", 0, 267, 575, 165, 26, 0)
+	interactKeyField = keyCombo(447, []string{"Alt", "E", "U"}, interactKeyChoices[:], preferences.Keys.Interact)
+	ctl("STATIC", "При следующем запуске", 0, 578, 575, 282, 26, 0)
 	hostStatusField = ctl("EDIT", "", 0x00800844, 20, 610, 840, 65, 0)
 	refreshHostLabel()
 	ctl("STATIC", "Модели и освещение: исходные файлы сохранены.", 0, 20, 694, 560, 26, 0)
@@ -147,6 +164,11 @@ func panelSettings() error {
 		return fmt.Errorf("Лимит загрузки: целое число от 0 до 128 МБ/с")
 	}
 	s.LimitMiB = n
+	menu, _, _ := sendMessage.Call(menuKeyField, 0x147, 0, 0)
+	use, _, _ := sendMessage.Call(interactKeyField, 0x147, 0, 0)
+	if menu < uintptr(len(menuKeyChoices)) && use < uintptr(len(interactKeyChoices)) {
+		s.Keys = KeyBindings{Menu: menuKeyChoices[menu], Interact: interactKeyChoices[use]}
+	}
 	checked, _, _ := sendMessage.Call(autoField, 0xF0, 0, 0)
 	s.AutoStatus = checked == 1
 	if e = prepareCache(cacheRoot(s, appDir), appDir); e != nil {
@@ -157,6 +179,10 @@ func panelSettings() error {
 	}
 	preferences = s
 	hostManager.SetRoot(s.HostDir)
+	worldProbeSerial++
+	worldProbeBusy = false
+	currentWorld = homeWorld{}
+	probeStatus()
 	clientFile = filepath.Join(cacheRoot(s, appDir), "openmp", "omp-launcher.exe")
 	downloadLimit.Store(int64(n) << 20)
 	return nil

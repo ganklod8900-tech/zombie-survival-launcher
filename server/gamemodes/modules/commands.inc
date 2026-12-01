@@ -35,7 +35,7 @@ public OnPlayerCommandText(playerid,cmdtext[]) {
         MenuRequestAt[playerid]=now;
         if(!strcmp(cmdtext,"/interact",true)) InteractionOpen(playerid);
         else if(IsTerminalOpen(playerid)) TerminalClose(playerid);
-        else TerminalShow(playerid);
+        else TabletOpen(playerid);
         return 1;
     }
     if(CommandAt[playerid] && now-CommandAt[playerid]<200) return 1;

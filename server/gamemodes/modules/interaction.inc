@@ -117,15 +117,22 @@ stock InteractionHint(playerid) {
         return 0;
     }
     switch(kind) {
-        case 1:format(text,sizeof text,"ALT - HELP FALLEN TEAMMATE");
-        case 2:format(text,sizeof text,"ALT - %s",id%4==0 ? "CAMP TRADER":id%4==1 ? "CAMP MEDIC":id%4==2 ? "CAMP MECHANIC":"CAMP WATCH");
-        case 3:format(text,sizeof text,"ALT - %s",VLocked[id] ? "LOCKED VEHICLE":"VEHICLE ACTIONS");
-        case 4:format(text,sizeof text,"ALT - SEARCH SUPPLIES");
-        case 5:format(text,sizeof text,"ALT - DROPPED BACKPACK");
-        case 6:format(text,sizeof text,"ALT - GENERATOR");
-        case 7:format(text,sizeof text,"ALT - CAMP STORAGE");
-        case 9:format(text,sizeof text,"ALT - RAID INTERACTION");
-        case 8:format(text,sizeof text,"ALT - %s",id%3==0 ? "RAIN COLLECTOR":id%3==1 ? "CAMP GARDEN":"WORKBENCH");
+        case 1:format(text,sizeof text,"NEARBY: HELP FALLEN TEAMMATE");
+        case 2:format(text,sizeof text,"NEARBY: %s",id%4==0 ? "CAMP TRADER":id%4==1 ? "CAMP MEDIC":id%4==2 ? "CAMP MECHANIC":"CAMP WATCH");
+        case 3: {
+            if(VLocked[id] && !HasCarKey(playerid,id)) format(text,sizeof text,"BREAK IN / 1 LOCKPICK (%d HELD)",LockpickCount(playerid));
+            else format(text,sizeof text,"NEARBY: ENGINE / LOCK / TRUNK");
+        }
+        case 4:format(text,sizeof text,"NEARBY: SEARCH SUPPLIES");
+        case 5:format(text,sizeof text,"NEARBY: PICK UP BACKPACK");
+        case 6:format(text,sizeof text,"NEARBY: SERVICE GENERATOR");
+        case 7:format(text,sizeof text,"NEARBY: OPEN CAMP STORAGE");
+        case 9: {
+            if(id==0) format(text,sizeof text,"UNLOCK DOOR / 1 LOCKPICK (%d HELD)",LockpickCount(playerid));
+            else if(id==5) format(text,sizeof text,"NEARBY: EXIT BUILDING");
+            else format(text,sizeof text,"NEARBY: SEARCH CONTAINER");
+        }
+        case 8:format(text,sizeof text,"NEARBY: %s",id%3==0 ? "RAIN COLLECTOR":id%3==1 ? "CAMP GARDEN":"WORKBENCH");
     }
     PlayerTextDrawSetString(playerid,SurvivalHUD[playerid][17],text);
     PlayerTextDrawShow(playerid,SurvivalHUD[playerid][17]);
@@ -181,7 +188,8 @@ stock InteractionCards(playerid) {
             TerminalHeader(playerid,VLocked[id] ? "LOCKED VEHICLE / CHECK KEYS OR PICK LOCK":"NEARBY VEHICLE / CHOOSE AN ACTION");
             TerminalCard(playerid,0,"ENGINE","START OR STOP / KEYS REQUIRED","/engine");
             TerminalCard(playerid,1,"LOCK OR UNLOCK","YOUR KEYS ARE REQUIRED","/lock");
-            TerminalCard(playerid,2,"BREAK IN","LOCKPICK / DOES NOT CLAIM CAR","/breakin");
+            format(action,sizeof action,"COST 1 LOCKPICK / %d HELD",LockpickCount(playerid));
+            TerminalCard(playerid,2,"BREAK IN",action,"/breakin");
             TerminalCard(playerid,3,"MAKE A KEY","CLAIM REQUIREMENTS APPLY","/keycraft");
             TerminalCard(playerid,4,"TRUNK","SELECT AN ITEM TO TRANSFER","page:1");
             TerminalCard(playerid,5,"REFUEL","USE FUEL FROM YOUR BAG","/refuel");

@@ -31,6 +31,9 @@ forward bool:LivingRadioEvent(p);
 forward bool:LivingEvacEvent(p);
 forward LivingRank(p,kind);
 forward bool:LivingLoadPerks(p);
+forward HudLoadPreference(p);
+forward TabletOpen(p);
+forward OpenRussianTablet(p);
 forward bool:RaidPrepareLogin(p);
 forward RaidCurrent(p);
 forward WorldZoneAt(Float:x,Float:y,Float:z);
@@ -107,6 +110,7 @@ forward bool:CommitPlayer(playerid,const action[],const details[]="");
 #include "modules/commands.inc"
 #include "modules/terminal.inc"
 #include "modules/interaction.inc"
+#include "modules/tablet_ru.inc"
 #include "modules/living_runtime.inc"
 #include "modules/living_menu.inc"
 #include "modules/selftest.inc"
@@ -121,7 +125,7 @@ main() {}
 public OnGameModeInit() {
     SetGameModeText("Zombie Survival Co-op / 10");
     SetServerRule("coop_humans", "0"); SetServerRule("coop_human_limit", "10");
-    SetServerRule("coop_npcs", "0"); SetServerRule("coop_version", "0.13.0"); SetServerRule("coop_state", "ready");
+    SetServerRule("coop_npcs", "0"); SetServerRule("coop_version", "0.14.0"); SetServerRule("coop_state", "ready");
     UsePlayerPedAnims(); ManualVehicleEngineAndLights(); DisableInteriorEnterExits(); EnableStuntBonusForAll(false);
     Database=DB_Open("survival.sqlite");
     if (!Database) { print("FATAL: cannot open survival.sqlite"); SendRconCommand("exit"); return 0; }
@@ -193,6 +197,7 @@ public OnPlayerDisconnect(playerid, reason) {
     return 1;
 }
 public OnDialogResponse(playerid,dialogid,response,listitem,inputtext[]) {
+    if(TabletRussianResponse(playerid,dialogid,response,listitem)) return 1;
     if(LivingDialog(playerid,dialogid,response,inputtext)) return 1;
     if(TerminalResponse(playerid,dialogid,response,inputtext)) return 1;
     if(CampDialogResponse(playerid,dialogid,response,listitem)) return 1;
@@ -225,7 +230,7 @@ public OnPlayerSpawn(playerid) {
     new DBResult:r=DB_ExecuteQuery(Database,q);
     for(new i,n=DB_GetRowCount(r);i<n;i++) { GivePlayerWeapon(playerid,WEAPON:DB_GetFieldInt(r,1),DB_GetFieldInt(r,2));WeaponPendingUntil[playerid][DB_GetFieldInt(r,0)]=GetTickCount()+3000; DB_SelectNextRow(r); }
     DB_FreeResultSet(r);HudCreate(playerid);MarkCamps(playerid);LivingPlayerSpawn(playerid);HudUpdate(playerid);TickWasteland(playerid,true);
-    if(IsCampProtected(playerid) && !DownUntil[playerid]) TerminalShow(playerid);
+    if(IsCampProtected(playerid) && !DownUntil[playerid]) TabletOpen(playerid);
     else HudNotice(playerid,"PRESS M FOR THE SURVIVOR MENU",10);
     if(DownUntil[playerid]) ApplyAnimation(playerid,"PED","KO_shot_front",4.1,false,false,false,true,0,SYNC_ALL);
     return 1;

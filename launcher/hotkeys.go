@@ -183,7 +183,25 @@ func installHotkeyClient(ctx context.Context, game string) (err error) {
 	committed = true
 	return nil
 }
-func writeHotkeyProfile(ctx context.Context, game, host, port string) error {
+
+type KeyBindings struct {
+	Menu     int `json:"menu"`
+	Interact int `json:"interact"`
+}
+
+var menuKeyChoices = [...]int{'M', 'J', 'K'}
+var interactKeyChoices = [...]int{18, 'E', 'U'}
+
+func chooseKey(request int, choices []int) int {
+	for _, key := range choices {
+		if request == key {
+			return key
+		}
+	}
+	return choices[0]
+}
+
+func writeHotkeyProfile(ctx context.Context, game, host, port string, bindings KeyBindings) error {
 	if strings.ContainsAny(host, "\r\n;=[]") || len(host) > 253 {
 		return errors.New("Некорректный адрес для игровых клавиш")
 	}
@@ -216,5 +234,6 @@ func writeHotkeyProfile(ctx context.Context, game, host, port string) error {
 	if e = noLinkedParents(game, path); e != nil {
 		return e
 	}
-	return atomicWrite(path, []byte(fmt.Sprintf("[keys]\nHosts=%s\nPort=%d\n", list, n)))
+	return atomicWrite(path, []byte(fmt.Sprintf("[keys]\nHosts=%s\nPort=%d\nMenu=%d\nInteract=%d\n", list, n,
+		chooseKey(bindings.Menu, menuKeyChoices[:]), chooseKey(bindings.Interact, interactKeyChoices[:]))))
 }

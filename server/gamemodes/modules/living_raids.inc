@@ -386,8 +386,9 @@ stock RaidInteract(p,&target) {
         return 1;
     }
     if(IsPlayerInRangeOfPoint(p,3.0,1000.0,996.0,300.9)){
-        target=0;
-        return 1;
+        new q[128];
+        format(q,sizeof q,"SELECT locked FROM lws_raids WHERE id=%d;",RaidCurrent(p));
+        if(Scalar(q)==1) {target=0;return 1;}
     }
     for(new b;b<4;b++){
         new Float:x,Float:y,Float:z;

@@ -77,4 +77,16 @@ func TestWindowsActualKeyBridgePolicy(t *testing.T) {
 	if call(1, 77, 0, 0, 0, 0, 1500) != 0 {
 		t.Fatal("unconfigured or inactive server got a command")
 	}
+	remapped, err := dll.FindProc("ZS_TestRemapped@28")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reset.Call()
+	old, _, _ := remapped.Call(1, 77, 0, 1, 0, 0, 1600)
+	menu, _, _ := remapped.Call(1, 74, 0, 1, 0, 0, 1610)
+	remapped.Call(1, 69, 0, 1, 0, 0, 1620)
+	interact, _, _ := remapped.Call(2, 69, 0, 1, 0, 0, 1700)
+	if old != 0 || menu != 1 || interact != 2 {
+		t.Fatal("remapped menu and interaction did not replace the default keys")
+	}
 }

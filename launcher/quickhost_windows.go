@@ -31,7 +31,7 @@ func showCredentials(root string, c LocalCredential) {
 	post(result{Credentials: "Ник: " + c.Nickname + "\r\nЛичный токен (ввести в игре): " + c.Token + "\r\nПароль сервера (в лаунчере): " + password})
 }
 func preparePlayClient(ctx context.Context, s Settings) error {
-	post(result{Text: "1 из 3 · Готовлю игру. Нужные файлы скачаются автоматически…"})
+	post(result{Stage: 1, Text: "1 из 3 · Готовлю игру. Нужные файлы скачаются автоматически…"})
 	if e := download(ctx, clientURL, clientSHA, clientFile, func(m string) { post(result{Text: m}) }); e != nil {
 		return e
 	}
@@ -96,7 +96,7 @@ func playSelected(own bool) {
 		e := runPlayFlow(ctx, own, playSteps{
 			Client: func(ctx context.Context) error { return preparePlayClient(ctx, s) },
 			Host: func(ctx context.Context) error {
-				post(result{Text: "2 из 3 · Запускаю твой мир и загружаю сохранение…"})
+				post(result{Stage: 2, Text: "2 из 3 · Запускаю твой мир и загружаю сохранение…"})
 				if e := ensureVerifiedWorld(ctx, worldChecks{
 					Running: hostManager.Running,
 					Current: func() error { return currentHostConfig(s.HostDir, s.Port) },
@@ -145,8 +145,8 @@ func playSelected(own bool) {
 					return e
 				}
 				post(result{Text: "Сервер проверен: клиент 0.3.7-R5 поддерживается. Подключаю…"})
-				post(result{Text: "3 из 3 · Подключаю к миру. В игре нажми Ctrl+V и Enter для входа."})
-				if e := writeHotkeyProfile(ctx, s.Game, s.Host, s.Port); e != nil {
+				post(result{Stage: 3, Text: "3 из 3 · Подключаю к миру. В игре нажми Ctrl+V и Enter для входа."})
+				if e := writeHotkeyProfile(ctx, s.Game, s.Host, s.Port, s.Keys); e != nil {
 					return e
 				}
 				args, e := launchArgs(s, password)

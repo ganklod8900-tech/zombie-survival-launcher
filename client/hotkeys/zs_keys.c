@@ -12,6 +12,7 @@ static HWND game_window;
 static WNDPROC original_proc;
 static ZS_KeyState keys;
 static wchar_t ini[MAX_PATH];
+static UINT menu_key='M', interact_key=VK_MENU;
 static const unsigned char samp_sha[32]={0xb7,0x2b,0x5d,0xbe,0x72,0x5f,0x81,0x86,0x4c,0xa3,0xf7,0x8b,0xc7,0x06,0x3b,0xda,0x56,0xcc,0x05,0xfc,0x71,0x88,0xaf,0x82,0x2f,0xa7,0xa7,0x54,0x43,0x25,0x53,0xa2};
 static int memory(uintptr_t at,void *out,SIZE_T size) {SIZE_T got=0;return ReadProcessMemory(GetCurrentProcess(),(void*)at,out,size,&got)&&got==size;}
 static uintptr_t pointer(uintptr_t at){uintptr_t value=0;memory(at,&value,sizeof value);return value;}
@@ -44,15 +45,15 @@ static LRESULT CALLBACK window_proc(HWND window,UINT message,WPARAM w,LPARAM l) 
  if(message==WM_ACTIVATEAPP&&!w)zs_key_action(&keys,3,0,0,0,0,0,GetTickCount());
  int down=message==WM_KEYDOWN||message==WM_SYSKEYDOWN;
  int up=message==WM_KEYUP||message==WM_SYSKEYUP;
- if((down||up)&&(w=='M'||w==VK_MENU||keys.alt_owned)) {
+ if((down||up)&&(w==menu_key||w==interact_key||keys.alt_owned)) {
   int active=GetForegroundWindow()==window&&configured_server(pointer(samp+0x26EB94));
   uintptr_t input=pointer(samp+0x26EB84);
   int mods=(GetAsyncKeyState(VK_CONTROL)&0x8000)||(GetAsyncKeyState(VK_SHIFT)&0x8000)||(GetAsyncKeyState(VK_LWIN)&0x8000)||(GetAsyncKeyState(VK_RWIN)&0x8000)||(GetAsyncKeyState(VK_TAB)&0x8000);
   if(w!=VK_MENU&&(GetAsyncKeyState(VK_MENU)&0x8000))mods=1;
-  int owned=(w=='M'&&keys.m_owned)||(w==VK_MENU&&keys.alt_owned);
-  int action=zs_key_action(&keys,down?1:2,(int)w,(l&(1L<<30))!=0,active,blocked(input),mods,GetTickCount());
+  int owned=(w==menu_key&&keys.m_owned)||(w==interact_key&&keys.alt_owned);
+  int action=zs_key_action_for(&keys,down?1:2,(int)w,(l&(1L<<30))!=0,active,blocked(input),mods,GetTickCount(),menu_key,interact_key);
   if(action){typedef void(__attribute__((thiscall))*Send)(void*,const char*);((Send)(samp+0x69900))((void*)input,action==1?"/menu":"/interact");return 0;}
-  if(active&&!mods&&((w=='M'&&(owned||keys.m_owned))||(w==VK_MENU&&(owned||keys.alt_owned))))return 0;
+  if(active&&!mods&&((w==menu_key&&(owned||keys.m_owned))||(w==interact_key&&(owned||keys.alt_owned))))return 0;
  }
  return CallWindowProcA(original_proc,window,message,w,l);
 }
@@ -63,12 +64,19 @@ static BOOL CALLBACK find_window(HWND window,LPARAM unused) {
 static DWORD WINAPI initialise(void *unused) {
  (void)unused;HMODULE module=0;for(int i=0;i<1800&&!module;i++){module=GetModuleHandleA("samp.dll");if(!module)Sleep(100);}
  if(!module||!verified_samp(module))return 0;samp=(uintptr_t)module;
+ UINT configured=GetPrivateProfileIntW(L"keys",L"Menu",'M',ini);
+ if(configured=='M'||configured=='J'||configured=='K')menu_key=configured;
+ configured=GetPrivateProfileIntW(L"keys",L"Interact",VK_MENU,ini);
+ if(configured==VK_MENU||configured=='E'||configured=='U')interact_key=configured;
  for(;;){if(!IsWindow(game_window)){game_window=0;EnumWindows(find_window,0);if(game_window){original_proc=(WNDPROC)GetWindowLongPtrA(game_window,GWLP_WNDPROC);if(!original_proc){game_window=0;continue;}SetLastError(0);WNDPROC previous=(WNDPROC)SetWindowLongPtrA(game_window,GWLP_WNDPROC,(LONG_PTR)window_proc);if(previous)original_proc=previous;else game_window=0;}}Sleep(1000);}
 }
 // Pure-policy exports exercised on Windows without GTA or the SAMP client.
 static ZS_KeyState test_keys;
 __declspec(dllexport) void WINAPI ZS_TestReset(void){test_keys=(ZS_KeyState){0};}
 __declspec(dllexport) int WINAPI ZS_TestKey(int event,int key,int repeat,int active,int is_blocked,int modifiers,uint32_t now){return zs_key_action(&test_keys,event,key,repeat,active,is_blocked,modifiers,now);}
+__declspec(dllexport) int WINAPI ZS_TestRemapped(int event,int key,int repeat,int active,int is_blocked,int modifiers,uint32_t now){
+ return zs_key_action_for(&test_keys,event,key,repeat,active,is_blocked,modifiers,now,'J','E');
+}
 BOOL WINAPI DllMain(HINSTANCE instance,DWORD reason,LPVOID reserved) {
  (void)reserved;if(reason!=DLL_PROCESS_ATTACH)return TRUE;DisableThreadLibraryCalls(instance);
  wchar_t path[MAX_PATH];if(!GetModuleFileNameW(0,path,MAX_PATH))return TRUE;wchar_t *name=wcsrchr(path,L'\\');if(!name||_wcsicmp(name+1,L"gta_sa.exe"))return TRUE;

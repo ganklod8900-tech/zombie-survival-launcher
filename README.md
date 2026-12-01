@@ -1,3 +1,7 @@
+# Обновление v0.14.0
+
+Новый главный экран Windows, полевой планшет на **M**, карта с маршрутами и компактные действия на **Alt**. [Скачать Windows EXE](https://github.com/ganklod8900-tech/zombie-survival-launcher/releases/download/v0.14.0/ZS-Launcher-v0.14.0.exe) · [Что изменилось](RELEASE_NOTES.md).
+
 # Обновление v0.13.0
 
 **M → Living World.** Поселения, общая кампания, вылазки, мигрирующие орды, таланты и редактор хозяина. Нажми **Alt** у входа в вылазку или объекта внутри. [Скачать EXE v0.13.0](https://github.com/ganklod8900-tech/zombie-survival-launcher/releases/download/v0.13.0/ZS-Launcher-v0.13.0.exe) · [Что изменилось](RELEASE_NOTES.md).

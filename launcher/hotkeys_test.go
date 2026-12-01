@@ -63,14 +63,17 @@ func TestHotkeyJournalAndEndpointScope(t *testing.T) {
 	if _, e := os.Stat(filepath.Join(game, "ZS-Keys.asi")); !os.IsNotExist(e) {
 		t.Fatal("partial plugin left installed")
 	}
-	if e := writeHotkeyProfile(context.Background(), game, "127.0.0.1", "7777"); e != nil {
+	if e := writeHotkeyProfile(context.Background(), game, "127.0.0.1", "7777", KeyBindings{Menu: 'J', Interact: 'E'}); e != nil {
 		t.Fatal(e)
 	}
 	got, _ = os.ReadFile(filepath.Join(game, "zs-hotkeys.ini"))
 	if !strings.Contains(string(got), "Hosts=127.0.0.1") || !strings.Contains(string(got), "Port=7777") {
 		t.Fatal("endpoint scope missing")
 	}
-	if e := writeHotkeyProfile(context.Background(), game, "localhost\nHosts=bad", "7777"); e == nil {
+	if !strings.Contains(string(got), "Menu=74\nInteract=69\n") {
+		t.Fatal("selected key bindings missing")
+	}
+	if e := writeHotkeyProfile(context.Background(), game, "localhost\nHosts=bad", "7777", KeyBindings{}); e == nil {
 		t.Fatal("INI injection accepted")
 	}
 }

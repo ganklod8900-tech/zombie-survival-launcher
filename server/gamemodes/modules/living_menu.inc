@@ -73,7 +73,8 @@ stock LivingMenuCards(p,page) {
         case 30:{
             format(title,sizeof title,"CAMPAIGN / CHAPTER %d OF 6",LWStoryPhase<6?LWStoryPhase+1:6);
             TerminalHeader(p,title);
-            TerminalCard(p,0,LWStoryNames[LWStoryPhase],"SHARED PROGRESS FOR THE WHOLE TEAM","lwobjective");
+            TabletObjective(p,sub,sizeof sub);
+            TerminalCard(p,0,LWStoryNames[LWStoryPhase],sub,"track:objective");
             TerminalCard(p,1,"SETTLEMENTS","DEVELOP YOUR HOME","lwpage:24");
             TerminalCard(p,2,"BUNKER RAID","RECOVER INTEL AFTER SEARCHING ALL BOXES","lwraid:3");
             TerminalCard(p,3,"DISTRICTS","SECURE TWO STRONG DISTRICTS","page:19");
@@ -189,7 +190,10 @@ stock LivingMenuCards(p,page) {
             TerminalHeader(p,"RAID INTERACTION");
             new target=InteractionID[p];
             if(target==5)TerminalCard(p,0,"EXIT BUILDING","KEEP YOUR SUPPLIES","lwraidexit");
-            else if(target==0)TerminalCard(p,0,"UNLOCK DOOR","CONSUMES ONE LOCKPICK ON SUCCESS","lwraidunlock");
+            else if(target==0){
+                format(sub,sizeof sub,"COST 1 LOCKPICK / %d HELD",LockpickCount(p));
+                TerminalCard(p,0,"UNLOCK DOOR",sub,"lwraidunlock");
+            }
             else {
                 format(action,sizeof action,"lwraidsearch:%d",target-1);
                 TerminalCard(p,0,"SEARCH CONTAINER","STAY NEARBY / TAKES TIME",action);

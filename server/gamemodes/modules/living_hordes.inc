@@ -1,3 +1,4 @@
+new LWHordeNode[3];
 new const Float:LWHordeNodes[3][3][3]={
     {
         {
@@ -35,7 +36,7 @@ new const Float:LWHordeNodes[3][3][3]={
 }
 ;
 stock bool:HordeRefresh() {
-    new DBResult:r=DB_ExecuteQuery(Database,"SELECT id,state,target,strength,kills,epoch,x,y,z FROM lws_hordes ORDER BY id;");
+    new DBResult:r=DB_ExecuteQuery(Database,"SELECT id,state,target,strength,kills,epoch,x,y,z,node FROM lws_hordes ORDER BY id;");
     if(!r||DB_GetRowCount(r)!=3){
         if(r)DB_FreeResultSet(r);
         return false;
@@ -47,6 +48,7 @@ stock bool:HordeRefresh() {
         LWHordeStrength[h]=DB_GetFieldInt(r,3);
         LWHordeKills[h]=DB_GetFieldInt(r,4);
         LWHordeEpoch[h]=DB_GetFieldInt(r,5);
+        LWHordeNode[h]=DB_GetFieldInt(r,9);
         for(new k;k<3;k++)LWHordePos[h][k]=DB_GetFieldFloat(r,6+k);
         DB_SelectNextRow(r);
     }

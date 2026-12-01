@@ -12,6 +12,7 @@ var smallFont, heroFont uintptr
 var themedButtons = map[uintptr]bool{}
 var themeReady bool
 var mainScale = 1.0
+var playStage int
 
 func px(v int) int { return int(float64(v)*mainScale + 0.5) }
 func fitLauncher() {
@@ -40,7 +41,7 @@ const (
 	colorEdit       = 0x312C24
 	colorText       = 0xEDEEE8
 	colorMuted      = 0xACA99B
-	colorAccent     = 0x8CDCB4
+	colorAccent     = 0x77C5EC
 )
 
 type nativeRect struct{ Left, Top, Right, Bottom int32 }
@@ -131,10 +132,16 @@ func drawThemeScene(h, dc uintptr) {
 		fill(dc, nativeRect{x, 180 - height, x + 19, 184}, cardBrush)
 	}
 	fill(dc, nativeRect{28, 198, 906, 570}, cardBrush)
-	fill(dc, nativeRect{28, 198, 32, 570}, accentBrush)
-	drawLabel(dc, "COOPERATIVE SURVIVAL", nativeRect{40, 22, 650, 43}, colorAccent, smallFont, 0)
-	drawLabel(dc, "01 / РЕЖИМ ИГРЫ", nativeRect{55, 201, 600, 220}, colorMuted, smallFont, 0)
-	drawLabel(dc, "02 / ПОДГОТОВКА И ЗАПУСК", nativeRect{55, 583, 650, 606}, colorMuted, smallFont, 0)
+	fill(dc, nativeRect{28, 198, 906, 201}, accentBrush)
+	for i := 0; i < 3; i++ {
+		x := int32(55 + i*276)
+		bar := cardBrush
+		if playStage > i {
+			bar = accentBrush
+		}
+		fill(dc, nativeRect{x, 606, x + 268, 610}, bar)
+	}
+	drawLabel(dc, "САН-АНДРЕАС  /  КАРАНТИННАЯ ЗОНА", nativeRect{40, 22, 650, 43}, colorAccent, smallFont, 0)
 	drawLabel(dc, "v"+launcherVersion+"  ·  WINDOWS", nativeRect{690, 24, 900, 45}, colorMuted, smallFont, 2)
 }
 func drawThemedButton(d *drawInfo) {

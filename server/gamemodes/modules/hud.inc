@@ -30,85 +30,141 @@ stock HudDestroy(playerid) {
     HUDReady[playerid]=false;
     return 1;
 }
+new HudPreference[MAX_PLAYERS];
+new bool:HudRussian[MAX_PLAYERS];
+stock HudLoadPreference(p) {
+    new q[144];
+    HudPreference[p]=0;
+    HudRussian[p]=false;
+    format(q,sizeof q,"SELECT hud_mode,russian FROM lws_ui_preferences WHERE account_id=%d;",Account[p]);
+    new DBResult:r=DB_ExecuteQuery(Database,q);
+    if(!r) {FailClosed("HUD preference");return 0;}
+    if(DB_GetRowCount(r)) {
+        HudPreference[p]=DB_GetFieldInt(r,0);
+        HudRussian[p]=DB_GetFieldInt(r,1)!=0;
+    }
+    DB_FreeResultSet(r);
+    return 1;
+}
+stock HudSetPreference(p,mode) {
+    if(mode<0 || mode>2 || !Healthy || !Auth[p]) return 0;
+    new q[180];
+    format(q,sizeof q,"INSERT INTO lws_ui_preferences VALUES(%d,%d,0) ON CONFLICT(account_id) DO UPDATE SET hud_mode=excluded.hud_mode;",Account[p],mode);
+    if(!SQL(q)) return 0;
+    HudPreference[p]=mode;
+    HudDestroy(p);
+    HudCreate(p);
+    return 1;
+}
+stock HudSetRussian(p,bool:enabled) {
+    if(!Healthy || !Auth[p]) return 0;
+    new q[180];
+    format(q,sizeof q,"INSERT INTO lws_ui_preferences VALUES(%d,0,%d) ON CONFLICT(account_id) DO UPDATE SET russian=excluded.russian;",Account[p],_:enabled);
+    if(!SQL(q)) return 0;
+    HudRussian[p]=enabled;
+    return 1;
+}
+stock Float:HudScale(p) {
+    return HudPreference[p]==1 ? 1.19 : 1.0;
+}
+stock PlayerText:HudStatusLabel(p,Float:x,Float:y,const text[],Float:size=0.19) {
+    new Float:scale=HudScale(p);
+    new PlayerText:t=HudLabel(p,628.0-x*scale,y,text,size*scale,true);
+    PlayerTextDrawLetterSize(p,t,size*scale,0.95*scale);
+    return t;
+}
 stock HudCreate(playerid) {
     if(HUDReady[playerid]) return 1;
-    SurvivalHUD[playerid][0]=HudSprite(playerid,438.0,330.0,190.0,104.0,0x111B25D9);
-    SurvivalHUD[playerid][1]=HudSprite(playerid,438.0,330.0,2.0,104.0,0xB5E6ACFF);
-    SurvivalHUD[playerid][2]=HudLabel(playerid,448.0,336.0,"SURVIVOR",0.21);
-    new const labels[3][]={
-        "FOOD","WATER","INFECTION"
-    }
-    ;
-    new colours[3]={
-        0xB5E6ACFF,0x75C6F2FF,0xDDAB66FF
-    }
-    ;
+    new Float:scale=HudScale(playerid);
+    SurvivalHUD[playerid][0]=HudSprite(playerid,628.0-182.0*scale,324.0,182.0*scale,23.0,0x111B25DD);
+    SurvivalHUD[playerid][1]=HudSprite(playerid,628.0-182.0*scale,324.0,2.0,23.0,0xE7B870FF);
+    SurvivalHUD[playerid][2]=HudStatusLabel(playerid,9.0,328.0,"SURVIVOR");
     for(new row;row<3;row++) {
         new i=3+row*4;
-        new Float:y=354.0+float(row)*18.0;
-        SurvivalHUD[playerid][i]=HudLabel(playerid,448.0,y,labels[row],0.16);
-        SurvivalHUD[playerid][i+1]=HudLabel(playerid,618.0,y,"100",0.17,true);
-        SurvivalHUD[playerid][i+2]=HudSprite(playerid,511.0,y+10.0,96.0,3.0,0x39444BFF);
-        SurvivalHUD[playerid][i+3]=HudSprite(playerid,511.0,y+10.0,96.0,3.0,colours[row]);
+        new Float:y=352.0+float(row)*18.0;
+        SurvivalHUD[playerid][i]=HudStatusLabel(playerid,104.0,y," ",0.16);
+        SurvivalHUD[playerid][i+1]=HudStatusLabel(playerid,8.0,y,"100",0.18);
+        SurvivalHUD[playerid][i+2]=HudSprite(playerid,628.0-96.0*scale,y+12.0,88.0*scale,3.0,0x39444BFF);
+        SurvivalHUD[playerid][i+3]=HudSprite(playerid,628.0-96.0*scale,y+12.0,88.0*scale,3.0,0xE7B870FF);
     }
-    SurvivalHUD[playerid][15]=HudLabel(playerid,448.0,414.0,"NO WOUNDS  M: MENU",0.16);
-    SurvivalHUD[playerid][16]=HudLabel(playerid,448.0,311.0," ",0.18);
-    SurvivalHUD[playerid][17]=HudLabel(playerid,448.0,294.0,"ALT - INTERACT",0.18);
+    SurvivalHUD[playerid][15]=HudStatusLabel(playerid,8.0,408.0," ",0.18);
+    SurvivalHUD[playerid][16]=HudStatusLabel(playerid,8.0,307.0," ",0.19);
+    SurvivalHUD[playerid][17]=HudStatusLabel(playerid,8.0,289.0,"ALT - INTERACT",0.19);
     HUDReady[playerid]=true;
-    for(new i;i<HUD_PARTS;i++) PlayerTextDrawShow(playerid,SurvivalHUD[playerid][i]);
+    HudUpdate(playerid);
     return 1;
 }
 stock HudNotice(playerid,const text[],seconds=6) {
     format(HudNoticeText[playerid],64,"%s",text);
     HudNoticeUntil[playerid]=gettime()+seconds;
+    return 1;
 }
 stock HudUpdate(playerid) {
     if(!HUDReady[playerid] || IsTerminalOpen(playerid)) return 0;
     InteractionHint(playerid);
     new title[48],camp=PlayerCamp(playerid),colour=0xE8EEEFFF;
     if(DownUntil[playerid]>gettime()) {
-        format(title,sizeof title,"DOWNED  %d SEC",DownUntil[playerid]-gettime());
+        format(title,sizeof title,"DOWNED   %d SEC",DownUntil[playerid]-gettime());
         colour=0xFF8D83FF;
     }
-    else if(camp>=0) {
-        format(title,sizeof title,"%s - SAFE",CampNames[camp]);
+    else if(camp>=0 && !IsCampProtected(playerid)) {
+        format(title,sizeof title,"CAMP UNDER ATTACK");
+        colour=0xFF8D83FF;
+    }
+    else if(HP[playerid]<30.0) {
+        format(title,sizeof title,"CRITICAL HEALTH");
+        colour=0xFF8D83FF;
+    }
+    else if(IsCampProtected(playerid)) {
+        format(title,sizeof title,"SAFE AREA");
         colour=0xB5E6ACFF;
     }
-    else if(IsCampProtected(playerid)) format(title,sizeof title,"PLAYER REFUGE - SAFE");
-    else format(title,sizeof title,"SURVIVOR - OUTSIDE CAMP");
+    else format(title,sizeof title,"OUTSIDE SAFE AREA");
     PlayerTextDrawSetString(playerid,SurvivalHUD[playerid][2],title);
     PlayerTextDrawColour(playerid,SurvivalHUD[playerid][2],colour);
-    new values[3];
+    for(new i;i<3;i++) PlayerTextDrawShow(playerid,SurvivalHUD[playerid][i]);
+
+    new values[3],visibleRow;
     values[0]=HudPercent(Hunger[playerid]);
     values[1]=HudPercent(Thirst[playerid]);
     values[2]=HudPercent(Infection[playerid]);
+    new const labels[][]={"FOOD","WATER","INFECTION"};
     for(new row;row<3;row++) {
         new i=3+row*4;
-        new value[8];
-        format(value,sizeof value,"%d",values[row]);
-        PlayerTextDrawSetString(playerid,SurvivalHUD[playerid][i+1],value);
-        if(values[row]==0) PlayerTextDrawHide(playerid,SurvivalHUD[playerid][i+3]);
-        else {
-            PlayerTextDrawTextSize(playerid,SurvivalHUD[playerid][i+3],96.0*float(values[row])/100.0,3.0);
-            PlayerTextDrawShow(playerid,SurvivalHUD[playerid][i+3]);
+        new bool:visible=HudPreference[playerid]==2 || (row==2 ? values[row]>0 : values[row]<=35);
+        if(!visible) {
+            for(new part;part<4;part++) PlayerTextDrawHide(playerid,SurvivalHUD[playerid][i+part]);
+            continue;
         }
+        new Float:y=352.0+float(visibleRow++)*18.0,Float:scale=HudScale(playerid);
+        new value[10];
+        format(value,sizeof value,"%d%%",values[row]);
+        PlayerTextDrawSetString(playerid,SurvivalHUD[playerid][i],labels[row]);
+        PlayerTextDrawSetString(playerid,SurvivalHUD[playerid][i+1],value);
+        new warning=(row==2 ? values[row]>=45 : values[row]<=15) ? 0xFF8D83FF : 0xE7B870FF;
+        PlayerTextDrawSetPos(playerid,SurvivalHUD[playerid][i],628.0-104.0*scale,y);
+        PlayerTextDrawSetPos(playerid,SurvivalHUD[playerid][i+1],628.0-8.0*scale,y);
+        for(new part=2;part<4;part++) PlayerTextDrawSetPos(playerid,SurvivalHUD[playerid][i+part],628.0-96.0*scale,y+12.0);
+        PlayerTextDrawColour(playerid,SurvivalHUD[playerid][i+3],warning);
+        PlayerTextDrawTextSize(playerid,SurvivalHUD[playerid][i+3],88.0*scale*float(values[row])/100.0,3.0);
+        for(new part;part<3;part++) PlayerTextDrawShow(playerid,SurvivalHUD[playerid][i+part]);
+        if(values[row]) PlayerTextDrawShow(playerid,SurvivalHUD[playerid][i+3]);
+        else PlayerTextDrawHide(playerid,SurvivalHUD[playerid][i+3]);
     }
     new flags[48];
-    if(DownUntil[playerid]>gettime()) {
-        if(DownUntil[playerid]-gettime()<=75) format(flags,sizeof flags,"/AID OR /GIVEUP TO RESPAWN");
-        else format(flags,sizeof flags,"WAIT FOR A TEAMMATE");
-    }
-    else if(Bleeding[playerid] && Fracture[playerid]) format(flags,sizeof flags,"BLEEDING  -  FRACTURE");
-    else if(Bleeding[playerid]) format(flags,sizeof flags,"BLEEDING  /USE BANDAGE");
-    else if(Fracture[playerid]) format(flags,sizeof flags,"FRACTURE  /USE SPLINT");
-    else format(flags,sizeof flags,"NO WOUNDS  M: MENU");
-    PlayerTextDrawSetString(playerid,SurvivalHUD[playerid][15],flags);
-    PlayerTextDrawColour(playerid,SurvivalHUD[playerid][15],Bleeding[playerid] || Fracture[playerid] || DownUntil[playerid] ? 0xFF8D83FF:0xC8D4DCFF);
+    if(DownUntil[playerid]>gettime()) format(flags,sizeof flags,"TEAMMATE CAN REVIVE YOU");
+    else if(Bleeding[playerid] && Fracture[playerid]) format(flags,sizeof flags,"BLEEDING   /   FRACTURE");
+    else if(Bleeding[playerid]) format(flags,sizeof flags,"BLEEDING  /  USE BANDAGE");
+    else if(Fracture[playerid]) format(flags,sizeof flags,"FRACTURE  /  USE SPLINT");
+    if(flags[0]) {
+        PlayerTextDrawSetString(playerid,SurvivalHUD[playerid][15],flags);
+        PlayerTextDrawColour(playerid,SurvivalHUD[playerid][15],0xFF8D83FF);
+        PlayerTextDrawShow(playerid,SurvivalHUD[playerid][15]);
+    } else PlayerTextDrawHide(playerid,SurvivalHUD[playerid][15]);
     if(HudNoticeUntil[playerid]>gettime()) {
         PlayerTextDrawSetString(playerid,SurvivalHUD[playerid][16],HudNoticeText[playerid]);
         PlayerTextDrawShow(playerid,SurvivalHUD[playerid][16]);
-    }
-    else PlayerTextDrawHide(playerid,SurvivalHUD[playerid][16]);
+    } else PlayerTextDrawHide(playerid,SurvivalHUD[playerid][16]);
     return 1;
 }
 stock ShowSurvivalHelp(playerid) {
