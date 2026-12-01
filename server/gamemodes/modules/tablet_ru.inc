@@ -10,6 +10,15 @@ stock OpenRussianTablet(p) {
     return ShowPlayerDialog(p,RU_TABLET_HOME,DIALOG_STYLE_LIST,RuTitle,RuHome,RuOpen,RuClose);
 }
 
+stock SetInterfaceMode(p,bool:graphics) {
+    if(RichInterface[p]==graphics) return 1;
+    TerminalClose(p);
+    HudDestroy(p);
+    RichInterface[p]=graphics;
+    if(Auth[p] && Spawned[p]) HudCreate(p);
+    return 1;
+}
+
 stock TabletOpen(p) {
     return TerminalShow(p);
 }

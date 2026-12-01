@@ -85,6 +85,15 @@ stock TabletPin(p,Float:x,Float:y,colour,const action[]) {
 
 stock TabletMap(p) {
     TerminalHeader(p,"Тактическая карта · выбери метку");
+    if(!RichInterface[p]) {
+        TerminalCard(p,0,"Отметить цель","Маршрут к текущей цели кампании","track:objective");
+        TerminalCard(p,1,"Экспедиции","Точки с припасами","page:5");
+        TerminalCard(p,2,"Лагеря","Выбери безопасное место","page:16");
+        TerminalCard(p,3,"Мои машины","Найти машину через гараж","page:4");
+        TerminalCard(p,4,"Орды","Последние позиции и предупреждения","lwpage:38");
+        TerminalCard(p,5,"Вылазки","Выбери здание и поставь метку","lwpage:31");
+        return 1;
+    }
     TerminalDraw[p][56]=HudSprite(p,53.0,122.0,258.0,218.0,0x16232EFF);
     TerminalDraw[p][57]=HudLabel(p,60.0,324.0,"Лагеря · вылазки · орды · машины",0.16);
     // Grid, reference labels and the north arrow are independent of the pins.
@@ -148,6 +157,7 @@ stock TabletMap(p) {
     TerminalCard(p,3,"Мои машины","Гараж, карта и восстановление","page:4");
     TerminalCard(p,4,"Активность орд","Группы и предупреждения","lwpage:38");
     TerminalCard(p,5,"Вылазки","Выбрать здание","lwpage:31");
+    return 1;
 }
 
 stock bool:TabletAction(p,const action[]) {
@@ -191,8 +201,9 @@ stock bool:TabletAction(p,const action[]) {
         }
         return true;
     }
-    if(!strcmp(action,"hud-russian")) {
-        if(HudSetRussian(p,true)) OpenRussianTablet(p);
+    if(!strcmp(action,"interface-list")) {
+        SetInterfaceMode(p,false);
+        TerminalShow(p,TABLET_PREF_PAGE);
         return true;
     }
     if(!strfind(action,"hud-pref:")) {

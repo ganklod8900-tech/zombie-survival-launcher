@@ -76,6 +76,15 @@ stock Float:HudScale(p) {
 }
 stock PlayerText:HudStatusLabel(p,Float:x,Float:y,const text[],Float:size=0.19) {
     new Float:scale=HudScale(p);
+    if(!RichInterface[p]) {
+        new PlayerText:digit=CreatePlayerTextDraw(p,628.0-x*scale,y," ");
+        PlayerTextDrawFont(p,digit,TEXT_DRAW_FONT:2);
+        PlayerTextDrawLetterSize(p,digit,0.21*scale,0.95*scale);
+        PlayerTextDrawAlignment(p,digit,TEXT_DRAW_ALIGN:3);
+        PlayerTextDrawColour(p,digit,0xFFFFFFFF);
+        PlayerTextDrawSetOutline(p,digit,1);
+        return digit;
+    }
     new PlayerText:t=HudLabel(p,628.0-x*scale,y,text,size*scale,true);
     PlayerTextDrawLetterSize(p,t,size*scale,0.95*scale);
     return t;
@@ -102,12 +111,40 @@ stock HudCreate(playerid) {
     return 1;
 }
 stock HudNotice(playerid,const text[],seconds=6) {
+    if(!RichInterface[playerid] && Auth[playerid] && Spawned[playerid] && !IsPlayerNPC(playerid) &&
+        (strcmp(HudNoticeText[playerid],text) || HudNoticeUntil[playerid]<=gettime()))
+        RussianChat(playerid,COLOR,text);
     format(HudNoticeText[playerid],160,"%s",text);
     HudNoticeUntil[playerid]=gettime()+seconds;
     return 1;
 }
+stock HudUpdateCompact(p) {
+    new values[3];
+    values[0]=HudPercent(Hunger[p]);values[1]=HudPercent(Thirst[p]);values[2]=HudPercent(Infection[p]);
+    new const colours[3]={0xE7B870FF,0x6DC8F4FF,0xB78FE3FF};
+    new Float:scale=HudScale(p);
+    for(new row;row<3;row++) {
+        new i=3+row*4;
+        new bool:visible=HudPreference[p]==2 || (row==2 ? values[row]>0 : values[row]<=35);
+        if(!visible) {
+            for(new part=1;part<4;part++) PlayerTextDrawHide(p,SurvivalHUD[p][i+part]);
+            continue;
+        }
+        new value[10];
+        format(value,sizeof value,"%d%%",values[row]);
+        PlayerTextDrawSetString(p,SurvivalHUD[p][i+1],value);
+        PlayerTextDrawColour(p,SurvivalHUD[p][i+3],colours[row]);
+        PlayerTextDrawTextSize(p,SurvivalHUD[p][i+3],88.0*scale*float(values[row])/100.0,3.0);
+        PlayerTextDrawShow(p,SurvivalHUD[p][i+1]);
+        PlayerTextDrawShow(p,SurvivalHUD[p][i+2]);
+        if(values[row]) PlayerTextDrawShow(p,SurvivalHUD[p][i+3]);
+        else PlayerTextDrawHide(p,SurvivalHUD[p][i+3]);
+    }
+    return 1;
+}
 stock HudUpdate(playerid) {
     if(!HUDReady[playerid] || IsTerminalOpen(playerid)) return 0;
+    if(!RichInterface[playerid]) return HudUpdateCompact(playerid);
     InteractionHint(playerid);
     new title[224],camp=PlayerCamp(playerid),colour=0xE8EEEFFF;
     if(DownUntil[playerid]>gettime()) {

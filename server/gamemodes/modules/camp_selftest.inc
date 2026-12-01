@@ -49,6 +49,30 @@ stock CampSelfTest() {
     Infection[p]=40.0;
     Test(CampTreatment(p) && Cash[p]==450 && HP[p]==100.0 && !Bleeding[p] && !Fracture[p] && Infection[p]==40.0,"camp medic commits fee and wounds but preserves infection");
     Test(!CampTreatment(p) && Cash[p]==450,"full-health medic cannot charge twice");
+    // Exercise the live default without any injected client renderer.
+    Test(HudCreate(p) && !RichInterface[p],"player starts with the compatible HUD");
+    Hunger[p]=25.0;
+    HudUpdate(p);
+    new simple[24];
+    PlayerTextDrawGetString(p,SurvivalHUD[p][4],simple,sizeof simple);
+    Test(!strcmp(simple,"25%") && IsPlayerTextDrawVisible(p,SurvivalHUD[p][4]) &&
+        !IsPlayerTextDrawVisible(p,SurvivalHUD[p][0]),"compatible HUD sends native numbers with no empty banner");
+    Test(TabletOpen(p) && GetPlayerDialogID(p)==TERMINAL_LIST && TerminalListCount[p]==15,"default tablet opens the real native dialog");
+    new DIALOG_STYLE:style,heading[128],body[4096],accept[40],back[40];
+    Test(GetPlayerDialogData(p,style,heading,sizeof heading,body,sizeof body,accept,sizeof accept,back,sizeof back) &&
+        style==DIALOG_STYLE_TABLIST_HEADERS && heading[0]==0xC5 && body[0]==0xD0 &&
+        !IsValidPlayerTextDraw(p,TerminalDraw[p][0]),"Cyrillic table reaches the dialog without building a blank panel");
+    TerminalListResponse(p,TERMINAL_LIST,true,0);
+    Test(TerminalPage[p]==1 && TerminalListCount[p]==13,"default backpack opens with populated actions");
+    TerminalListResponse(p,TERMINAL_LIST,true,0);
+    Test(TerminalPage[p]==10 && TerminalListCount[p]>1,"default inventory can open item actions");
+    TerminalListResponse(p,TERMINAL_LIST,false,-1);
+    Test(!TerminalOpen[p],"closing the native dialog returns to gameplay");
+    NPC_SetPos(p,CampPos[0][0]+7.0,CampPos[0][1]-6.0,CampPos[0][2]);
+    Test(InteractionOpen(p) && GetPlayerDialogID(p)==TERMINAL_LIST && TerminalPage[p]==22 && TerminalListCount[p]>1,
+        "Alt opens a populated native interaction dialog");
+    TerminalClose(p);
+    SetInterfaceMode(p,true);
     Test(HudCreate(p) && IsValidPlayerTextDraw(p,SurvivalHUD[p][0]),"compact player HUD created through actual natives");
     Hunger[p]=80.0;
     HudUpdate(p);

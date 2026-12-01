@@ -29,6 +29,10 @@ stock Message(playerid,bool:ok) {
 }
 public OnPlayerCommandText(playerid,cmdtext[]) {
     if(!Healthy || !Auth[playerid] || !Spawned[playerid]) return 1;
+    if(!strcmp(cmdtext,"/uimenu",true)) {
+        SetInterfaceMode(playerid,false);
+        return TabletOpen(playerid);
+    }
     new now=GetTickCount();
     if(!strcmp(cmdtext,"/menu",true) || !strcmp(cmdtext,"/interact",true)) {
         if(MenuRequestAt[playerid] && now-MenuRequestAt[playerid]<200) return 1;

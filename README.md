@@ -1,3 +1,7 @@
+# Обновление v0.14.2
+
+Исправлены пустые меню. **M** открывает русский планшет, **Alt** — список действий рядом. [Скачать новый EXE](https://github.com/ganklod8900-tech/zombie-survival-launcher/releases/download/v0.14.2/ZS-Launcher-v0.14.2.exe).
+
 # Обновление v0.14.1
 
 Планшет, HUD и меню действий переведены на русский. [Скачать EXE для Windows](https://github.com/ganklod8900-tech/zombie-survival-launcher/releases/download/v0.14.1/ZS-Launcher-v0.14.1.exe).
