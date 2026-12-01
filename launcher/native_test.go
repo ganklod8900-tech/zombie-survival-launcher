@@ -227,6 +227,20 @@ func TestNativeRealServer(t *testing.T) {
 	root := nativeFixture(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
+	terrainDir := filepath.Join(root, "scriptfiles", "zs_terrain")
+	if e := os.MkdirAll(terrainDir, 0700); e != nil {
+		t.Fatal(e)
+	}
+	for i := 0; i < 36; i++ {
+		name := fmt.Sprintf("%02d.bin", i)
+		data, e := os.ReadFile(filepath.Join("..", "server", "scriptfiles", "zs_terrain", name))
+		if e != nil {
+			t.Fatal(e)
+		}
+		if e = os.WriteFile(filepath.Join(terrainDir, name), data, 0600); e != nil {
+			t.Fatal(e)
+		}
+	}
 	b, e := os.ReadFile(filepath.Join("..", "server", "config.json"))
 	if e != nil {
 		t.Fatal(e)

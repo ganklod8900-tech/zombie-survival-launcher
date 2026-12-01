@@ -35,3 +35,8 @@ server/tests/last_server_test.txt
 zs-launcher.session
 zs-launcher.stop
 zs-launcher.stopped
+
+# Generated, hash-verified terrain chunks (tools/prepare_terrain.py)
+server/scriptfiles/zs_terrain/
+
+*.blend1

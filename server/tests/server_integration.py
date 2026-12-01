@@ -15,6 +15,7 @@ with tempfile.TemporaryDirectory(prefix='zs-integration-',dir=a.temp_parent) as 
     server=Path(temp)
     shutil.copytree(a.runtime,server,dirs_exist_ok=True,ignore=shutil.ignore_patterns('scriptfiles','logs','qawno','log.txt','core','core.*'))
     (server/'scriptfiles').mkdir()
+    shutil.copytree(ROOT/'scriptfiles/zs_terrain',server/'scriptfiles/zs_terrain')
     (server/'gamemodes').mkdir(exist_ok=True)
     shutil.copy2(ROOT/'gamemodes/zs.amx',server/'gamemodes/zs.amx')
     cfg=json.loads((ROOT/'config.json').read_text());cfg['network']['port']=17777
@@ -154,7 +155,7 @@ with tempfile.TemporaryDirectory(prefix='zs-integration-',dir=a.temp_parent) as 
                 n=rules[offset];offset+=1;value=rules[offset:offset+n].decode();offset+=n;values[key]=value
             assert values['coop_human_limit']=='10' and values['coop_humans']=='0',values
             assert '0.3.7' in values['allowed_clients'],values
-            assert values['coop_version']=='0.10.0' and values['coop_state']=='ready',values
+            assert values['coop_version']=='0.11.0' and values['coop_state']=='ready',values
             if not use_eof:proc.stdin.write('stop\n');proc.stdin.flush()
             proc.stdin.close();proc.wait(timeout=30)
             assert proc.returncode==0,proc.returncode

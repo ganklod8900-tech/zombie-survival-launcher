@@ -20,6 +20,7 @@ var hostManager HostController
 var lastCode = "idle"
 
 const (
+	modelToggleID   = 138
 	quickHostID     = 122
 	accountID       = 123
 	resetTokenID    = 124
@@ -100,7 +101,12 @@ func openPanel() {
 	credentialsField = ctl("EDIT", "", 0x00A00844, 20, 501, 840, 92, 0)
 	hostStatusField = ctl("EDIT", "", 0x00800844, 20, 610, 840, 65, 0)
 	refreshHostLabel()
-	lab("Добавление игроков, сброс токена и восстановление — при остановленном сервере.", 694)
+	ctl("STATIC", "Модели и освещение: исходные файлы сохранены.", 0, 20, 694, 560, 26, 0)
+	modelLabel := "Вернуть вид GTA"
+	if preferences.ClassicModels {
+		modelLabel = "Включить вид зомби"
+	}
+	btn(modelLabel, 600, 689, 260, modelToggleID)
 	user32.NewProc("ShowWindow").Call(panel, 1)
 }
 func refreshHostLabel() {
@@ -157,6 +163,27 @@ func panelSettings() error {
 }
 func panelCommand(id int) bool {
 	switch id {
+	case modelToggleID:
+		if gameProcessRunning() {
+			errorBox(fmt.Errorf("Закрой GTA перед заменой моделей"))
+			return true
+		}
+		s := settings()
+		restore := !s.ClassicModels
+		startTask("Меняю модели…", func() (string, string, error) {
+			if e := updateSurvivalModels(rootContext, s.Game, restore); e != nil {
+				return "", "", e
+			}
+			if e := updateSurvivalAtmosphere(s.Game, restore); e != nil {
+				return "", "", e
+			}
+			s.ClassicModels = restore
+			if e := saveSettings(stateFile, s); e != nil {
+				return "", "", e
+			}
+			preferences = s
+			return "Модели изменены. Переоткрой настройки для обратного переключения.", "", nil
+		})
 	case panelID:
 		openPanel()
 	case quickHostID:

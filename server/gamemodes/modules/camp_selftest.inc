@@ -24,8 +24,8 @@ stock CampSelfTest() {
     Test(CampAt(0.0,0.0,20.0)<0 && CampAt(CampPos[0][0],CampPos[0][1],CampPos[0][2]+20.0)<0,"camp protection has spatial and height limits");
     new bool:spawnSafe=true;
     for(new c;c<CAMP_COUNT;c++) for(new attempt;attempt<100;attempt++) {
-        new Float:x,Float:y;
-        if(InfectedSpawnPoint(CampPos[c][0],CampPos[c][1],CampPos[c][2],x,y) && CampAt(x,y,CampPos[c][2],75.0)>=0) spawnSafe=false;
+        new Float:x,Float:y,Float:ground;
+        if(InfectedSpawnPoint(CampPos[c][0],CampPos[c][1],CampPos[c][2],x,y,ground) && CampPerimeter(x,y)>=0) spawnSafe=false;
     }
     Test(spawnSafe,"infected spawn selection excludes every camp perimeter");
     Test(HudPercent(-5.0)==0 && HudPercent(45.1)==45 && HudPercent(140.0)==100,"HUD percentages clamp safely");
@@ -80,6 +80,26 @@ stock CampSelfTest() {
     HudNoticeUntil[p]=gettime()-1;
     HudUpdate(p);
     Test(!IsPlayerTextDrawVisible(p,SurvivalHUD[p][16]),"expired threat notice is removed");
+    new Float:ground,Float:tx,Float:ty,Float:tz;
+    Test(TerrainHeight(2480.0,-1668.0,ground) && floatabs(ground-12.33)<0.02,"one-metre terrain reads known Grove ground");
+    Test(!TerrainHeight(3000.0,0.0,ground),"terrain rejects map boundaries safely");
+    TerrainHeight(1400.0,-1400.0,ground);NPC_SetPos(p,1400.0,-1400.0,ground+2.0);
+    Test(GroundInfected(p),"infected ground correction accepts a small step");NPC_GetPos(p,tx,ty,tz);
+    Test(floatabs(tz-ground-0.9)<0.02,"infected feet are positioned on terrain rather than player height");
+    NPC_SetPos(p,1400.0,-1400.0,ground+15.0);Test(!GroundInfected(p),"airborne infected are rejected rather than left flying");NPC_SetPos(p,1400.0,-1400.0,ground+0.9);
+    Test(TerminalShow(p) && TerminalRows[p]==12 && TerminalOpen[p],"native survivor terminal opens twelve action cards");
+    new PlayerText:card=TerminalDraw[p][6];Test(IsValidPlayerTextDraw(p,card) && IsPlayerTextDrawVisible(p,card),"terminal cards are actual visible player textdraws");
+    Test(!TerminalChoose(p,12) && !TerminalChoose(p,-1),"forged terminal selections are rejected");
+    Test(TerminalChoose(p,0) && TerminalPage[p]==1 && TerminalRows[p]==12,"backpack opens without chat commands");
+    Test(TerminalChoose(p,0) && TerminalPage[p]==10,"backpack item opens contextual actions");
+    TerminalChoose(p,1);new revision=Revision[p];TerminalResponse(p,TERMINAL_INPUT,true,"-1");
+    Test(Revision[p]==revision && !TerminalInputKind[p],"invalid transfer quantity cannot mutate a save");
+    TerminalShow(p);TerminalClose(p);Test(!IsValidPlayerTextDraw(p,card) || !TerminalOpen[p],"terminal closes and releases native UI resources");
+    new bool:allPages=true;
+    for(new page;page<=21;page++) {if(!TerminalShow(p,page) || TerminalRows[p]>12) allPages=false;TerminalClose(p);}
+    Test(allPages,"all terminal sections fit the bounded native interface");
+    TickWasteland(p,true);new sceneCount=WasteCount[p];Test(sceneCount>0 && sceneCount<=WASTE_OBJECTS,"wasteland streams a bounded scene on actual player-object natives");
+    TickWasteland(p);Test(WasteCount[p]==sceneCount,"unchanged world cell does not duplicate objects");ClearWasteland(p);Test(WasteCount[p]==0,"world stream-out cleans its owned objects");
     new PlayerText:old=SurvivalHUD[p][0];
     HudDestroy(p);
     Test(!IsValidPlayerTextDraw(p,old),"HUD resources are destroyed on disconnect");

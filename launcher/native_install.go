@@ -108,14 +108,14 @@ func installGameBundle(root string, bundle []byte) error {
 		if e != nil {
 			return e
 		}
-		if strings.HasPrefix(name, "scriptfiles/") {
+		if strings.HasPrefix(name, "scriptfiles/") && !terrainAssetName(name) {
 			continue
 		}
 		if f.UncompressedSize64 > 8<<20 {
 			return errors.New("Файл комплекта слишком велик")
 		}
 		total += f.UncompressedSize64
-		if total > 64<<20 {
+		if total > 128<<20 {
 			return errors.New("Комплект слишком велик")
 		}
 		r, e := f.Open()
@@ -335,4 +335,17 @@ func versionGreater(a, b string) bool {
 		return ay > by
 	}
 	return az > bz
+}
+
+// Only immutable height chunks may be replaced inside the save directory.
+func terrainAssetName(name string) bool {
+	const prefix = "scriptfiles/zs_terrain/"
+	if !strings.HasPrefix(name, prefix) {
+		return false
+	}
+	tail := strings.TrimPrefix(name, prefix)
+	if len(tail) != 6 || tail[2:] != ".bin" || tail[0] < '0' || tail[0] > '3' || tail[1] < '0' || tail[1] > '9' {
+		return false
+	}
+	return int(tail[0]-'0')*10+int(tail[1]-'0') < 36
 }

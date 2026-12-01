@@ -26,6 +26,10 @@ stock CampAt(Float:x,Float:y,Float:z,Float:radius=55.0) {
     for(new c;c<CAMP_COUNT;c++) if(floatabs(z-CampPos[c][2])<8.0 && (x-CampPos[c][0])*(x-CampPos[c][0])+(y-CampPos[c][1])*(y-CampPos[c][1])<radius*radius) return c;
     return -1;
 }
+stock CampPerimeter(Float:x,Float:y,Float:radius=75.0) {
+    for(new c;c<CAMP_COUNT;c++) if((x-CampPos[c][0])*(x-CampPos[c][0])+(y-CampPos[c][1])*(y-CampPos[c][1])<radius*radius) return c;
+    return -1;
+}
 stock PlayerCamp(playerid) {
     if(!Auth[playerid] || !Spawned[playerid] || GetPlayerInterior(playerid)!=0 || GetPlayerVirtualWorld(playerid)!=0) return -1;
     new Float:x,Float:y,Float:z;

@@ -7,14 +7,20 @@ stock InfectedNear(Float:x,Float:y,Float:z,Float:radius,skip=-1) {
     }
     return count;
 }
-stock bool:InfectedSpawnPoint(Float:x,Float:y,Float:z,&Float:sx,&Float:sy) {
+stock bool:InfectedSpawnPoint(Float:x,Float:y,Float:z,&Float:sx,&Float:sy,&Float:sz) {
     for(new attempt;attempt<16;attempt++) {
         new Float:angle=float(random(360)),Float:distance=65.0+float(random(26));
         sx=x+floatsin(angle,degrees)*distance;
         sy=y+floatcos(angle,degrees)*distance;
-        if(sx>-2950.0 && sx<2950.0 && sy>-2950.0 && sy<2950.0 && CampAt(sx,sy,z,75.0)<0) return true;
+        if(sx>-2950.0 && sx<2950.0 && sy>-2950.0 && sy<2950.0 && TerrainWalkable(sx,sy,sz) && floatabs(sz+0.9-z)<12.0 && CampPerimeter(sx,sy)<0) return true;
     }
     return false;
+}
+stock bool:GroundInfected(npcid) {
+    new Float:x,Float:y,Float:z,Float:ground;
+    if(!NPC_GetPos(npcid,x,y,z) || !TerrainWalkable(x,y,ground) || floatabs(z-ground-0.9)>4.0) return false;
+    NPC_SetPos(npcid,x,y,ground+0.9);
+    return true;
 }
 // All zombies stay within the pinned 40-NPC budget, including noise-driven bursts.
 stock TickHordes() {
@@ -31,8 +37,8 @@ stock TickHordes() {
             new localLimit=Difficulty==0 ? 4:Difficulty==2 ? 8:6;
             new nearby=InfectedNear(x,y,z,110.0);
             for(new i;i<ZCOUNT && burst>0 && alive<ZombieLimit && nearby<localLimit;i++) if(!NPC_IsValid(Zombie[i])) {
-                new Float:sx,Float:sy;
-                if(!InfectedSpawnPoint(x,y,z,sx,sy)) break;
+                new Float:sx,Float:sy,Float:sz;
+                if(!InfectedSpawnPoint(x,y,z,sx,sy,sz)) break;
                 new name[24];
                 format(name,sizeof name,"ZS_Zombie_%d",i);
                 Zombie[i]=NPC_Create(name);
@@ -41,7 +47,7 @@ stock TickHordes() {
                     ZKind[i]=InfectedKind(i);
                     ZScreamAfter[i]=0;
                     NPC_SetSkin(Zombie[i],ZKind[i]==3 ? 264:ZKind[i]==2 ? 230:ZKind[i]==1 ? 68:137);
-                    NPC_SetPos(Zombie[i],sx,sy,z);
+                    NPC_SetPos(Zombie[i],sx,sy,sz+0.9);
                     NPC_SetHealth(Zombie[i],InfectedHP(ZKind[i]));
                     ZCreated[i]=gettime();
                     ZTarget[i]=INVALID_PLAYER_ID;
@@ -61,6 +67,9 @@ stock TickHordes() {
             continue;
         }
         new Float:x,Float:y,Float:z;
+        if(!GroundInfected(n)) {
+            NPC_Destroy(n);Zombie[i]=INVALID_PLAYER_ID;continue;
+        }
         NPC_GetPos(n,x,y,z);
         if(CampAt(x,y,z)>=0 || InfectedNear(x,y,z,25.0,i)>=(Difficulty==0 ? 4:Difficulty==2 ? 8:6)) {
             NPC_Destroy(n);

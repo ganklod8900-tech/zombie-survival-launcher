@@ -37,7 +37,7 @@ func TestSignedReleaseAndAtomicCache(t *testing.T) {
 	old := http.DefaultTransport
 	http.DefaultTransport = server.Client().Transport
 	defer func() { http.DefaultTransport = old }()
-	manifest := Release{1, "1.0.0", server.URL + "/zs-server.zip", hex.EncodeToString(sum[:])}
+	manifest := Release{Schema: 1, Version: "1.0.0", ServerURL: server.URL + "/zs-server.zip", ServerSHA: hex.EncodeToString(sum[:])}
 	raw, _ = json.MarshalIndent(manifest, "", "  ")
 	raw = append(raw, '\n')
 	sig = []byte(base64.StdEncoding.EncodeToString(ed25519.Sign(private, raw)))
@@ -64,7 +64,7 @@ func TestSignedReleaseAndAtomicCache(t *testing.T) {
 func TestReleaseRequiresTrustedKeyAndHTTPS(t *testing.T) {
 	pub, private, _ := ed25519.GenerateKey(rand.Reader)
 	key := base64.StdEncoding.EncodeToString(pub)
-	manifest := Release{1, "1.0.0", "http://example.invalid/zs-server.zip", "0000000000000000000000000000000000000000000000000000000000000000"}
+	manifest := Release{Schema: 1, Version: "1.0.0", ServerURL: "http://example.invalid/zs-server.zip", ServerSHA: "0000000000000000000000000000000000000000000000000000000000000000"}
 	raw, _ := json.Marshal(manifest)
 	sig := []byte(base64.StdEncoding.EncodeToString(ed25519.Sign(private, raw)))
 	if _, e := verifyRelease(raw, sig, key); e == nil {
@@ -72,5 +72,11 @@ func TestReleaseRequiresTrustedKeyAndHTTPS(t *testing.T) {
 	}
 	if _, e := verifyRelease(raw, sig, "bad key"); e == nil {
 		t.Fatal("invalid key accepted")
+	}
+}
+
+func TestMinimumLauncherPreventsIncompatibleTerrainInstall(t *testing.T) {
+	if !launcherMeetsMinimum("0.11.0", "0.11.0") || !launcherMeetsMinimum("0.12.0", "0.11.9") || launcherMeetsMinimum("0.10.0", "0.11.0") || launcherMeetsMinimum("0.11.0", "broken") {
+		t.Fatal("minimum launcher comparison")
 	}
 }

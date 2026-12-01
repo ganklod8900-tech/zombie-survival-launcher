@@ -32,6 +32,7 @@ public OnPlayerCommandText(playerid,cmdtext[]) {
     new now=GetTickCount();
     if(CommandAt[playerid] && now-CommandAt[playerid]<200) return 1;
     CommandAt[playerid]=now;
+    if(!strcmp(cmdtext,"/menu",true)) {TerminalShow(playerid);return 1;}
     new index,cmd[32],a[32],b[32],c[32];
     Token(cmdtext,index,cmd,sizeof cmd);
     Token(cmdtext,index,a,sizeof a);

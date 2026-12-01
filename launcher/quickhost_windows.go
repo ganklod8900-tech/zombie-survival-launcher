@@ -44,7 +44,21 @@ func preparePlayClient(ctx context.Context, s Settings) error {
 	if gameProcessRunning() {
 		return fmt.Errorf("Закрой GTA перед установкой или восстановлением клиента, затем нажми «Играть»")
 	}
-	return ensureNativeClient(ctx, s, os.Getenv("LOCALAPPDATA"), cacheRoot(s, appDir), func(m string) { post(result{Text: m}) })
+	if e := ensureNativeClient(ctx, s, os.Getenv("LOCALAPPDATA"), cacheRoot(s, appDir), func(m string) { post(result{Text: m}) }); e != nil {
+		return e
+	}
+	if !s.ClassicModels {
+		post(result{Text: "Устанавливаю модели заражённых. Исходные модели сохраняются…"})
+		if e := updateSurvivalModels(ctx, s.Game, false); e != nil {
+			return e
+		}
+	}
+	if !s.ClassicModels {
+		if e := updateSurvivalAtmosphere(s.Game, false); e != nil {
+			return e
+		}
+	}
+	return nil
 }
 func quickHost() { playSelected(true) }
 func playSelected(own bool) {

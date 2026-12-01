@@ -1,6 +1,6 @@
 // A persisted 15-minute weather cycle makes rain collectors useful on a private server.
 new ClimateStep,ClimateDue;
-new const ClimateWeather[4]={10,9,8,10};
+new const ClimateWeather[4]={9,19,8,9};
 stock bool:LoadClimate() {
     if(!SQL("INSERT OR IGNORE INTO world_state(key,value) VALUES('climate_step','0'),('climate_due','0');")) return false;
     ClimateStep=Scalar("SELECT CAST(value AS INTEGER) FROM world_state WHERE key='climate_step';");ClimateDue=Scalar("SELECT CAST(value AS INTEGER) FROM world_state WHERE key='climate_due';");

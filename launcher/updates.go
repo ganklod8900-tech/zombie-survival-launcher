@@ -13,15 +13,17 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
 
 type Release struct {
-	Schema    int    `json:"schema"`
-	Version   string `json:"version"`
-	ServerURL string `json:"server_url"`
-	ServerSHA string `json:"server_sha256"`
+	MinimumLauncher string `json:"minimum_launcher,omitempty"`
+	Schema          int    `json:"schema"`
+	Version         string `json:"version"`
+	ServerURL       string `json:"server_url"`
+	ServerSHA       string `json:"server_sha256"`
 }
 type UpdateSource struct {
 	URL       string `json:"updates_url"`
@@ -62,7 +64,30 @@ func verifyRelease(raw, sig []byte, key string) (Release, error) {
 	if out.Schema != 1 || !regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`).MatchString(out.Version) || e != nil || len(h) != 32 || out.ServerSHA != strings.ToLower(out.ServerSHA) || !strings.HasPrefix(out.ServerURL, "https://") {
 		return out, errors.New("Некорректный формат обновления")
 	}
+	if out.MinimumLauncher != "" && !launcherMeetsMinimum(launcherVersion, out.MinimumLauncher) {
+		return out, fmt.Errorf("Для этого пакета нужен лаунчер %s или новее. Скачай новый EXE из Releases", out.MinimumLauncher)
+	}
 	return out, nil
+}
+func launcherMeetsMinimum(have, want string) bool {
+	if !regexp.MustCompile(`^\d{1,6}\.\d{1,6}\.\d{1,6}$`).MatchString(want) {
+		return false
+	}
+	a, b := strings.Split(have, "."), strings.Split(want, ".")
+	if len(a) != 3 {
+		return false
+	}
+	for i := 0; i < 3; i++ {
+		x, e := strconv.Atoi(a[i])
+		y, f := strconv.Atoi(b[i])
+		if e != nil || f != nil {
+			return false
+		}
+		if x != y {
+			return x > y
+		}
+	}
+	return true
 }
 func fetchSmall(ctx context.Context, url string, limit int64) ([]byte, error) {
 	if !strings.HasPrefix(url, "https://") {

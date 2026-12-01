@@ -19,6 +19,8 @@ if json.loads((server/'config.json').read_text()).get('password'):p.error('publi
 tracked=subprocess.check_output(['git','ls-files','server'],cwd=ROOT,text=True).splitlines()
 files=[ROOT/name for name in tracked if not name.endswith('.zip')]
 files += [server/'gamemodes/zs.amx',server/'tests/last_server_test.txt']
+files += list((server/'scriptfiles/zs_terrain').glob('*.bin'))
+if len(list((server/'scriptfiles/zs_terrain').glob('*.bin')))!=36:raise RuntimeError('Run tools/prepare_terrain.py first')
 with zipfile.ZipFile(launcher/'assets/server.zip','w',zipfile.ZIP_DEFLATED) as z:
     for f in sorted(set(files)):
         name=f.name.lower()
@@ -38,7 +40,7 @@ with zipfile.ZipFile(out/'ZS-Launcher-Windows.zip','w',zipfile.ZIP_DEFLATED) as 
     z.write(out/'ZS-Launcher.exe','ZS-Launcher/ZS-Launcher.exe')
     z.write(out/'ZS-Publish.exe','ZS-Launcher/tools/ZS-Publish.exe')
     for f in sorted(launcher.rglob('*')):
-        if f.is_file() and (f.suffix=='.go' or f.name in ('go.mod','go.sum','server.json','THIRD_PARTY_NOTICES.md','THIRD_PARTY_LICENSES.txt') or f in (launcher/'assets/server.zip',launcher/'assets/schema.sql',launcher/'assets/client-files.json')):
+        if f.is_file() and (f.parent==launcher/'assets/infected' or f.suffix=='.go' or f.name in ('go.mod','go.sum','server.json','THIRD_PARTY_NOTICES.md','THIRD_PARTY_LICENSES.txt') or f in (launcher/'assets/server.zip',launcher/'assets/schema.sql',launcher/'assets/client-files.json')):
             z.write(f,'ZS-Launcher/source/'+f.relative_to(launcher).as_posix())
 (out/'SHA256SUMS.txt').write_text(''.join(hashlib.sha256(f.read_bytes()).hexdigest()+'  '+f.name+'\n' for f in sorted(out.iterdir()) if f.name!='SHA256SUMS.txt'))
 print('Prepared',out)
