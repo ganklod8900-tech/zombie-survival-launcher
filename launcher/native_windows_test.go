@@ -34,6 +34,30 @@ func TestWindowsRealOpenMPGracefulStop(t *testing.T) {
 	for _, dir := range []string{"models", "npcmodes", "filterscripts", "scriptfiles"} {
 		os.MkdirAll(filepath.Join(root, dir), 0700)
 	}
+	t.Run("PawnCampsHUDAndPersistence", func(t *testing.T) {
+		probe := t.TempDir()
+		if e := installGameBundle(probe, serverArchive); e != nil {
+			t.Fatal(e)
+		}
+		if e := installRuntimeZip(probe, archive); e != nil {
+			t.Fatal(e)
+		}
+		for _, dir := range []string{"models", "npcmodes", "filterscripts", "scriptfiles"} {
+			if e := os.MkdirAll(filepath.Join(probe, dir), 0700); e != nil {
+				t.Fatal(e)
+			}
+		}
+		if e := os.WriteFile(filepath.Join(probe, "scriptfiles", "selftest.flag"), nil, 0600); e != nil {
+			t.Fatal(e)
+		}
+		cmd := exec.CommandContext(ctx, filepath.Join(probe, "omp-server.exe"))
+		cmd.Dir = probe
+		configureServerProcess(cmd)
+		out, e := cmd.CombinedOutput()
+		if e != nil || !strings.Contains(string(out), "SELFTEST COMPLETE healthy=1") || strings.Contains(string(out), "SELFTEST FAIL") {
+			t.Fatalf("native Pawn selftest: %v\n%s", e, out)
+		}
+	})
 	if e := initializeSave(ctx, root); e != nil {
 		t.Fatal(e)
 	}

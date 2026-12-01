@@ -46,7 +46,7 @@ public OnPlayerCommandText(playerid,cmdtext[]) {
         else SendClientMessage(playerid,COLOR,"/r message - local radio 300m; repaired relay: whole map");
         return 1;
     }
-    if(DownUntil[playerid] && strcmp(cmd,"/help",true) && strcmp(cmd,"/stats",true) && strcmp(cmd,"/bag",true) && strcmp(cmd,"/save",true)) {
+    if(DownUntil[playerid] && strcmp(cmd,"/help",true) && strcmp(cmd,"/stats",true) && strcmp(cmd,"/bag",true) && strcmp(cmd,"/save",true) && strcmp(cmd,"/giveup",true)) {
         SendClientMessage(playerid,BAD,"You are downed. Ask a teammate for aid; the timer keeps running after reconnect.");
         return 1;
     }
@@ -225,12 +225,12 @@ public OnPlayerCommandText(playerid,cmdtext[]) {
         else SendClientMessage(playerid,COLOR,"/aid revive|bandage|carry|load ID; /aid drop");
         return 1;
     }
-    if(!strcmp(cmd,"/help",true)) {
-        SendClientMessage(playerid,COLOR,"/bag /buy item /use item /craft recipe /recipes /skills /wounds /save /search /sites /trunk put|take item count /stash put|take item count");
-        SendClientMessage(playerid,COLOR,"/district /radio /r message /evac /upgrade rack|radiator|muffler /battery /dropbag /note danger|supplies|route /traces /trace take ID");
-        SendClientMessage(playerid,COLOR,"/role /aid /lure /alarm /event /facility /world | /sites marks expeditions on the map");
-        SendClientMessage(playerid,COLOR,"/lockpick craft /breakin /keycraft /keys /rekey /garage /tune /caroffer PLAYER PRICE /acceptcar /nav");
-        SendClientMessage(playerid,COLOR,"/claimcar /lock /engine /refuel /repair /car /build wood|metal /generator build|fuel|toggle");
+    if(!strcmp(cmd,"/help",true)) {ShowSurvivalHelp(playerid);return 1;}
+    if(!strcmp(cmd,"/camps",true)) {ShowCamps(playerid);return 1;}
+    if(!strcmp(cmd,"/camp",true)) {ShowCamp(playerid);return 1;}
+    if(!strcmp(cmd,"/giveup",true)) {
+        if(DownUntil[playerid]>gettime() && DownUntil[playerid]-gettime()<=75) SetPlayerHealth(playerid,0.0);
+        else SendClientMessage(playerid,COLOR,"When downed, wait 15 seconds before /giveup. Normal death costs apply.");
         return 1;
     }
     if(!strcmp(cmd,"/skills",true)) {

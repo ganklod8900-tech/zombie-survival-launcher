@@ -1,3 +1,7 @@
+# Обновление v0.10.0
+
+Компактный HUD, три обустроенных безопасных лагеря, случайный первый спавн и возрождение, меньше скоплений заражённых и сообщений крикунов. `/camp` — услуги лагеря, `/camps` — маршрут. [Описание](server/V0_10_RU.md) · [Скачать ZS-Launcher-v0.10.0.exe](https://github.com/ganklod8900-tech/zombie-survival-launcher/releases/download/v0.10.0/ZS-Launcher-v0.10.0.exe). Сохранения остаются.
+
 # Исправление v0.9.1
 
 Проверка **реально работающего** сервера перед запуском GTA: автоматическое обновление прежнего процесса, поддержка 0.3.7-R5 и совпадение идентификатора своего мира. [Скачать ZS-Launcher-v0.9.1.exe](https://github.com/ganklod8900-tech/zombie-survival-launcher/releases/download/v0.9.1/ZS-Launcher-v0.9.1.exe). Версия указана также в заголовке окна. Сохранения остаются.
@@ -42,7 +46,7 @@ No GTA game files are included. Use your own classic GTA San Andreas copy and th
 
 ## Download
 
-[Windows launcher and server packages](https://github.com/ganklod8900-tech/zombie-survival-launcher/releases/latest). The current v0.8.0 build is a preview: Windows UI and ten real clients have not yet been tested.
+[Windows launcher and server packages](https://github.com/ganklod8900-tech/zombie-survival-launcher/releases/latest). Windows launcher and native server checks are automated; a full GTA session with ten real clients remains to be tested.
 
 ## v0.2.0
 

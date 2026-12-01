@@ -4,6 +4,7 @@ new bool:ZCredited[ZCOUNT];
 new Seconds;
 stock Hurt(playerid,Float:amount,bool:physical=false) {
     if(DownUntil[playerid]) return 0;
+    if(physical && IsCampProtected(playerid)) return 0;
     CarJob[playerid]=0;
     AidTarget[playerid]=INVALID_PLAYER_ID;DropCarried(playerid);
     Search[playerid]=-1; RepairTarget[playerid]=0;
@@ -51,7 +52,7 @@ stock bool:Loot(playerid,site) {
 }
 stock ClosestHuman(Float:x,Float:y,Float:z,Float:range) {
     new best=INVALID_PLAYER_ID; new Float:nearest=range*range;
-    for(new p;p<MAX_PLAYERS;p++) if(Auth[p] && Spawned[p] && !DownUntil[p] && GetPlayerInterior(p)==0 && GetPlayerVirtualWorld(p)==0) {
+    for(new p;p<MAX_PLAYERS;p++) if(Auth[p] && Spawned[p] && !DownUntil[p] && !IsCampProtected(p) && GetPlayerInterior(p)==0 && GetPlayerVirtualWorld(p)==0) {
         new Float:a,Float:b,Float:c; GetPlayerPos(p,a,b,c); new Float:d=(a-x)*(a-x)+(b-y)*(b-y)+(c-z)*(c-z);
         if(d<nearest) { nearest=d; best=p; }
     }
@@ -78,7 +79,7 @@ public Tick() {
         if(Hunger[p]<=0.0 || Thirst[p]<=0.0) Hurt(p,2.0);
         if(Infection[p]>0.0) { Infection[p]+=100.0/900.0; if(Infection[p]>100.0) Infection[p]=100.0; if(Infection[p]>=100.0) Hurt(p,2.0); }
         if(Bleeding[p] && Seconds%5==0) Hurt(p,1.0);
-        new hud[160]; format(hud,sizeof hud,"Food %.0f | Water %.0f | Infection %.0f | Bleed %d | Fracture %d | /help",Hunger[p],Thirst[p],Infection[p],_:Bleeding[p],_:Fracture[p]); GameTextForPlayer(p,hud,1100,3);
+        HudUpdate(p);
         if(Search[p]>=0) {
             new site=Search[p];
             if(GetPlayerState(p)!=PLAYER_STATE_ONFOOT || GetPlayerInterior(p)!=0 || GetPlayerVirtualWorld(p)!=0 || !IsPlayerInRangeOfPoint(p,6.0,Sites[site][0],Sites[site][1],Sites[site][2])) { Search[p]=-1; continue; }

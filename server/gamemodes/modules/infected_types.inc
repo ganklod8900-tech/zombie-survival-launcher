@@ -4,6 +4,8 @@ stock Float:InfectedHP(kind) {new Float:base=kind==3 ? 360.0:kind==2 ? 110.0:kin
 stock NPC_MOVE_TYPE:InfectedMove(kind) {return kind==2 ? NPC_MOVE_TYPE_SPRINT:kind==3 ? NPC_MOVE_TYPE_WALK:Difficulty==2 ? NPC_MOVE_TYPE_JOG:NPC_MOVE_TYPE_WALK;}
 stock Float:InfectedHit(kind) {return (kind==3 ? 16.0:kind==2 ? 6.0:kind==1 ? 7.0:8.0)*(Difficulty==0 ? 0.625:Difficulty==2 ? 1.5:1.0);}
 stock ScreamInfected(slot,target,Float:x,Float:y,Float:z) {
-    if(ZKind[slot]!=1 || target==INVALID_PLAYER_ID || ZScreamAfter[slot]>gettime()) return 0;
-    ZScreamAfter[slot]=gettime()+30;EmitNoise(12000+slot,x,y,z,230.0,12);SendClientMessage(target,BAD,"A screamer is calling the horde. Break contact or silence it!");return 1;
+    if(ZKind[slot]!=1 || target==INVALID_PLAYER_ID || IsCampProtected(target) || ZScreamAfter[slot]>gettime()) return 0;
+    ZScreamAfter[slot]=gettime()+45;EmitNoise(12000+slot,x,y,z,230.0,12);
+    if(ScreamNoticeAfter[target]<=gettime()) {ScreamNoticeAfter[target]=gettime()+45;HudNotice(target,"SCREAMER NEARBY - BREAK CONTACT",6);}
+    return 1;
 }

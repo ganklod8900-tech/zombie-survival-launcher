@@ -13,7 +13,7 @@ stock bool:KnockDown(playerid) {
     if(DownUntil[playerid]) return false;
     DownUntil[playerid]=gettime()+90;HP[playerid]=10.0;ResetTeam(playerid);Search[playerid]=-1;RepairTarget[playerid]=0;
     if(!SavePlayer(playerid)) return false;
-    if(Spawned[playerid]) {RemovePlayerFromVehicle(playerid);TogglePlayerControllable(playerid,false);SetPlayerArmour(playerid,Armour[playerid]);SetPlayerHealth(playerid,10.0);SendClientMessage(playerid,BAD,"Downed for 90s. Teammates: /aid revive|bandage|carry|load ID. Disconnecting does not reset the timer.");}
+    if(Spawned[playerid]) {RemovePlayerFromVehicle(playerid);TogglePlayerControllable(playerid,false);ApplyAnimation(playerid,"PED","KO_shot_front",4.1,false,false,false,true,0,SYNC_ALL);SetPlayerArmour(playerid,Armour[playerid]);SetPlayerHealth(playerid,10.0);SendClientMessage(playerid,BAD,"Downed for 90s. Teammates: /aid revive|bandage|carry|load ID. Disconnecting does not reset the timer.");}
     return true;
 }
 stock bool:AidApply(helper,target,kind,bool:checkRange=true) {
@@ -27,7 +27,7 @@ stock bool:AidApply(helper,target,kind,bool:checkRange=true) {
     new details[96];format(details,sizeof details,"target=%d;kind=%d",Account[target],kind);
     if(!StageXP(helper,2,10) || !CommitPlayer(helper,"team_aid",details)) return Rollback();
     Revision[target]++;HP[target]=health;Bleeding[target]=false;AcceptXP(helper,2,10);
-    if(kind==0) {DownUntil[target]=0;CarriedBy[target]=INVALID_PLAYER_ID;if(Spawned[target]) TogglePlayerControllable(target,true);}
+    if(kind==0) {DownUntil[target]=0;CarriedBy[target]=INVALID_PLAYER_ID;if(Spawned[target]) {TogglePlayerControllable(target,true);ApplyAnimation(target,"PED","IDLE_stance",4.1,false,false,false,false,1,SYNC_ALL);ClearAnimations(target,SYNC_ALL);}}
     if(Spawned[target]) SetPlayerHealth(target,health);return true;
 }
 stock bool:BeginAid(helper,target,kind) {
@@ -53,7 +53,7 @@ stock TickTeam(playerid) {
     if(DownUntil[playerid]) {
         if(DownUntil[playerid]<=gettime()) {SetPlayerHealth(playerid,0.0);return 0;}
         if(CarriedBy[playerid]!=INVALID_PLAYER_ID) {new carrier=CarriedBy[playerid];if(!Auth[carrier] || !Spawned[carrier] || DownUntil[carrier] || GetPlayerState(carrier)!=PLAYER_STATE_ONFOOT || !TeamNear(carrier,playerid,8.0)) CarriedBy[playerid]=INVALID_PLAYER_ID;else {new Float:x,Float:y,Float:z;GetPlayerPos(carrier,x,y,z);SetPlayerPos(playerid,x+0.6,y,z);}}
-        new msg[96];format(msg,sizeof msg,"DOWNED: %ds - ask a teammate to revive you",DownUntil[playerid]-gettime());GameTextForPlayer(playerid,msg,1100,3);return 0;
+        HudUpdate(playerid);return 0;
     }
     new target=AidTarget[playerid];if(target!=INVALID_PLAYER_ID) {
         if(Generation[target]!=AidGeneration[playerid] || !TeamNear(playerid,target) || GetPlayerState(playerid)!=PLAYER_STATE_ONFOOT) AidTarget[playerid]=INVALID_PLAYER_ID;

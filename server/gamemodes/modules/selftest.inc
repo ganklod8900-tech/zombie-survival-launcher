@@ -37,7 +37,7 @@ stock SelfTest() {
     Test(Loot(p,0),"loot transaction");
     Test(!Loot(p,0),"shared cooldown prevents duplicate loot");
     Auth[p]=false;
-    AdvancedTest();CoopSelfTest();CampaignTest();MotorTest();
+    AdvancedTest();CoopSelfTest();CampaignTest();MotorTest();CampSelfTest();
     printf("SELFTEST COMPLETE healthy=%d",_:Healthy);
 }
 

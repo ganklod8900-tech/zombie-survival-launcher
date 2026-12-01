@@ -106,5 +106,7 @@ stock bool:Login(playerid,const token[]) {
     for(new p;p<MAX_PLAYERS;p++) if(p!=playerid && Auth[p] && Account[p]==id) return false;
     Account[playerid]=id;
     if(!LoadCharacter(playerid)) return false;
-    Auth[playerid]=true; return true;
+    Auth[playerid]=true;
+    if(!PrepareFirstCampSpawn(playerid)) {Auth[playerid]=false;return false;}
+    return true;
 }
