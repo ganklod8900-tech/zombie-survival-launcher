@@ -7,6 +7,7 @@ using System.Runtime.InteropServices;
 public class ZSNativeCapture {
  [StructLayout(LayoutKind.Sequential)] public struct Rect {public int L,T,R,B;}
  [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr h,int id);
+ [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h,System.Text.StringBuilder text,int limit);
  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h,out Rect r);
  [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h,IntPtr dc,uint flags);
  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h,uint msg,IntPtr w,IntPtr l);
@@ -27,9 +28,13 @@ try {
  $dc=$graphics.GetHdc()
  try {if (-not [ZSNativeCapture]::PrintWindow($p.MainWindowHandle,$dc,2)) {throw 'PrintWindow failed'}} finally {$graphics.ReleaseHdc($dc)}
  $button=New-Object ZSNativeCapture+Rect
- [ZSNativeCapture]::GetWindowRect([ZSNativeCapture]::GetDlgItem($p.MainWindowHandle,105),[ref]$button) | Out-Null
+ $playHandle=[ZSNativeCapture]::GetDlgItem($p.MainWindowHandle,105)
+ [ZSNativeCapture]::GetWindowRect($playHandle,[ref]$button) | Out-Null
+ $caption=New-Object System.Text.StringBuilder 128
+ [ZSNativeCapture]::GetWindowText($playHandle,$caption,$caption.Capacity) | Out-Null
+ if ($caption.ToString() -ne 'Создать мой мир') {throw "Unexpected primary action on a fresh profile: $caption"}
  $face=$bitmap.GetPixel($button.L-$rect.L+10,$button.T-$rect.T+10)
- if (($face.G-$face.R) -lt 20 -or ($face.G-$face.B) -lt 30) {throw "The main button was not painted green: $face"}
+ if ($face.R -lt 220 -or ($face.R-$face.G) -lt 25 -or ($face.G-$face.B) -lt 60) {throw "The main button was not painted amber: $face"}
  $footer=New-Object ZSNativeCapture+Rect
  [ZSNativeCapture]::GetWindowRect([ZSNativeCapture]::GetDlgItem($p.MainWindowHandle,135),[ref]$footer) | Out-Null
  if ($footer.B -gt $rect.B) {throw 'Footer is outside the window'}
