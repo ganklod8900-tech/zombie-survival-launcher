@@ -7,7 +7,7 @@ using System.Runtime.InteropServices;
 public class ZSNativeCapture {
  [StructLayout(LayoutKind.Sequential)] public struct Rect {public int L,T,R,B;}
  [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr h,int id);
- [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h,System.Text.StringBuilder text,int limit);
+ [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern IntPtr SendMessageTimeout(IntPtr h,uint msg,IntPtr limit,[Out] System.Text.StringBuilder text,uint flags,uint timeout,out UIntPtr result);
  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h,out Rect r);
  [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h,IntPtr dc,uint flags);
  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h,uint msg,IntPtr w,IntPtr l);
@@ -31,7 +31,9 @@ try {
  $playHandle=[ZSNativeCapture]::GetDlgItem($p.MainWindowHandle,105)
  [ZSNativeCapture]::GetWindowRect($playHandle,[ref]$button) | Out-Null
  $caption=New-Object System.Text.StringBuilder 128
- [ZSNativeCapture]::GetWindowText($playHandle,$caption,$caption.Capacity) | Out-Null
+ $chars=[UIntPtr]::Zero
+ $read=[ZSNativeCapture]::SendMessageTimeout($playHandle,0xD,[IntPtr]$caption.Capacity,$caption,2,2000,[ref]$chars)
+ if ($read -eq [IntPtr]::Zero) {throw 'Primary action did not respond to WM_GETTEXT'}
  if ($caption.ToString() -ne 'Создать мой мир') {throw "Unexpected primary action on a fresh profile: $caption"}
  $face=$bitmap.GetPixel($button.L-$rect.L+10,$button.T-$rect.T+10)
  if ($face.R -lt 220 -or ($face.R-$face.G) -lt 25 -or ($face.G-$face.B) -lt 60) {throw "The main button was not painted amber: $face"}
