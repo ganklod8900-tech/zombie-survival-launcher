@@ -9,13 +9,13 @@ stock ShowGarage(playerid) {
     new DBResult:r=DB_ExecuteQuery(Database,q);
     if(!r) return 0;
     for(new i,n=DB_GetRowCount(r);i<n;i++) {
-        new msg[140];
+        new msg[320];
         format(msg,sizeof msg,"Car #%d model %d | wreck %d | stored %d | %d km",DB_GetFieldInt(r,0),DB_GetFieldInt(r,1),DB_GetFieldInt(r,2),DB_GetFieldInt(r,3),DB_GetFieldInt(r,4));
-        SendClientMessage(playerid,COLOR,msg);
+        RussianChat(playerid,COLOR,msg);
         DB_SelectNextRow(r);
     }
     DB_FreeResultSet(r);
-    SendClientMessage(playerid,COLOR,"/garage store | /garage get ID | /garage recover ID | /garage locate ID. Max 2 active owned cars.");
+    RussianChat(playerid,COLOR,"В гараже можно убрать, достать, найти или восстановить машину. В мире могут быть две личные машины.");
     return 1;
 }
 stock bool:GarageStore(playerid,v,bool:checkPlace=true) {
@@ -124,9 +124,9 @@ stock GarageLocate(playerid,stable) {
     }
     new v=CarByID(stable),Float:x=DB_GetFieldFloat(r,0),Float:y=DB_GetFieldFloat(r,1),Float:z=DB_GetFieldFloat(r,2);
     if(v!=INVALID_VEHICLE_ID) GetVehiclePos(v,x,y,z);
-    new msg[140];
+    new msg[320];
     format(msg,sizeof msg,"Car #%d at %.0f %.0f %.1f | wreck %d | stored %d",stable,x,y,z,DB_GetFieldInt(r,3),DB_GetFieldInt(r,4));
-    SendClientMessage(playerid,COLOR,msg);
+    RussianChat(playerid,COLOR,msg);
     SetPlayerMapIcon(playerid,30,x,y,z,55,COLOR,MAPICON_GLOBAL);
     DB_FreeResultSet(r);
     return 1;
@@ -139,9 +139,9 @@ stock bool:OfferCar(playerid,v,peer,price) {
     SalePrice[peer]=price;
     SaleUntil[peer]=gettime()+60;
     SaleGeneration[peer]=Generation[playerid];
-    new msg[140];
-    format(msg,sizeof msg,"Car #%d offered for $%d by account #%d. /acceptcar within 60s beside the seller and car.",VehicleID[v],price,Account[playerid]);
-    SendClientMessage(peer,COLOR,msg);
+    new msg[320];
+    format(msg,sizeof msg,"Машина №%d за $%d от аккаунта №%d. Прими сделку в течение 60 сек рядом с продавцом.",VehicleID[v],price,Account[playerid]);
+    RussianChat(peer,COLOR,msg);
     return true;
 }
 stock bool:AcceptCar(playerid,bool:checkPlace=true) {

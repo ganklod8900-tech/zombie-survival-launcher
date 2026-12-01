@@ -17,7 +17,7 @@ new const Float:LWRaidEntry[4][4]={
 }
 ;
 new const LWRaidNames[4][]={
-    "HOSPITAL WARD","CITY SUPERMARKET","DOCKS WAREHOUSE","MILITARY BUNKER"
+    "Больничное отделение","Городской супермаркет","Склад в доках","Военный бункер"
 }
 ;
 new Float:LWRaidArrival[MAX_PLAYERS][3];
@@ -250,7 +250,7 @@ stock bool:RaidStartSearch(p,box) {
     LWRaidSearch[p]=box;
     LWRaidSearchAt[p]=gettime()+5-LivingRank(p,2);
     LWRaidSearchGeneration[p]=Generation[p];
-    HudNotice(p,"SEARCHING RAID SUPPLIES - STAY CLOSE");
+    HudNotice(p,"Идёт обыск. Оставайся рядом");
     return true;
 }
 stock RaidSearchTick(p) {

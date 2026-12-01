@@ -20,9 +20,9 @@ stock bool:LivingLoad() {
     ConvoyLoad();
     LivingResidentVisuals();
     for(new site;site<4;site++){
-        new label[100];
-        format(label,sizeof label,"%s\nALT - ENTER RAID / M - JOURNAL",LWRaidNames[site]);
-        Create3DTextLabel(label,0xD5BD86FF,LWRaidEntry[site][0],LWRaidEntry[site][1],LWRaidEntry[site][2]+1.5,35.0,0);
+        new label[320];
+        format(label,sizeof label,"%s\nAlt — войти, M — планшет",LWRaidNames[site]);
+        RussianLabel(label,0xD5BD86FF,LWRaidEntry[site][0],LWRaidEntry[site][1],LWRaidEntry[site][2]+1.5,35.0,0);
     }
     return true;
 }
@@ -52,9 +52,9 @@ stock LivingResidentVisuals() {
             new slot=placed[c]++,Float:x=CampPos[c][0]-8.0+float(slot%4)*5.0,Float:y=CampPos[c][1]+7.0+float(slot/4)*3.0;
             LWResidentActors[i]=CreateActor(job==4?274:job==3?287:job==2?162:73,x,y,CampPos[c][2],180.0);
             SetActorInvulnerable(LWResidentActors[i],true);
-            new text[100];
-            format(text,sizeof text,"RESIDENT #%d\n%s / M - SETTLEMENT",DB_GetFieldInt(r,0),ready?"TASK COMPLETE":"AVAILABLE");
-            LWResidentLabels[i]=Create3DTextLabel(text,0xAFC5D5FF,x,y,CampPos[c][2]+1.0,20.0,0);
+            new text[320];
+            format(text,sizeof text,"Житель №%d\n%s · M — поселение",DB_GetFieldInt(r,0),ready?"Задание выполнено":"Свободен");
+            LWResidentLabels[i]=RussianLabel(text,0xAFC5D5FF,x,y,CampPos[c][2]+1.0,20.0,0);
         }
         DB_SelectNextRow(r);
     }

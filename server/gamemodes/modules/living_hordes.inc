@@ -168,8 +168,8 @@ stock bool:HordeTick(seconds,bool:force=false) {
                 epoch++;
                 kills=0;
                 strength=Difficulty==0?6:Difficulty==2?12:8;
-                new text[100];
-                format(text,sizeof text,"HORDE APPROACHING %s - PREPARE DEFENSE",CampNames[c]);
+                new text[320];
+                format(text,sizeof text,"Орда идёт к лагерю «%s». Готовь оборону",CampNames[c]);
                 HordeWarn(h,text);
             }
         }
@@ -192,7 +192,7 @@ stock bool:HordeTick(seconds,bool:force=false) {
             else if(remaining<=0){
                 phaseState=2;
                 remaining=300;
-                HordeWarn(h,"HORDE AT THE PERIMETER - DEFEND THE CAMP");
+                HordeWarn(h,"Орда у периметра. Защищай лагерь");
             }
         }
         else if(phaseState==2){
@@ -201,7 +201,7 @@ stock bool:HordeTick(seconds,bool:force=false) {
                 remaining=420;
                 format(q,sizeof q,"UPDATE lws_camps SET defense=MIN(100,defense+20),morale=MIN(100,morale+10) WHERE id=%d;",c);
                 if(!SQL(q)||!LivingAddStock(c,7,2))return Rollback();
-                HordeWarn(h,"HORDE DEFEATED - CAMP SUPPLIES RECOVERED");
+                HordeWarn(h,"Орда отбита. Припасы возвращены");
             }
             else {
                 new damage=Difficulty==0?1:Difficulty==2?4:2;
@@ -217,9 +217,9 @@ stock bool:HordeTick(seconds,bool:force=false) {
                         if(!SQL(q))return Rollback();
                         format(q,sizeof q,"UPDATE lws_camps SET defense=30,morale=MAX(0,morale-20) WHERE id=%d;",c);
                         if(!SQL(q))return Rollback();
-                        HordeWarn(h,"CAMP BREACHED - SOME SHARED SUPPLIES WERE LOST");
+                        HordeWarn(h,"Орда прорвалась. Часть припасов потеряна");
                     }
-                    else HordeWarn(h,"CAMP HELD THE SIEGE");
+                    else HordeWarn(h,"Лагерь выдержал осаду");
                     phaseState=3;
                     remaining=420;
                 }

@@ -39,12 +39,12 @@ stock TickFacilities() {
     return 1;
 }
 stock ShowFacilities(playerid) {
-    new b=NearBase(playerid);if(!b) return SendClientMessage(playerid,BAD,"Use /facility at a shelter.");
+    new b=NearBase(playerid);if(!b) return RussianChat(playerid,BAD,"Подойди к убежищу, чтобы использовать постройки.");
     new q[200];format(q,sizeof q,"SELECT kind,stored,ready_at FROM facilities WHERE base_id=%d ORDER BY kind;",b);new DBResult:r=DB_ExecuteQuery(Database,q);if(!r) return 0;
     new names[3][]={"water","garden","bench"};
     for(new i,n=DB_GetRowCount(r);i<n;i++) {
-        new msg[140];format(msg,sizeof msg,"%s: stored %d/4; ready at %d (Unix time)",names[DB_GetFieldInt(r,0)],DB_GetFieldInt(r,1),DB_GetFieldInt(r,2));SendClientMessage(playerid,COLOR,msg);DB_SelectNextRow(r);
+        new msg[320];format(msg,sizeof msg,"%s: запас %d/4 · время готовности %d",names[DB_GetFieldInt(r,0)],DB_GetFieldInt(r,1),DB_GetFieldInt(r,2));RussianChat(playerid,COLOR,msg);DB_SelectNextRow(r);
     }
     DB_FreeResultSet(r);
-    SendClientMessage(playerid,COLOR,"/facility build water|garden|bench; /facility tend; /facility harvest water|garden");return 1;
+    RussianChat(playerid,COLOR,"Стройки, уход за огородом и сбор воды доступны в меню лагеря.");return 1;
 }

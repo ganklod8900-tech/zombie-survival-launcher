@@ -1,11 +1,11 @@
 new RadioSequence,RadioKind=-1,RadioSite,RadioPhase,RadioDeadline,RadioNext;
 new RadioActor=INVALID_ACTOR_ID,Text3D:RadioLabel=Text3D:INVALID_3DTEXT_ID;
-new const RadioNames[3][]={"Missing group","Medicine delivery","Repair radio relay"};
+new const RadioNames[3][]={"Пропавшая группа","Доставка лекарств","Ремонт радиопередатчика"};
 stock RenderRadio() {
     if(RadioActor!=INVALID_ACTOR_ID) DestroyActor(RadioActor);RadioActor=INVALID_ACTOR_ID;
     if(RadioLabel!=Text3D:INVALID_3DTEXT_ID) Delete3DTextLabel(RadioLabel);RadioLabel=Text3D:INVALID_3DTEXT_ID;
     if(RadioKind>=0 && RadioPhase<2 && RadioDeadline>gettime()) {
-        new Float:x=Sites[RadioSite][0],Float:y=Sites[RadioSite][1],Float:z=Sites[RadioSite][2];new label[120];format(label,sizeof label,"RADIO: %s | /radio",RadioNames[RadioKind]);RadioLabel=Create3DTextLabel(label,COLOR,x-3.0,y,z+2,50.0,0);
+        new Float:x=Sites[RadioSite][0],Float:y=Sites[RadioSite][1],Float:z=Sites[RadioSite][2];new label[320];format(label,sizeof label,"Радио: %s",RadioNames[RadioKind]);RadioLabel=RussianLabel(label,COLOR,x-3.0,y,z+2,50.0,0);
         if(RadioKind==0 && RadioPhase==0) {RadioActor=CreateActor(50,x-3,y,z,0);SetActorInvulnerable(RadioActor,true);}
     }
 }
@@ -37,8 +37,8 @@ stock bool:RadioAction(playerid,const action[],bool:checkPlace=true) {
     format(q,sizeof q,"UPDATE characters SET cash=cash+150 WHERE account_id=%d;",Account[playerid]);if(!SQL(q) || (report && !LivingRadioEvent(playerid)) || !StageXP(playerid,0,20) || !CommitPlayer(playerid,"radio_complete")) return Rollback();Cash[playerid]+=150;AcceptXP(playerid,0,20);if(Spawned[playerid]) GivePlayerMoney(playerid,150);LoadRadio();return true;
 }
 stock ShowRadio(playerid) {
-    if(RadioKind<0 || RadioPhase>=2 || RadioDeadline<=gettime()) {new msg[110];format(msg,sizeof msg,"Radio quiet. Next job in %ds.",RadioNext>gettime() ? RadioNext-gettime():0);SendClientMessage(playerid,COLOR,msg);return 1;}
-    new msg[140];format(msg,sizeof msg,"Radio: %s | phase %d | %.0f %.0f %.1f | %ds left",RadioNames[RadioKind],RadioPhase,Sites[RadioSite][0],Sites[RadioSite][1],Sites[RadioSite][2],RadioDeadline-gettime());SendClientMessage(playerid,COLOR,msg);SendClientMessage(playerid,COLOR,"/radio search then /radio return at a shelter; /radio deliver: medkit 2; /radio repair: parts 2 + scrap 2.");SetPlayerMapIcon(playerid,23,Sites[RadioSite][0],Sites[RadioSite][1],Sites[RadioSite][2],47,COLOR,MAPICON_GLOBAL);return 1;
+    if(RadioKind<0 || RadioPhase>=2 || RadioDeadline<=gettime()) {new msg[320];format(msg,sizeof msg,"Радио молчит. Новое задание через %d сек.",RadioNext>gettime() ? RadioNext-gettime():0);RussianChat(playerid,COLOR,msg);return 1;}
+    new msg[320];format(msg,sizeof msg,"Радио: %s · этап %d · %.0f %.0f %.1f · осталось %d сек",RadioNames[RadioKind],RadioPhase,Sites[RadioSite][0],Sites[RadioSite][1],Sites[RadioSite][2],RadioDeadline-gettime());RussianChat(playerid,COLOR,msg);RussianChat(playerid,COLOR,"Обыщи место сигнала и вернись в лагерь. Для доставки нужны 2 аптечки, для ремонта — 2 детали и 2 лома.");SetPlayerMapIcon(playerid,23,Sites[RadioSite][0],Sites[RadioSite][1],Sites[RadioSite][2],47,COLOR,MAPICON_GLOBAL);return 1;
 }
 
 new RadioChatAfter[MAX_PLAYERS];

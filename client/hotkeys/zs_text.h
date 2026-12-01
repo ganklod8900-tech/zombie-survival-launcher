@@ -1,0 +1,133 @@
+// SA-MP R5-1 drawing addresses/layouts from BlastHack SAMP-API (MIT).
+// Only call sites whose original instruction bytes match are redirected.
+#ifndef ZS_TEXT_H
+#define ZS_TEXT_H
+#define COBJMACROS
+#include <d3d9.h>
+#include <d3dx9.h>
+
+typedef void (__attribute__((thiscall)) *SampDraw)(void *);
+static int text_bridge;
+
+static int ui_prefix(const char *s) {
+    if (!memcmp(s, "!ZST!", 5)) return 2; // tablet title
+    if (!memcmp(s, "!ZSU!", 5)) return 1; // other mod labels
+    return 0;
+}
+
+static int decode_ui(const char *text, wchar_t *result, int capacity) {
+    if (!ui_prefix(text)) return 0;
+    int bytes = (int)strnlen(text + 5, 795);
+    return MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text + 5, bytes, result, capacity);
+}
+
+static int ui_server(void) {
+    static uintptr_t checked_net;
+    static DWORD checked_at;
+    static int enabled;
+    uintptr_t net = pointer(samp + 0x26EB94);
+    DWORD now = GetTickCount();
+    if (net != checked_net || (DWORD)(now - checked_at) >= 250) {
+        checked_net = net;
+        checked_at = now;
+        enabled = configured_server(net);
+    }
+    return enabled;
+}
+
+static void __attribute__((thiscall)) draw_textdraw(void *object) {
+    SampDraw original = (SampDraw)(samp + 0xB3480);
+    const unsigned char *td = object;
+    if (!td || !ui_prefix((const char *)td) || !ui_server()) {
+        original(object);
+        return;
+    }
+
+    IDirect3DDevice9 *device = (IDirect3DDevice9 *)pointer(samp + 0x26EB40);
+    uintptr_t fonts = pointer(samp + 0x26EB9C);
+    if (!device || !fonts) return;
+    float x, y, size;
+    DWORD rgba;
+    memcpy(&x, td + 0x98B, 4);
+    memcpy(&y, td + 0x98F, 4);
+    memcpy(&size, td + 0x963, 4);
+    memcpy(&rgba, td + 0x96B, 4);
+    if (!(x >= 0 && x <= 640 && y >= 0 && y <= 448 && size > 0 && size < 2)) return;
+    D3DVIEWPORT9 viewport;
+    if (FAILED(IDirect3DDevice9_GetViewport(device, &viewport))) return;
+
+    wchar_t line[320];
+    int count = decode_ui((const char *)td, line, 320);
+    if (!count) return;
+    uintptr_t wrapper = pointer(fonts + (size < 0.175f ? 4 : 0));
+    ID3DXFont *font = wrapper ? (ID3DXFont *)pointer(wrapper + 4) : 0;
+    if (!font) return;
+
+    LONG px = (LONG)(viewport.X + x * viewport.Width / 640.0f);
+    LONG py = (LONG)(viewport.Y + y * viewport.Height / 448.0f);
+    RECT area = {px, py, viewport.X + viewport.Width, viewport.Y + viewport.Height};
+    DWORD flags = DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS;
+    if (td[0x986]) {area.left = viewport.X; area.right = px; flags |= DT_RIGHT;}
+    else {
+        // All ordinary card text starts on one of these grid columns. Clip at
+        // the end of that column so longer Russian copy never spills over.
+        LONG available = viewport.Width * 152 / 640;
+        if (x >= 329 && x <= 332 && size <= 0.22f) available = viewport.Width * 109 / 640;
+        if (x >= 462 && x <= 465 && size <= 0.22f) available = viewport.Width * 109 / 640;
+        if (size < 0.25f && y >= 120 && y <= 315 && x >= 59 && !td[0x986]) {
+            if (area.left + available < area.right) area.right = area.left + available;
+        }
+    }
+    // Render with the Windows Unicode font object that SA-MP already resets
+    // after a display-mode change. The game's fonts.txd is never used here.
+    if (!(rgba & 0xFF000000u)) rgba |= 0xFF000000u;
+    RECT shadow = area;
+    OffsetRect(&shadow, 1, 1);
+    font->lpVtbl->DrawTextW(font, NULL, line, count, &shadow, flags, 0xD0141C22u);
+    font->lpVtbl->DrawTextW(font, NULL, line, count, &area, flags, rgba);
+}
+
+static int tablet_visible(void) {
+    uintptr_t net = pointer(samp+0x26EB94);
+    if (!ui_server()) return 0;
+    uintptr_t pools = pointer(net+990);
+    uintptr_t draw_pool = pools ? pointer(pools+28) : 0;
+    if (!draw_pool) return 0;
+    // The tablet's marker is a player textdraw, in slots 2048 through 2303.
+    int used[256];
+    uintptr_t entries[256];
+    if (!memory(draw_pool+2048*4, used, sizeof used) ||
+        !memory(draw_pool+0x2400+2048*4, entries, sizeof entries)) return 0;
+    for (unsigned i=0; i<256; ++i) {
+        char prefix[5];
+        if (used[i] && entries[i] && memory(entries[i], prefix, sizeof prefix) && ui_prefix(prefix)==2) return 1;
+    }
+    return 0;
+}
+
+static void __attribute__((thiscall)) draw_chat(void *chat) {
+    uintptr_t input = pointer(samp+0x26EB84);
+    if (!input || integer(input+5344) || !tablet_visible()) ((SampDraw)(samp+0x67E00))(chat);
+}
+
+static int redirect_call(uintptr_t address, const unsigned char expected[5], uintptr_t target) {
+    unsigned char actual[5];
+    DWORD old;
+    if (!memory(address, actual, 5) || memcmp(actual, expected, 5)) return 0;
+    if (!VirtualProtect((void *)address, 5, PAGE_EXECUTE_READWRITE, &old)) return 0;
+    uint32_t relative = (uint32_t)(target-address-5);
+    memcpy((void *)(address+1), &relative, sizeof relative);
+    FlushInstructionCache(GetCurrentProcess(), (void *)address, 5);
+    VirtualProtect((void *)address, 5, old, &old);
+    return 1;
+}
+
+// The window message is posted after subclassing. Both patches therefore
+// execute on the render/window thread, between frames.
+static void install_text_bridge(void) {
+    const unsigned char text_call[5]={0xE8,0x2A,0x4C,0x09,0x00};
+    const unsigned char chat_call[5]={0xE8,0x7A,0x23,0xFF,0xFF};
+    text_bridge = redirect_call(samp+0x1E851,text_call,(uintptr_t)draw_textdraw);
+    if (text_bridge) redirect_call(samp+0x75A81,chat_call,(uintptr_t)draw_chat);
+}
+#endif

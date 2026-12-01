@@ -8,10 +8,10 @@ stock bool:StageXP(playerid,skill,amount) {
 }
 stock AcceptXP(playerid,skill,amount) { XP[playerid][skill]=NextXP(playerid,skill,amount); }
 stock ShowSkills(playerid) {
-    new msg[160];
-    format(msg,sizeof msg,"Survival %d (%d/500 XP): needs -%d%%",SkillLevel(playerid,0),XP[playerid][0],6*SkillLevel(playerid,0)); SendClientMessage(playerid,COLOR,msg);
-    format(msg,sizeof msg,"Mechanics %d (%d/500 XP): repair time -%d%%",SkillLevel(playerid,1),XP[playerid][1],8*SkillLevel(playerid,1)); SendClientMessage(playerid,COLOR,msg);
-    format(msg,sizeof msg,"Medicine %d (%d/500 XP): medkit +%d HP, fewer wounds",SkillLevel(playerid,2),XP[playerid][2],5*SkillLevel(playerid,2)); SendClientMessage(playerid,COLOR,msg);
+    new msg[320];
+    format(msg,sizeof msg,"Выживание %d (%d/500): расход еды и воды ниже на %d%%",SkillLevel(playerid,0),XP[playerid][0],6*SkillLevel(playerid,0)); RussianChat(playerid,COLOR,msg);
+    format(msg,sizeof msg,"Механика %d (%d/500): время ремонта меньше на %d%%",SkillLevel(playerid,1),XP[playerid][1],8*SkillLevel(playerid,1)); RussianChat(playerid,COLOR,msg);
+    format(msg,sizeof msg,"Медицина %d (%d/500): аптечка даёт +%d здоровья",SkillLevel(playerid,2),XP[playerid][2],5*SkillLevel(playerid,2)); RussianChat(playerid,COLOR,msg);
 }
 
 stock Float:NeedsRate(playerid) { return (1.0-0.06*SkillLevel(playerid,0)-0.03*LivingRank(playerid,2))*(Role[playerid]==3 ? 0.9:1.0)*(Difficulty==0 ? 0.75:Difficulty==2 ? 1.25:1.0); }

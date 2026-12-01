@@ -20,7 +20,7 @@ stock RefreshGenerators() {
     DB_FreeResultSet(r);
 }
 stock LoadBases() {
-    for(new i;i<3;i++) { GeneratorObject[i]=INVALID_OBJECT_ID; LampObject[i]=INVALID_OBJECT_ID; Create3DTextLabel("CO-OP SHELTER /stash /build /generator",COLOR,BasePos[i][0],BasePos[i][1],BasePos[i][2]+1.5,35.0,0); }
+    for(new i;i<3;i++) { GeneratorObject[i]=INVALID_OBJECT_ID; LampObject[i]=INVALID_OBJECT_ID; RussianLabel("Убежище\nСклад, строительство и генератор",COLOR,BasePos[i][0],BasePos[i][1],BasePos[i][2]+1.5,35.0,0); }
     new DBResult:r=DB_ExecuteQuery(Database,"SELECT * FROM structures WHERE hp>0 ORDER BY id LIMIT 64;");
     for(new i,n=DB_GetRowCount(r);i<n;i++) {
         StructureDB[i]=DB_GetFieldIntByName(r,"id"); StructureHP[i]=DB_GetFieldFloatByName(r,"hp");

@@ -1,152 +1,152 @@
 #define LW_INPUT_DIALOG 6310
 stock LivingMenuCards(p,page) {
-    new title[100],sub[80],action[80],q[500],c=LWCampChoice[p];
+    new title[200],sub[160],action[80],q[500],c=LWCampChoice[p];
     if(c<0||c>2)c=0;
     switch(page) {
         case 23:{
-            TerminalHeader(p,"LIVING WORLD / BUILD A FUTURE TOGETHER");
-            TerminalCard(p,0,"SETTLEMENTS","STOCK / RESIDENTS / PROJECTS","lwpage:24");
-            TerminalCard(p,1,"CAMPAIGN JOURNAL",LWStoryNames[LWStoryPhase],"lwpage:30");
-            TerminalCard(p,2,"BUILDING RAIDS","HOSPITAL / STORE / DEPOT / BUNKER","lwpage:31");
-            TerminalCard(p,3,"SURVIVOR TALENTS","MEDIC / MECHANIC / SCOUT / BUILDER","lwpage:33");
-            TerminalCard(p,4,"MIGRATING HORDES","WARNINGS AND DEFENSE","lwpage:38");
-            TerminalCard(p,5,"DISTRICTS","SECURE TERRITORY AND A HOME","page:19");
-            TerminalCard(p,6,"RADIO CONTRACTS","FIND AND HELP SURVIVORS","page:17");
-            TerminalCard(p,7,"EVACUATION","PREPARE TEAM EXTRACTION","page:18");
-            if(LivingCanEdit(p))TerminalCard(p,8,"WORLD EDITOR","HOST ONLY / PERSISTENT CHANGES","lwpage:34");
-            TerminalCard(p,9,"WORLD RULES","DIFFICULTY AND SURVIVAL","/world");
+            TerminalHeader(p,"Живой мир");
+            TerminalCard(p,0,"Поселения","Склад, жители и проекты","lwpage:24");
+            TerminalCard(p,1,"Журнал кампании",LWStoryNames[LWStoryPhase],"lwpage:30");
+            TerminalCard(p,2,"Вылазки в здания","Больница, магазин, склад, бункер","lwpage:31");
+            TerminalCard(p,3,"Таланты","Медик, механик, разведчик, строитель","lwpage:33");
+            TerminalCard(p,4,"Движение орд","Угрозы и оборона","lwpage:38");
+            TerminalCard(p,5,"Районы","Захвати и укрепи территорию","page:19");
+            TerminalCard(p,6,"Радиозадания","Найди выживших и помоги им","page:17");
+            TerminalCard(p,7,"Эвакуация","Подготовь эвакуацию","page:18");
+            if(LivingCanEdit(p))TerminalCard(p,8,"Редактор мира","Хозяин меняет мир","lwpage:34");
+            TerminalCard(p,9,"Правила мира","Сложность и выживание","/world");
         }
         case 24:{
-            TerminalHeader(p,"SETTLEMENTS / SELECT A COMMUNITY");
+            TerminalHeader(p,"Поселения · выбери лагерь");
             for(new camp;camp<3;camp++){
-                format(sub,sizeof sub,"TIER %d / DEFENSE %d / MORALE %d",LWTier[camp],LWDefense[camp],LWMorale[camp]);
+                format(sub,sizeof sub,"Уровень %d · защита %d · дух %d",LWTier[camp],LWDefense[camp],LWMorale[camp]);
                 format(action,sizeof action,"lwcamp:%d",camp);
                 TerminalCard(p,camp,CampNames[camp],sub,action);
             }
         }
         case 25:{
-            format(title,sizeof title,"%s / TIER %d",CampNames[c],LWTier[c]);
+            format(title,sizeof title,"%s · уровень %d",CampNames[c],LWTier[c]);
             TerminalHeader(p,title);
-            TerminalCard(p,0,"COMMUNITY STOCK","DONATE ITEMS / COUNTS ARE SHARED","lwpage:26");
-            TerminalCard(p,1,"RESIDENTS","RECRUIT / ASSIGN / COLLECT TASKS","lwpage:27");
-            format(sub,sizeof sub,"NEXT TIER / WOOD %d SCRAP %d PARTS %d",5*(LWTier[c]+1),4*(LWTier[c]+1),2*(LWTier[c]+1));
-            TerminalCard(p,2,"START UPGRADE",sub,"lwupgrade");
-            TerminalCard(p,3,"PROJECT STATUS","WORK ADVANCES WHILE CAMP IS OCCUPIED","lwproject");
-            TerminalCard(p,4,"CAMP SERVICES","SUPPLIES / MEDIC / WORKSHOP","page:14");
-            TerminalCard(p,5,"OTHER SETTLEMENTS","SELECT ANOTHER CAMP","lwpage:24");
+            TerminalCard(p,0,"Общие припасы","Пополнить общий запас","lwpage:26");
+            TerminalCard(p,1,"Жители","Принять, поручить, забрать","lwpage:27");
+            format(sub,sizeof sub,"Дерево %d · лом %d · детали %d",5*(LWTier[c]+1),4*(LWTier[c]+1),2*(LWTier[c]+1));
+            TerminalCard(p,2,"Улучшить лагерь",sub,"lwupgrade");
+            TerminalCard(p,3,"Статус проекта","Работа идёт, пока в лагере есть игрок","lwproject");
+            TerminalCard(p,4,"Услуги лагеря","Припасы, медик, мастерская","page:14");
+            TerminalCard(p,5,"Другие поселения","Выбери другой лагерь","lwpage:24");
         }
         case 26:{
-            TerminalHeader(p,"COMMUNITY STOCK / SELECT AN ITEM TO DONATE");
+            TerminalHeader(p,"Выбери предмет для общего запаса");
             for(new item;item<12;item++){
-                format(title,sizeof title,"%s",ItemNames[item]);
+                format(title,sizeof title,"%s",ItemLabels[item]);
                 for(new j;title[j];j++)if(title[j]>='a'&&title[j]<='z')title[j]-=32;
-                format(sub,sizeof sub,"STOCK %d/500 / BAG %d",LivingStock(c,item),ItemQty(p,item));
+                format(sub,sizeof sub,"На складе %d/500 · в сумке %d",LivingStock(c,item),ItemQty(p,item));
                 format(action,sizeof action,"lwdonate:%d",item);
                 TerminalCard(p,item,title,sub,action);
             }
         }
         case 27:{
-            TerminalHeader(p,"RESIDENTS / TASKS NEED FOOD AND WATER");
+            TerminalHeader(p,"Жители · задания требуют еды и воды");
             format(q,sizeof q,"SELECT id,job,remaining,ready FROM lws_residents WHERE camp=%d ORDER BY id LIMIT 10;",c);
             new DBResult:r=DB_ExecuteQuery(Database,q);
             if(r){
                 for(new row,n=DB_GetRowCount(r);row<n;row++){
-                    format(title,sizeof title,"RESIDENT #%d",DB_GetFieldInt(r,0));
-                    format(sub,sizeof sub,"JOB %d / %d SEC / %s",DB_GetFieldInt(r,1),DB_GetFieldInt(r,2),DB_GetFieldInt(r,3)?"READY":"WORKING OR IDLE");
+                    format(title,sizeof title,"Житель №%d",DB_GetFieldInt(r,0));
+                    format(sub,sizeof sub,"Задание %d · %d сек · %s",DB_GetFieldInt(r,1),DB_GetFieldInt(r,2),DB_GetFieldInt(r,3)?"Готово":"В работе или свободен");
                     format(action,sizeof action,"lwworker:%d",DB_GetFieldInt(r,0));
                     TerminalCard(p,row,title,sub,action);
                     DB_SelectNextRow(r);
                 }
                 DB_FreeResultSet(r);
             }
-            TerminalCard(p,10,"WELCOME A SURVIVOR","2 FOOD + 2 WATER FROM STOCK","lwrecruit");
-            TerminalCard(p,11,"BACK TO SETTLEMENT","PROJECTS AND STOCK","lwpage:25");
+            TerminalCard(p,10,"Принять выжившего","2 еды и 2 воды со склада","lwrecruit");
+            TerminalCard(p,11,"Назад в поселение","Проекты и общий запас","lwpage:25");
         }
         case 28:{
-            TerminalHeader(p,"RESIDENT / ONE TASK AT A TIME");
-            TerminalCard(p,0,"SCAVENGE","1 FOOD + 1 WATER / RETURNS SCRAP","lwjob:1");
-            TerminalCard(p,1,"FARM","1 FOOD + 1 WATER / RETURNS FOOD","lwjob:2");
-            TerminalCard(p,2,"GUARD","1 FOOD + 1 WATER / REPAIRS DEFENSE","lwjob:3");
-            TerminalCard(p,3,"MEDICAL SUPPLIES","1 FOOD + 1 WATER / RETURNS BANDAGES","lwjob:4");
-            TerminalCard(p,4,"COLLECT RESULT","COMPLETED TASK / CLAIM ONCE","lwcollect");
+            TerminalHeader(p,"Поручение для жителя");
+            TerminalCard(p,0,"Искать припасы","1 еда и 1 вода · принесёт лом","lwjob:1");
+            TerminalCard(p,1,"Выращивать еду","1 еда и 1 вода · принесёт урожай","lwjob:2");
+            TerminalCard(p,2,"Охранять","1 еда и 1 вода · укрепит оборону","lwjob:3");
+            TerminalCard(p,3,"Подготовить лекарства","1 еда и 1 вода · сделает бинты","lwjob:4");
+            TerminalCard(p,4,"Забрать результат","Награда за готовое задание","lwcollect");
         }
         case 30:{
-            format(title,sizeof title,"CAMPAIGN / CHAPTER %d OF 6",LWStoryPhase<6?LWStoryPhase+1:6);
+            format(title,sizeof title,"Кампания · глава %d из 6",LWStoryPhase<6?LWStoryPhase+1:6);
             TerminalHeader(p,title);
             TabletObjective(p,sub,sizeof sub);
             TerminalCard(p,0,LWStoryNames[LWStoryPhase],sub,"track:objective");
-            TerminalCard(p,1,"SETTLEMENTS","DEVELOP YOUR HOME","lwpage:24");
-            TerminalCard(p,2,"BUNKER RAID","RECOVER INTEL AFTER SEARCHING ALL BOXES","lwraid:3");
-            TerminalCard(p,3,"DISTRICTS","SECURE TWO STRONG DISTRICTS","page:19");
-            TerminalCard(p,4,"START CONVOY","CHAPTER 5 / COMMERCE START POINT","lwconvoy");
-            TerminalCard(p,5,"CONVOY ROUTE","MARK CURRENT WAYPOINT","lwconvoyroute");
-            TerminalCard(p,6,"EVACUATION","FINISH THE TEAM CAMPAIGN","page:18");
+            TerminalCard(p,1,"Поселения","Развивай свой лагерь","lwpage:24");
+            TerminalCard(p,2,"Вылазка в бункер","Найди сведения во всех ящиках","lwraid:3");
+            TerminalCard(p,3,"Районы","Удержи два укреплённых района","page:19");
+            TerminalCard(p,4,"Запустить конвой","Глава 5 · старт в Коммерсе","lwconvoy");
+            TerminalCard(p,5,"Маршрут конвоя","Отметить следующую точку","lwconvoyroute");
+            TerminalCard(p,6,"Эвакуация","Завершить кампанию команды","page:18");
         }
         case 31:{
-            TerminalHeader(p,"BUILDING RAIDS / VISIT THE ENTRANCE");
+            TerminalHeader(p,"Вылазки · подойди ко входу");
             for(new site;site<4;site++){
                 format(q,sizeof q,"SELECT remaining,cooldown FROM lws_raids WHERE id=%d;",site);
                 new DBResult:r=DB_ExecuteQuery(Database,q);
                 if(r){
-                    format(sub,sizeof sub,"ACTIVE %d SEC / RESET %d SEC",DB_GetFieldInt(r,0),DB_GetFieldInt(r,1));
+                    format(sub,sizeof sub,"Осталось %d с · до сброса %d с",DB_GetFieldInt(r,0),DB_GetFieldInt(r,1));
                     DB_FreeResultSet(r);
                 }
                 format(action,sizeof action,"lwraid:%d",site);
                 TerminalCard(p,site,LWRaidNames[site],sub,action);
             }
-            if(RaidCurrent(p)>=0)TerminalCard(p,5,"LEAVE RAID","RETURN TO THE EXIT","lwraidexit");
+            if(RaidCurrent(p)>=0)TerminalCard(p,5,"Покинуть вылазку","Вернись к выходу","lwraidexit");
         }
         case 32:{
             new site=LWChoice[p];
             if(site<0||site>=4)site=0;
             TerminalHeader(p,LWRaidNames[site]);
-            TerminalCard(p,0,"MARK ENTRANCE","SHOW ON RADAR","lwraidroute");
-            TerminalCard(p,1,"ENTER BUILDING","AT THE ENTRANCE / ON FOOT","lwraidenter");
+            TerminalCard(p,0,"Отметить вход","Показать на радаре","lwraidroute");
+            TerminalCard(p,1,"Войти в здание","Подойди пешком ко входу","lwraidenter");
             if(RaidCurrent(p)>=0){
-                TerminalCard(p,2,"UNLOCK DOOR","ONE LOCKPICK / STAND AT THE DOOR","lwraidunlock");
-                TerminalCard(p,3,"LEAVE BUILDING","STAND AT THE EXIT","lwraidexit");
+                TerminalCard(p,2,"Вскрыть дверь","Подойди к двери с отмычкой","lwraidunlock");
+                TerminalCard(p,3,"Выйти из здания","Подойди к выходу","lwraidexit");
             }
         }
         case 33:{
-            TerminalHeader(p,"TALENTS / ONE POINT PER 100 TOTAL XP");
+            TerminalHeader(p,"Таланты · 1 очко за 100 опыта");
             new names[4][]={
-                "MEDIC","MECHANIC","SCOUT","BUILDER"
+                "Медик","Механик","Разведчик","Строитель"
             }
             ;
             for(new k;k<4;k++){
-                format(sub,sizeof sub,"RANK %d/3 / UNLOCK AT A CAMP",LivingRank(p,k));
+                format(sub,sizeof sub,"Ранг %d/3 · улучшай в лагере",LivingRank(p,k));
                 format(action,sizeof action,"lwperk:%d",k);
                 TerminalCard(p,k,names[k],sub,action);
             }
         }
         case 34:{
-            TerminalHeader(p,"WORLD EDITOR / HOST RIGHTS REQUIRED");
+            TerminalHeader(p,"Редактор мира хозяина");
             if(LivingCanEdit(p)){
-                TerminalCard(p,0,"PLACE OBJECT","PREVIEW / MOVE / ROTATE / SAVE","lwpage:35");
-                TerminalCard(p,1,"PLACE VEHICLE","UNOWNED / NORMAL KEY RULES","lwcar:400");
-                TerminalCard(p,2,"PLACE MOTORBIKE","SANCHEZ / NORMAL KEY RULES","lwcar:468");
-                TerminalCard(p,3,"PLACE VAN","BURRITO / NORMAL KEY RULES","lwcar:482");
-                TerminalCard(p,4,"PLACE PLAYER REFUGE","SAFE BUBBLE / SPAWN OPTION","lwrefuge");
-                TerminalCard(p,5,"PLACE INFECTED ZONE","50 METRE PRESSURE ZONE","lwzone");
-                TerminalCard(p,6,"PLACED ENTITIES","REPOSITION OR REMOVE","lweditlist:0");
+                TerminalCard(p,0,"Поставить объект","Размести, поверни и сохрани","lwpage:35");
+                TerminalCard(p,1,"Поставить машину","Без хозяина · нужен ключ","lwcar:400");
+                TerminalCard(p,2,"Поставить мотоцикл","Санчес · нужен ключ","lwcar:468");
+                TerminalCard(p,3,"Поставить фургон","Буррито · нужен ключ","lwcar:482");
+                TerminalCard(p,4,"Поставить убежище","Безопасная зона и точка появления","lwrefuge");
+                TerminalCard(p,5,"Поставить зону заражения","Опасная зона на 50 метров","lwzone");
+                TerminalCard(p,6,"Размещённые объекты","Переместить или удалить","lweditlist:0");
             }
         }
         case 35:{
-            TerminalHeader(p,"OBJECT PALETTE / CHOOSE THEN USE THE GIZMO");
+            TerminalHeader(p,"Выбери объект и отрегулируй положение");
             if(LivingCanEdit(p))for(new k;k<12;k++){
                 format(action,sizeof action,"lwprop:%d",k);
-                TerminalCard(p,k,LWPaletteNames[k],"PREVIEW ONLY UNTIL YOU CLICK SAVE",action);
+                TerminalCard(p,k,LWPaletteNames[k],"До сохранения видишь только ты",action);
             }
         }
         case 36:{
-            TerminalHeader(p,"WORLD EDITOR / PLACED ENTITIES");
+            TerminalHeader(p,"Редактор · объекты мира");
             if(LivingCanEdit(p)){
                 format(q,sizeof q,"SELECT id,kind,model,revision FROM lws_edits WHERE deleted=0 ORDER BY id DESC LIMIT 10 OFFSET %d;",LWOffset[p]);
                 new DBResult:r=DB_ExecuteQuery(Database,q);
                 if(r){
                     for(new row,n=DB_GetRowCount(r);row<n;row++){
-                        format(title,sizeof title,"ENTITY #%d / TYPE %d",DB_GetFieldInt(r,0),DB_GetFieldInt(r,1));
-                        format(sub,sizeof sub,"MODEL %d / REVISION %d",DB_GetFieldInt(r,2),DB_GetFieldInt(r,3));
+                        format(title,sizeof title,"Объект №%d · тип %d",DB_GetFieldInt(r,0),DB_GetFieldInt(r,1));
+                        format(sub,sizeof sub,"Модель %d · версия %d",DB_GetFieldInt(r,2),DB_GetFieldInt(r,3));
                         format(action,sizeof action,"lwedit:%d",DB_GetFieldInt(r,0));
                         TerminalCard(p,row,title,sub,action);
                         DB_SelectNextRow(r);
@@ -154,49 +154,49 @@ stock LivingMenuCards(p,page) {
                     DB_FreeResultSet(r);
                 }
                 format(action,sizeof action,"lweditlist:%d",LWOffset[p]>9?LWOffset[p]-10:0);
-                TerminalCard(p,10,"PREVIOUS","PREVIOUS TEN ENTITIES",action);
+                TerminalCard(p,10,"Назад","Предыдущие десять объектов",action);
                 format(action,sizeof action,"lweditlist:%d",LWOffset[p]+10);
-                TerminalCard(p,11,"NEXT","NEXT TEN ENTITIES",action);
+                TerminalCard(p,11,"Далее","Следующие десять объектов",action);
             }
         }
         case 37:{
-            TerminalHeader(p,"EDIT ENTITY / CLAIMED CARS ARE PROTECTED");
+            TerminalHeader(p,"Правка объекта · личные машины защищены");
             if(LivingCanEdit(p)){
-                TerminalCard(p,0,"REPOSITION HERE","NON-VEHICLE ENTITIES / USE GIZMO","lweditmove");
-                TerminalCard(p,1,"REMOVE","CONFIRM BEFORE APPLYING","lweditconfirm");
+                TerminalCard(p,0,"Переместить сюда","Доступно для объектов, кроме машин","lweditmove");
+                TerminalCard(p,1,"Удалить","Потребуется подтверждение","lweditconfirm");
             }
         }
         case 38:{
-            TerminalHeader(p,"HORDE MOVEMENTS / ACTIVE SERVER TIME");
+            TerminalHeader(p,"Движение орд");
             for(new h;h<3;h++){
                 format(q,sizeof q,"SELECT state,remaining,strength,kills FROM lws_hordes WHERE id=%d;",h);
                 new DBResult:r=DB_ExecuteQuery(Database,q);
                 if(r){
-                    format(title,sizeof title,"HORDE %d / STATE %d",h+1,DB_GetFieldInt(r,0));
-                    format(sub,sizeof sub,"%d SEC / KILLS %d OF %d",DB_GetFieldInt(r,1),DB_GetFieldInt(r,3),DB_GetFieldInt(r,2));
+                    format(title,sizeof title,"Орда %d · состояние %d",h+1,DB_GetFieldInt(r,0));
+                    format(sub,sizeof sub,"%d сек · убито %d из %d",DB_GetFieldInt(r,1),DB_GetFieldInt(r,3),DB_GetFieldInt(r,2));
                     DB_FreeResultSet(r);
                 }
                 format(action,sizeof action,"lwhorde:%d",h);
                 TerminalCard(p,h,title,sub,action);
             }
-            TerminalCard(p,4,"CAMP DEFENSE","ASSIGN GUARDS / REPAIR / DEVELOP","lwpage:24");
+            TerminalCard(p,4,"Оборона лагеря","Охрана, ремонт и развитие","lwpage:24");
         }
         case 39:{
-            TerminalHeader(p,"REMOVE WORLD ENTITY / CONFIRM");
-            TerminalCard(p,0,"REMOVE ENTITY","ONLY THIS EDITOR ENTITY IS REMOVED","lweditdelete");
-            TerminalCard(p,1,"CANCEL","RETURN WITHOUT CHANGES","lwpage:36");
+            TerminalHeader(p,"Подтверди удаление объекта");
+            TerminalCard(p,0,"Удалить объект","Будет удалён выбранный объект","lweditdelete");
+            TerminalCard(p,1,"Отмена","Вернуться без изменений","lwpage:36");
         }
         case 40:{
-            TerminalHeader(p,"RAID INTERACTION");
+            TerminalHeader(p,"Действия в вылазке");
             new target=InteractionID[p];
-            if(target==5)TerminalCard(p,0,"EXIT BUILDING","KEEP YOUR SUPPLIES","lwraidexit");
+            if(target==5)TerminalCard(p,0,"Выйти из здания","Добыча останется у тебя","lwraidexit");
             else if(target==0){
-                format(sub,sizeof sub,"COST 1 LOCKPICK / %d HELD",LockpickCount(p));
-                TerminalCard(p,0,"UNLOCK DOOR",sub,"lwraidunlock");
+                format(sub,sizeof sub,"Нужна 1 отмычка · есть %d",LockpickCount(p));
+                TerminalCard(p,0,"Вскрыть дверь",sub,"lwraidunlock");
             }
             else {
                 format(action,sizeof action,"lwraidsearch:%d",target-1);
-                TerminalCard(p,0,"SEARCH CONTAINER","STAY NEARBY / TAKES TIME",action);
+                TerminalCard(p,0,"Обыскать контейнер","Оставайся рядом до конца обыска",action);
             }
         }
         default:return 0;
@@ -235,7 +235,7 @@ stock LivingMenuAction(p,const action[]) {
         TerminalClose(p);
         LWInputKind[p]=1;
         LWInputItem[p]=item;
-        ShowPlayerDialog(p,LW_INPUT_DIALOG,DIALOG_STYLE_INPUT,"COMMUNITY DONATION","Enter 1..20. Stock capacity is 500 per item.\nYour items are consumed only after a valid transfer.","DONATE","CANCEL");
+        RussianDialog(p,LW_INPUT_DIALOG,DIALOG_STYLE_INPUT,"Пополнение запасов","Введи число от 1 до 20. Склад вмещает 500 предметов каждого вида.\nИз рюкзака спишется только принятая складом передача.","Передать","Отмена");
         return 1;
     }
     if(!strfind(action,"lwworker:")){
@@ -256,14 +256,14 @@ stock LivingMenuAction(p,const action[]) {
         return 1;
     }
     if(!strcmp(action,"lwproject")){
-        new q[240],text[180];
+        new q[240],text[360];
         format(q,sizeof q,"SELECT tier,project,remaining,defense,morale FROM lws_camps WHERE id=%d;",c);
         new DBResult:r=DB_ExecuteQuery(Database,q);
         if(r){
-            format(text,sizeof text,"Tier: %d\nProject target: %d\nWork left: %d sec\nDefense: %d\nMorale: %d\nProjects pause when the camp is empty.",DB_GetFieldInt(r,0),DB_GetFieldInt(r,1),DB_GetFieldInt(r,2),DB_GetFieldInt(r,3),DB_GetFieldInt(r,4));
+            format(text,sizeof text,"Уровень: %d\nЦель проекта: %d\nОсталось: %d сек\nЗащита: %d\nБоевой дух: %d\nПроект приостанавливается, когда лагерь пуст.",DB_GetFieldInt(r,0),DB_GetFieldInt(r,1),DB_GetFieldInt(r,2),DB_GetFieldInt(r,3),DB_GetFieldInt(r,4));
             DB_FreeResultSet(r);
             TerminalClose(p);
-            ShowPlayerDialog(p,HELP_PAGE_DIALOG,DIALOG_STYLE_MSGBOX,"SETTLEMENT",text,"CLOSE","");
+            RussianDialog(p,HELP_PAGE_DIALOG,DIALOG_STYLE_MSGBOX,"Поселение",text,"Закрыть","");
         }
         return 1;
     }

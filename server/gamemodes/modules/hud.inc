@@ -1,7 +1,7 @@
 #define HUD_PARTS 18
 new PlayerText:SurvivalHUD[MAX_PLAYERS][HUD_PARTS];
 new bool:HUDReady[MAX_PLAYERS];
-new HudNoticeUntil[MAX_PLAYERS],HudNoticeText[MAX_PLAYERS][64];
+new HudNoticeUntil[MAX_PLAYERS],HudNoticeText[MAX_PLAYERS][160];
 stock HudPercent(Float:value) {
     new n=floatround(value);
     return n<0 ? 0:n>100 ? 100:n;
@@ -13,8 +13,10 @@ stock PlayerText:HudSprite(playerid,Float:x,Float:y,Float:w,Float:h,colour) {
     PlayerTextDrawColour(playerid,t,colour);
     return t;
 }
-stock PlayerText:HudLabel(playerid,Float:x,Float:y,const text[],Float:size=0.18,bool:right=false) {
-    new PlayerText:t=CreatePlayerTextDraw(playerid,x,y,text);
+stock PlayerText:HudLabel(playerid,Float:x,Float:y,const text[],Float:size=0.18,bool:right=false,bool:tablet=false) {
+    new payload[350];
+    format(payload,sizeof payload,tablet?"!ZST!%s":"!ZSU!%s",text);
+    new PlayerText:t=CreatePlayerTextDraw(playerid,x,y,payload);
     PlayerTextDrawFont(playerid,t,TEXT_DRAW_FONT:1);
     PlayerTextDrawLetterSize(playerid,t,size,0.95);
     PlayerTextDrawColour(playerid,t,0xE8EEEFFF);
@@ -23,6 +25,11 @@ stock PlayerText:HudLabel(playerid,Float:x,Float:y,const text[],Float:size=0.18,
     PlayerTextDrawSetProportional(playerid,t,true);
     if(right) PlayerTextDrawAlignment(playerid,t,TEXT_DRAW_ALIGN:3);
     return t;
+}
+stock HudSetText(p,PlayerText:draw,const text[]) {
+    new payload[350];
+    format(payload,sizeof payload,"!ZSU!%s",text);
+    return PlayerTextDrawSetString(p,draw,payload);
 }
 stock HudDestroy(playerid) {
     if(!HUDReady[playerid]) return 0;
@@ -78,7 +85,7 @@ stock HudCreate(playerid) {
     new Float:scale=HudScale(playerid);
     SurvivalHUD[playerid][0]=HudSprite(playerid,628.0-182.0*scale,324.0,182.0*scale,23.0,0x111B25DD);
     SurvivalHUD[playerid][1]=HudSprite(playerid,628.0-182.0*scale,324.0,2.0,23.0,0xE7B870FF);
-    SurvivalHUD[playerid][2]=HudStatusLabel(playerid,9.0,328.0,"SURVIVOR");
+    SurvivalHUD[playerid][2]=HudStatusLabel(playerid,9.0,328.0,"Выживший");
     for(new row;row<3;row++) {
         new i=3+row*4;
         new Float:y=352.0+float(row)*18.0;
@@ -89,38 +96,38 @@ stock HudCreate(playerid) {
     }
     SurvivalHUD[playerid][15]=HudStatusLabel(playerid,8.0,408.0," ",0.18);
     SurvivalHUD[playerid][16]=HudStatusLabel(playerid,8.0,307.0," ",0.19);
-    SurvivalHUD[playerid][17]=HudStatusLabel(playerid,8.0,289.0,"ALT - INTERACT",0.19);
+    SurvivalHUD[playerid][17]=HudStatusLabel(playerid,8.0,289.0,"Действия рядом",0.19);
     HUDReady[playerid]=true;
     HudUpdate(playerid);
     return 1;
 }
 stock HudNotice(playerid,const text[],seconds=6) {
-    format(HudNoticeText[playerid],64,"%s",text);
+    format(HudNoticeText[playerid],160,"%s",text);
     HudNoticeUntil[playerid]=gettime()+seconds;
     return 1;
 }
 stock HudUpdate(playerid) {
     if(!HUDReady[playerid] || IsTerminalOpen(playerid)) return 0;
     InteractionHint(playerid);
-    new title[48],camp=PlayerCamp(playerid),colour=0xE8EEEFFF;
+    new title[224],camp=PlayerCamp(playerid),colour=0xE8EEEFFF;
     if(DownUntil[playerid]>gettime()) {
-        format(title,sizeof title,"DOWNED   %d SEC",DownUntil[playerid]-gettime());
+        format(title,sizeof title,"Ранен · осталось %d сек",DownUntil[playerid]-gettime());
         colour=0xFF8D83FF;
     }
     else if(camp>=0 && !IsCampProtected(playerid)) {
-        format(title,sizeof title,"CAMP UNDER ATTACK");
+        format(title,sizeof title,"Лагерь под атакой");
         colour=0xFF8D83FF;
     }
     else if(HP[playerid]<30.0) {
-        format(title,sizeof title,"CRITICAL HEALTH");
+        format(title,sizeof title,"Критически мало здоровья");
         colour=0xFF8D83FF;
     }
     else if(IsCampProtected(playerid)) {
-        format(title,sizeof title,"SAFE AREA");
+        format(title,sizeof title,"Безопасная зона");
         colour=0xB5E6ACFF;
     }
-    else format(title,sizeof title,"OUTSIDE SAFE AREA");
-    PlayerTextDrawSetString(playerid,SurvivalHUD[playerid][2],title);
+    else format(title,sizeof title,"За пределами убежища");
+    HudSetText(playerid,SurvivalHUD[playerid][2],title);
     PlayerTextDrawColour(playerid,SurvivalHUD[playerid][2],colour);
     for(new i;i<3;i++) PlayerTextDrawShow(playerid,SurvivalHUD[playerid][i]);
 
@@ -128,7 +135,7 @@ stock HudUpdate(playerid) {
     values[0]=HudPercent(Hunger[playerid]);
     values[1]=HudPercent(Thirst[playerid]);
     values[2]=HudPercent(Infection[playerid]);
-    new const labels[][]={"FOOD","WATER","INFECTION"};
+    new const labels[][]={"Сытость","Жажда","Заражение"};
     for(new row;row<3;row++) {
         new i=3+row*4;
         new bool:visible=HudPreference[playerid]==2 || (row==2 ? values[row]>0 : values[row]<=35);
@@ -139,8 +146,8 @@ stock HudUpdate(playerid) {
         new Float:y=352.0+float(visibleRow++)*18.0,Float:scale=HudScale(playerid);
         new value[10];
         format(value,sizeof value,"%d%%",values[row]);
-        PlayerTextDrawSetString(playerid,SurvivalHUD[playerid][i],labels[row]);
-        PlayerTextDrawSetString(playerid,SurvivalHUD[playerid][i+1],value);
+        HudSetText(playerid,SurvivalHUD[playerid][i],labels[row]);
+        HudSetText(playerid,SurvivalHUD[playerid][i+1],value);
         new warning=(row==2 ? values[row]>=45 : values[row]<=15) ? 0xFF8D83FF : 0xE7B870FF;
         PlayerTextDrawSetPos(playerid,SurvivalHUD[playerid][i],628.0-104.0*scale,y);
         PlayerTextDrawSetPos(playerid,SurvivalHUD[playerid][i+1],628.0-8.0*scale,y);
@@ -151,36 +158,36 @@ stock HudUpdate(playerid) {
         if(values[row]) PlayerTextDrawShow(playerid,SurvivalHUD[playerid][i+3]);
         else PlayerTextDrawHide(playerid,SurvivalHUD[playerid][i+3]);
     }
-    new flags[48];
-    if(DownUntil[playerid]>gettime()) format(flags,sizeof flags,"TEAMMATE CAN REVIVE YOU");
-    else if(Bleeding[playerid] && Fracture[playerid]) format(flags,sizeof flags,"BLEEDING   /   FRACTURE");
-    else if(Bleeding[playerid]) format(flags,sizeof flags,"BLEEDING  /  USE BANDAGE");
-    else if(Fracture[playerid]) format(flags,sizeof flags,"FRACTURE  /  USE SPLINT");
+    new flags[224];
+    if(DownUntil[playerid]>gettime()) format(flags,sizeof flags,"Напарник может поднять тебя");
+    else if(Bleeding[playerid] && Fracture[playerid]) format(flags,sizeof flags,"Кровотечение и перелом");
+    else if(Bleeding[playerid]) format(flags,sizeof flags,"Кровотечение · нужен бинт");
+    else if(Fracture[playerid]) format(flags,sizeof flags,"Перелом · нужна шина");
     if(flags[0]) {
-        PlayerTextDrawSetString(playerid,SurvivalHUD[playerid][15],flags);
+        HudSetText(playerid,SurvivalHUD[playerid][15],flags);
         PlayerTextDrawColour(playerid,SurvivalHUD[playerid][15],0xFF8D83FF);
         PlayerTextDrawShow(playerid,SurvivalHUD[playerid][15]);
     } else PlayerTextDrawHide(playerid,SurvivalHUD[playerid][15]);
     if(HudNoticeUntil[playerid]>gettime()) {
-        PlayerTextDrawSetString(playerid,SurvivalHUD[playerid][16],HudNoticeText[playerid]);
+        HudSetText(playerid,SurvivalHUD[playerid][16],HudNoticeText[playerid]);
         PlayerTextDrawShow(playerid,SurvivalHUD[playerid][16]);
     } else PlayerTextDrawHide(playerid,SurvivalHUD[playerid][16]);
     return 1;
 }
 stock ShowSurvivalHelp(playerid) {
-    return ShowPlayerDialog(playerid,HELP_DIALOG,DIALOG_STYLE_LIST,"SURVIVOR GUIDE","SURVIVAL AND HEALTH\nCAMPS AND SUPPLIES\nVEHICLES AND KEYS\nTEAM AND RESCUE\nWORLD AND EXPEDITIONS","OPEN","CLOSE");
+    return RussianDialog(playerid,HELP_DIALOG,DIALOG_STYLE_LIST,"Справочник выжившего","Здоровье и выживание\nЛагеря и припасы\nМашины и ключи\nКоманда и спасение\nМир и экспедиции","Открыть","Закрыть");
 }
 stock HelpDialogResponse(playerid,dialogid,response,listitem) {
     if(dialogid==HELP_PAGE_DIALOG) return 1;
     if(dialogid!=HELP_DIALOG) return 0;
     if(!response || !Auth[playerid]) return 1;
-    new body[600];
+    new body[1200];
     switch(listitem) {
-        case 0:format(body,sizeof body,"/BAG - /USE FOOD|WATER|MEDKIT|BANDAGE|SPLINT\n/WOUNDS - /SKILLS - /RECIPES\n/CRAFT RECIPE - /SAVE\n\nThe small HUD shows needs and injuries.\nInfection requires a vaccine. /USE VACCINE");
-        case 1:format(body,sizeof body,"/CAMPS - SELECT A CAMP TO MARK ON RADAR\n/CAMP - SHOP, MEDIC AND SERVICES\n/STASH PUT|TAKE ITEM COUNT\n/BUILD WOOD|METAL\n/GENERATOR BUILD|FUEL|TOGGLE\n/FACILITY BUILD BENCH\n\nCamp interiors are protected from infected.");
-        case 2:format(body,sizeof body,"/LOCKPICK CRAFT - /BREAKIN - /KEYCRAFT\n/KEYS - /REKEY - /GARAGE - /TUNE\n/ENGINE - /LOCK - /REFUEL - /REPAIR - /CAR\n/CAROFFER PLAYER PRICE - /ACCEPTCAR\n/TRUNK PUT|TAKE ITEM COUNT\n\nBreaking in does not transfer ownership.");
-        case 3:format(body,sizeof body,"/ROLE - /AID REVIVE|BANDAGE|CARRY|LOAD ID\n/AID DROP - /R MESSAGE\n\nWhen downed, ask a teammate for help.\nAfter 15 seconds /GIVEUP allows normal respawn.\nThe normal death cost still applies.\nRelogging does not reset the timer.");
-        default:format(body,sizeof body,"/SITES - /SEARCH - /NAV\n/DISTRICT - /RADIO - /EVAC - /EVENT\n/LURE - /ALARM - /WORLD\n/UPGRADE RACK|RADIATOR|MUFFLER\n/BATTERY - /DROPBAG - /NOTE - /TRACES\n\nCamp icons stay visible on the map.");
+        case 0:format(body,sizeof body,"В рюкзаке можно использовать воду, еду, аптечку, бинт или шину.\nВ разделе «Здоровье» доступны лечение и уход за ранами.\nДля снятия заражения нужна вакцина.");
+        case 1:format(body,sizeof body,"Выбери лагерь на карте и поставь метку.\nВ убежище есть магазин, медик, склад и мастерская.\nДля работы построек может понадобиться генератор.");
+        case 2:format(body,sizeof body,"Подойди к машине и нажми клавишу взаимодействия.\nДля взлома нужна отмычка. Чтобы оформить машину, изготовь ключ.\nЛичные машины сохраняются в гараже.");
+        case 3:format(body,sizeof body,"В разделе «Команда» можно перевязать, поднять или перенести раненого.\nПосле ранения подожди помощи или возродись через меню «Здоровье».\nПереподключение не сбрасывает отсчёт.");
+        default:format(body,sizeof body,"На тактической карте есть лагеря, вылазки, орды и машины.\nВ журнале можно отметить маршрут к текущей цели кампании.");
     }
-    return ShowPlayerDialog(playerid,HELP_PAGE_DIALOG,DIALOG_STYLE_MSGBOX,"SURVIVOR GUIDE",body,"CLOSE","");
+    return RussianDialog(playerid,HELP_PAGE_DIALOG,DIALOG_STYLE_MSGBOX,"Справочник выжившего",body,"Закрыть","");
 }

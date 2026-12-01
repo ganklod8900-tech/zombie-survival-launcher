@@ -13,7 +13,7 @@ stock bool:KnockDown(playerid) {
     if(DownUntil[playerid]) return false;
     DownUntil[playerid]=gettime()+90;HP[playerid]=10.0;ResetTeam(playerid);Search[playerid]=-1;RepairTarget[playerid]=0;
     if(!SavePlayer(playerid)) return false;
-    if(Spawned[playerid]) {RemovePlayerFromVehicle(playerid);TogglePlayerControllable(playerid,false);ApplyAnimation(playerid,"PED","KO_shot_front",4.1,false,false,false,true,0,SYNC_ALL);SetPlayerArmour(playerid,Armour[playerid]);SetPlayerHealth(playerid,10.0);SendClientMessage(playerid,BAD,"Downed for 90s. Teammates: /aid revive|bandage|carry|load ID. Disconnecting does not reset the timer.");}
+    if(Spawned[playerid]) {RemovePlayerFromVehicle(playerid);TogglePlayerControllable(playerid,false);ApplyAnimation(playerid,"PED","KO_shot_front",4.1,false,false,false,true,0,SYNC_ALL);SetPlayerArmour(playerid,Armour[playerid]);SetPlayerHealth(playerid,10.0);RussianChat(playerid,BAD,"Ты тяжело ранен. Напарник может помочь в течение 90 секунд. Переподключение не сбрасывает таймер.");}
     return true;
 }
 stock bool:AidApply(helper,target,kind,bool:checkRange=true) {
@@ -33,7 +33,7 @@ stock bool:AidApply(helper,target,kind,bool:checkRange=true) {
 stock bool:BeginAid(helper,target,kind) {
     if(!TeamNear(helper,target) || DownUntil[helper] || GetPlayerState(helper)!=PLAYER_STATE_ONFOOT || (kind!=0 && kind!=1) || (kind==0 && DownUntil[target]<=gettime()) || (kind==1 && !Bleeding[target])) return false;
     AidTarget[helper]=target;AidKind[helper]=kind;AidGeneration[helper]=Generation[target];AidStarted[helper]=gettime();AidSeconds[helper]=Role[helper]==1 ? 4:8;
-    SendClientMessage(helper,COLOR,"Helping teammate. Stay within 3m on foot; damage cancels. Resources spent only on success.");return true;
+    RussianChat(helper,COLOR,"Помощь начата. Оставайся пешком в пределах 3 метров. Урон прервёт действие.");return true;
 }
 stock bool:CarryPlayer(helper,target,bool:load=false) {
     if(!TeamNear(helper,target) || DownUntil[helper] || DownUntil[target]<=gettime() || GetPlayerState(helper)!=PLAYER_STATE_ONFOOT || (CarriedBy[target]!=INVALID_PLAYER_ID && CarriedBy[target]!=helper)) return false;

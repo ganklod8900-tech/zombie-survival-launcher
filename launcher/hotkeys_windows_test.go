@@ -89,4 +89,12 @@ func TestWindowsActualKeyBridgePolicy(t *testing.T) {
 	if old != 0 || menu != 1 || interact != 2 {
 		t.Fatal("remapped menu and interaction did not replace the default keys")
 	}
+	decode, err := dll.FindProc("ZS_TestDecodeRussian@0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ok, _, _ := decode.Call()
+	if ok != 1 {
+		t.Fatal("the actual game module does not decode Cyrillic text")
+	}
 }

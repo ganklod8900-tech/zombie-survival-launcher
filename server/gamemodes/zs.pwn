@@ -72,6 +72,8 @@ forward TerminalResponse(playerid,dialogid,response,const inputtext[]);
 forward ClearWasteland(playerid);
 forward bool:IsCampProtected(playerid);
 forward bool:CommitPlayer(playerid,const action[],const details[]="");
+new const ItemLabels[ITEMS][]={"еда","вода","аптечка","вакцина","топливо","дерево","лом","детали","инструменты","ткань","бинт","шина"};
+#include "modules/russian_ui.inc"
 #include "modules/world_rules.inc"
 #include "modules/storage.inc"
 #include "modules/schema.inc"
@@ -125,7 +127,7 @@ main() {}
 public OnGameModeInit() {
     SetGameModeText("Zombie Survival Co-op / 10");
     SetServerRule("coop_humans", "0"); SetServerRule("coop_human_limit", "10");
-    SetServerRule("coop_npcs", "0"); SetServerRule("coop_version", "0.14.0"); SetServerRule("coop_state", "ready");
+    SetServerRule("coop_npcs", "0"); SetServerRule("coop_version", "0.14.1"); SetServerRule("coop_state", "ready");
     UsePlayerPedAnims(); ManualVehicleEngineAndLights(); DisableInteriorEnterExits(); EnableStuntBonusForAll(false);
     Database=DB_Open("survival.sqlite");
     if (!Database) { print("FATAL: cannot open survival.sqlite"); SendRconCommand("exit"); return 0; }
@@ -183,7 +185,7 @@ public OnPlayerConnect(playerid) {
     for(new p;p<MAX_PLAYERS;p++) if(IsPlayerConnected(p) && !IsPlayerNPC(p)) count++;
     if(count>HUMAN_LIMIT || !Healthy) { Kick(playerid); return 1; }
     TogglePlayerSpectating(playerid,true);
-    ShowPlayerDialog(playerid,LOGIN_DIALOG,DIALOG_STYLE_PASSWORD,"Private co-op login","Enter your personal 64-character token.\nAsk the server owner to create your account first.","Login","Leave");
+    RussianDialog(playerid,LOGIN_DIALOG,DIALOG_STYLE_PASSWORD,"Вход в мир","Вставь личный токен: Ctrl+V.\nЕсли токена нет, попроси приглашение у хозяина мира.","Войти","Выйти");
     return 1;
 }
 public OnPlayerDisconnect(playerid, reason) {
@@ -208,12 +210,12 @@ public OnDialogResponse(playerid,dialogid,response,listitem,inputtext[]) {
     if(!Healthy || strlen(inputtext)!=64 || !Login(playerid,inputtext)) {
         Attempts[playerid]++;
         if(Attempts[playerid]>=3) { Kick(playerid); return 1; }
-        ShowPlayerDialog(playerid,LOGIN_DIALOG,DIALOG_STYLE_PASSWORD,"Login failed","Check nickname and token. No public registration.","Retry","Leave");
+        RussianDialog(playerid,LOGIN_DIALOG,DIALOG_STYLE_PASSWORD,"Не удалось войти","Проверь ник и личный токен из приглашения.","Повторить","Выйти");
         return 1;
     }
     TogglePlayerSpectating(playerid,false);
     SetSpawnInfo(playerid,1,0,PX[playerid],PY[playerid],PZ[playerid],PA[playerid],WEAPON_FIST,0,WEAPON_FIST,0,WEAPON_FIST,0);
-    SpawnPlayer(playerid); SendClientMessage(playerid,COLOR,"WELCOME TO DEAD STATE. PRESS M FOR THE SURVIVOR MENU.");
+    SpawnPlayer(playerid); RussianChat(playerid,COLOR,"Ты в мире выживания. Открой планшет клавишей M.");
     return 1;
 }
 public OnPlayerRequestSpawn(playerid) { return Auth[playerid]; }
@@ -231,7 +233,7 @@ public OnPlayerSpawn(playerid) {
     for(new i,n=DB_GetRowCount(r);i<n;i++) { GivePlayerWeapon(playerid,WEAPON:DB_GetFieldInt(r,1),DB_GetFieldInt(r,2));WeaponPendingUntil[playerid][DB_GetFieldInt(r,0)]=GetTickCount()+3000; DB_SelectNextRow(r); }
     DB_FreeResultSet(r);HudCreate(playerid);MarkCamps(playerid);LivingPlayerSpawn(playerid);HudUpdate(playerid);TickWasteland(playerid,true);
     if(IsCampProtected(playerid) && !DownUntil[playerid]) TabletOpen(playerid);
-    else HudNotice(playerid,"PRESS M FOR THE SURVIVOR MENU",10);
+    else HudNotice(playerid,"M — открыть планшет",10);
     if(DownUntil[playerid]) ApplyAnimation(playerid,"PED","KO_shot_front",4.1,false,false,false,true,0,SYNC_ALL);
     return 1;
 }
@@ -268,7 +270,7 @@ public OnPlayerStateChange(playerid,PLAYER_STATE:newstate,PLAYER_STATE:oldstate)
     if(newstate==PLAYER_STATE_DRIVER && Auth[playerid]) {
         if(DownUntil[playerid]) {RemovePlayerFromVehicle(playerid);return 1;}
         new v=GetPlayerVehicleID(playerid); LastVehicle[playerid]=v;
-        if(VehicleID[v] && (VehicleInWorkshop(v) || !CanDriveCar(playerid,v))) {RemovePlayerFromVehicle(playerid);SendClientMessage(playerid,BAD,"A matching key or a recent hotwire is required to drive this car.");}
+        if(VehicleID[v] && (VehicleInWorkshop(v) || !CanDriveCar(playerid,v))) {RemovePlayerFromVehicle(playerid);RussianChat(playerid,BAD,"Нужен ключ или временный доступ после взлома.");}
     }
     return 1;
 }

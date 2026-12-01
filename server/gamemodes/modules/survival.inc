@@ -85,7 +85,7 @@ public Tick() {
         if(Search[p]>=0) {
             new site=Search[p];
             if(GetPlayerState(p)!=PLAYER_STATE_ONFOOT || GetPlayerInterior(p)!=0 || GetPlayerVirtualWorld(p)!=0 || !IsPlayerInRangeOfPoint(p,6.0,Sites[site][0],Sites[site][1],Sites[site][2])) { Search[p]=-1; continue; }
-            if(gettime()-SearchStarted[p]>=(Role[p]==3 ? 3:5)) { Search[p]=-1; SendClientMessage(p,COLOR,Loot(p,site) ? "Supplies collected (+$50). Saved atomically.":"Site cooling down, bag full or storage unavailable."); }
+            if(gettime()-SearchStarted[p]>=(Role[p]==3 ? 3:5)) { Search[p]=-1; RussianChat(p,COLOR,Loot(p,site) ? "Припасы собраны. Получено $50.":"Припасы ещё не появились, рюкзак полон или сохранение недоступно."); }
         }
         if(GetPlayerState(p)==PLAYER_STATE_DRIVER) {
             new v=GetPlayerVehicleID(p);

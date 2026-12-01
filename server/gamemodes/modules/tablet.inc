@@ -21,19 +21,19 @@ stock TabletNearestCamp(p) {
 
 stock TabletObjective(p,caption[],size) {
     switch(LWStoryPhase) {
-        case 0:format(caption,size,"CAMP STOCK: 2 FOOD + 2 WATER");
+        case 0:format(caption,size,"Нужны 2 еды и 2 воды в лагере");
         case 1: {
             new c=TabletNearestCamp(p);
-            format(caption,size,"WOOD %d/10  SCRAP %d/8  PARTS %d/4",LivingStock(c,5),LivingStock(c,6),LivingStock(c,7));
+            format(caption,size,"Дерево %d/10 · лом %d/8 · детали %d/4",LivingStock(c,5),LivingStock(c,6),LivingStock(c,7));
         }
-        case 2:format(caption,size,"BUNKER / SEARCH ALL FOUR BOXES");
-        case 3:format(caption,size,"STRONG DISTRICTS %d/2",Scalar("SELECT count(*) FROM districts WHERE powered=1 AND defense>=50;"));
+        case 2:format(caption,size,"Обыщи четыре ящика в бункере");
+        case 3:format(caption,size,"Укреплённые районы %d/2",Scalar("SELECT count(*) FROM districts WHERE powered=1 AND defense>=50;"));
         case 4: {
             new step=Scalar("SELECT route FROM lws_convoy WHERE id=1;");
-            format(caption,size,"CONVOY CHECKPOINTS %d/3",step);
+            format(caption,size,"Точки маршрута конвоя %d/3",step);
         }
-        case 5:format(caption,size,"FUEL %d/6  PARTS %d/6  MED %d/4",EvacFuel,EvacParts,EvacMedkits);
-        default:format(caption,size,"CONTINUE EXPLORING THE WORLD");
+        case 5:format(caption,size,"Топливо %d/6 · детали %d/6 · аптечки %d/4",EvacFuel,EvacParts,EvacMedkits);
+        default:format(caption,size,"Продолжай изучать мир");
     }
 }
 
@@ -52,7 +52,7 @@ stock TabletRoute(p) {
                 candidate=district;
                 break;
             }
-            if(candidate<0) return HudNotice(p,"DISTRICTS SECURED / JOURNAL UPDATING");
+            if(candidate<0) return HudNotice(p,"Районы захвачены. Журнал обновляется");
             x=DistrictPos[candidate][0];y=DistrictPos[candidate][1];z=DistrictPos[candidate][2];
         }
         case 4: {
@@ -62,11 +62,11 @@ stock TabletRoute(p) {
             } else {x=1370.0;y=-1640.0;z=13.5;}
         }
         case 5: {x=EvacPos[0];y=EvacPos[1];z=EvacPos[2];}
-        default:return HudNotice(p,"CAMPAIGN COMPLETE");
+        default:return HudNotice(p,"Кампания завершена");
     }
     TerminalClose(p);
     SetPlayerCheckpoint(p,x,y,z,5.0);
-    HudNotice(p,"CAMPAIGN ROUTE MARKED");
+    HudNotice(p,"Маршрут к цели отмечен");
     return 1;
 }
 
@@ -84,19 +84,18 @@ stock TabletPin(p,Float:x,Float:y,colour,const action[]) {
 }
 
 stock TabletMap(p) {
-    TerminalHeader(p,"TACTICAL MAP / CLICK A MARKER");
+    TerminalHeader(p,"Тактическая карта · выбери метку");
     TerminalDraw[p][56]=HudSprite(p,53.0,122.0,258.0,218.0,0x16232EFF);
-    TerminalDraw[p][57]=HudLabel(p,60.0,324.0,"CAMPS   RAIDS   HORDES   CARS",0.16);
-    PlayerTextDrawSetString(p,TerminalDraw[p][57],"~g~CAMPS  ~y~RAIDS  ~r~HORDES / PATH  ~b~CARS");
+    TerminalDraw[p][57]=HudLabel(p,60.0,324.0,"Лагеря · вылазки · орды · машины",0.16);
     // Grid, reference labels and the north arrow are independent of the pins.
     for(new i;i<3;i++) {
         TerminalDraw[p][94+i]=HudSprite(p,121.0+float(i)*60.0,134.0,0.8,192.0,0x35454FFF);
         TerminalDraw[p][97+i]=HudSprite(p,61.0,182.0+float(i)*48.0,240.0,0.8,0x35454FFF);
     }
-    TerminalDraw[p][100]=HudLabel(p,274.0,153.0,"LV",0.19);
-    TerminalDraw[p][101]=HudLabel(p,74.0,206.0,"SF",0.19);
-    TerminalDraw[p][102]=HudLabel(p,257.0,276.0,"LS",0.19);
-    TerminalDraw[p][103]=HudLabel(p,61.0,123.0,"N",0.17);
+    TerminalDraw[p][100]=HudLabel(p,274.0,153.0,"ЛВ",0.19);
+    TerminalDraw[p][101]=HudLabel(p,74.0,206.0,"СФ",0.19);
+    TerminalDraw[p][102]=HudLabel(p,257.0,276.0,"ЛС",0.19);
+    TerminalDraw[p][103]=HudLabel(p,61.0,123.0,"С",0.17);
     new action[32];
     for(new c;c<CAMP_COUNT;c++){
         format(action,sizeof action,"camp:%d",c);
@@ -143,12 +142,12 @@ stock TabletMap(p) {
         GetPlayerPos(p,x,y,z);
         TabletPin(p,x,y,0xF3F4F5FF,"");
     }
-    TerminalCard(p,0,"TRACK CAMPAIGN","MARK CURRENT OBJECTIVE","track:objective");
-    TerminalCard(p,1,"EXPEDITIONS","SUPPLY LOCATIONS","page:5");
-    TerminalCard(p,2,"CAMPS","PICK A SAFE DESTINATION","page:16");
-    TerminalCard(p,3,"MY VEHICLES","GARAGE / MAP / RECOVERY","page:4");
-    TerminalCard(p,4,"HORDE ACTIVITY","GROUPS / WARNINGS","lwpage:38");
-    TerminalCard(p,5,"RAIDS","CHOOSE A BUILDING","lwpage:31");
+    TerminalCard(p,0,"Маршрут кампании","Отметить текущую цель","track:objective");
+    TerminalCard(p,1,"Экспедиции","Места с припасами","page:5");
+    TerminalCard(p,2,"Лагеря","Выбрать безопасную точку","page:16");
+    TerminalCard(p,3,"Мои машины","Гараж, карта и восстановление","page:4");
+    TerminalCard(p,4,"Активность орд","Группы и предупреждения","lwpage:38");
+    TerminalCard(p,5,"Вылазки","Выбрать здание","lwpage:31");
 }
 
 stock bool:TabletAction(p,const action[]) {
@@ -161,7 +160,7 @@ stock bool:TabletAction(p,const action[]) {
         if(h>=0 && h<3) {
             TerminalClose(p);
             SetPlayerCheckpoint(p,LWHordePos[h][0],LWHordePos[h][1],LWHordePos[h][2],10.0);
-            HudNotice(p,"HORDE LAST KNOWN POSITION MARKED");
+            HudNotice(p,"Последняя позиция орды отмечена");
         }
         return true;
     }
@@ -174,11 +173,11 @@ stock bool:TabletAction(p,const action[]) {
                 GetVehiclePos(v,x,y,z);
                 TerminalClose(p);
                 SetPlayerCheckpoint(p,x,y,z,7.0);
-                HudNotice(p,"YOUR VEHICLE MARKED");
+                HudNotice(p,"Твоя машина отмечена на радаре");
                 return true;
             }
         }
-        HudNotice(p,"VEHICLE UNAVAILABLE / CHECK MY GARAGE");
+        HudNotice(p,"Машина недоступна. Проверь гараж");
         TerminalClose(p);
         return true;
     }
@@ -187,7 +186,7 @@ stock bool:TabletAction(p,const action[]) {
         for(new i;i<LWEditCount;i++) if(LWEditID[i]==stable && LWEditKind[i]==2) {
             TerminalClose(p);
             SetPlayerCheckpoint(p,LWEditPos[i][0],LWEditPos[i][1],LWEditPos[i][2]+0.9,5.0);
-            HudNotice(p,"REFUGE MARKED");
+            HudNotice(p,"Убежище отмечено");
             break;
         }
         return true;

@@ -12,7 +12,7 @@ new WVehicle[MAX_PLAYERS],WStable[MAX_PLAYERS],WRevision[MAX_PLAYERS],WClone[MAX
 new WValues[MAX_PLAYERS][TUNE_FIELDS],WParts[MAX_PLAYERS][17],WCatalog[MAX_PLAYERS][194],WCatalogCount[MAX_PLAYERS];
 new Float:WPos[MAX_PLAYERS][4];
 new bool:HandlingAssist=true;
-new const TunePartNames[17][]={"Spoiler","Hood","Roof","Sideskirts","Lights","Nitro","Exhaust","Wheels","Stereo","Hydraulics","Front bumper","Rear bumper","Right vent","Left vent","Front bullbar","Rear bullbar","Accessory"};
+new const TunePartNames[17][]={"Спойлер","Капот","Крыша","Sideskirts","Lights","Нитро","Выхлоп","Колёса","Аудиосистема","Гидравлика","Передний бампер","Задний бампер","Правый воздухозаборник","Левый воздухозаборник","Передняя защитная дуга","Задняя защитная дуга","Accessory"};
 stock VehicleInWorkshop(v) {
     for(new p;p<MAX_PLAYERS;p++) if(WVehicle[p]==v && v>0) return 1;
     return 0;
@@ -146,7 +146,7 @@ stock CancelWorkshop(playerid,bool:restore=true) {
         TogglePlayerControllable(playerid,true);
         SetCameraBehindPlayer(playerid);
     }
-    if(IsPlayerConnected(playerid)) ShowPlayerDialog(playerid,-1,DIALOG_STYLE_MSGBOX,"","","","");
+    if(IsPlayerConnected(playerid)) RussianDialog(playerid,-1,DIALOG_STYLE_MSGBOX,"","","","");
     if(clone!=INVALID_VEHICLE_ID && IsValidVehicle(clone)) DestroyVehicle(clone);
     return 1;
 }
@@ -154,9 +154,9 @@ stock ShowWorkshop(playerid) {
     new v=WVehicle[playerid];
     if(!v) return 0;
     new body[700];
-    format(body,sizeof body,"Colours %d / %d\nPaintjob %d (3 = none)\nCompatible GTA components\nEngine %d | brakes %d | grip %d\nTank %d | navigation %d | armour %d\nConfirm purchase ($%d)\nCancel and leave",WValues[playerid][0],WValues[playerid][1],WValues[playerid][2],WValues[playerid][3],WValues[playerid][4],WValues[playerid][5],WValues[playerid][6],WValues[playerid][7],WValues[playerid][8],TuneCost(v,WValues[playerid],WParts[playerid]));
-    new title[80];format(title,sizeof title,"Workshop preview | experimental handling %s",HandlingAssist ? "ON":"OFF");
-    return ShowPlayerDialog(playerid,TUNE_MENU,DIALOG_STYLE_LIST,title,body,"Select","Cancel");
+    format(body,sizeof body,"Цвета %d и %d\nОкраска %d (3 — без окраски)\nСовместимые детали GTA\nМотор %d, тормоза %d, сцепление %d\nБак %d, навигатор %d, броня %d\nПодтвердить покупку за $%d\nОтменить и выйти",WValues[playerid][0],WValues[playerid][1],WValues[playerid][2],WValues[playerid][3],WValues[playerid][4],WValues[playerid][5],WValues[playerid][6],WValues[playerid][7],WValues[playerid][8],TuneCost(v,WValues[playerid],WParts[playerid]));
+    new title[320];format(title,sizeof title,"Workshop preview | experimental handling %s",HandlingAssist ? "вкл.":"выкл.");
+    return RussianDialog(playerid,TUNE_MENU,DIALOG_STYLE_LIST,title,body,"Выбрать","Отмена");
 }
 stock bool:BeginWorkshop(playerid,v) {
     if(WVehicle[playerid] || !CarStopped(v) || VehicleInWorkshop(v) || !SupportedTuneModel(VModel[v]) || VOwner[v]!=Account[playerid] || !HasCarKey(playerid,v) || DownUntil[playerid] || GetPlayerState(playerid)!=PLAYER_STATE_ONFOOT || !PoweredWorkshop(playerid) || NearestVehicle(playerid)!=v) return false;
@@ -221,24 +221,24 @@ stock WorkshopResponse(playerid,dialogid,response,listitem,const input[]) {
     }
     if(dialogid==TUNE_MENU) {
         switch(listitem) {
-            case 0:ShowPlayerDialog(playerid,TUNE_COLOURS,DIALOG_STYLE_INPUT,"Colours","Enter two GTA colour IDs, 0..255. Example: 3 1","Preview","Back");
-            case 1:ShowPlayerDialog(playerid,TUNE_PAINT,DIALOG_STYLE_INPUT,"Paintjob","Enter 0, 1, 2 or 3 to remove. Only compatible models.","Preview","Back");
+            case 0:RussianDialog(playerid,TUNE_COLOURS,DIALOG_STYLE_INPUT,"Цвета","Введи два номера цвета GTA от 0 до 255. Например: 3 1","Примерить","Назад");
+            case 1:RussianDialog(playerid,TUNE_PAINT,DIALOG_STYLE_INPUT,"Окраска","Введи 0, 1 или 2. Чтобы снять окраску, введи 3.","Примерить","Назад");
             case 2:{
                 new body[6000],line[70];
-                strcat(body,"Remove all components\n");
+                strcat(body,"Снять все детали\n");
                 WCatalogCount[playerid]=0;
                 for(new c=1000;c<=1193;c++) if(VehicleCanHaveComponent(VModel[v],c) && _:GetVehicleComponentType(c)>=0 && _:GetVehicleComponentType(c)<=16) {
                     WCatalog[playerid][WCatalogCount[playerid]++]=c;
                     format(line,sizeof line,"%s %d | $150\n",TunePartNames[_:GetVehicleComponentType(c)],c);
                     strcat(body,line);
                 }
-                ShowPlayerDialog(playerid,TUNE_PARTS,DIALOG_STYLE_LIST,"Compatible GTA components",body,"Preview","Back");
+                RussianDialog(playerid,TUNE_PARTS,DIALOG_STYLE_LIST,"Совместимые детали GTA",body,"Примерить","Назад");
             }
-            case 3,4:ShowPlayerDialog(playerid,TUNE_STATS,DIALOG_STYLE_INPUT,"Performance and equipment","Enter engine brakes grip tank navigation armour\nLevels 0..3, navigation 0..1. Example: 1 1 1 1 1 0\nHigher engine/armour increases fuel use.","Preview","Back");
+            case 3,4:RussianDialog(playerid,TUNE_STATS,DIALOG_STYLE_INPUT,"Характеристики машины","Введи уровни: мотор, тормоза, сцепление, бак, навигатор, броня.\nУровни от 0 до 3. Навигатор: 0 или 1. Пример: 1 1 1 1 1 0.\nУсиленный двигатель и броня увеличивают расход топлива.","Примерить","Назад");
             case 5:{
-                new body[300];
-                format(body,sizeof body,"Total $%d\nEngine %d | brakes %d | grip %d\nTank %d | navigation %d | armour %d\nSave these changes?",TuneCost(v,WValues[playerid],WParts[playerid]),WValues[playerid][3],WValues[playerid][4],WValues[playerid][5],WValues[playerid][6],WValues[playerid][7],WValues[playerid][8]);
-                ShowPlayerDialog(playerid,TUNE_CONFIRM,DIALOG_STYLE_MSGBOX,"Confirm tuning purchase",body,"Buy","Back");
+                new body[320];
+                format(body,sizeof body,"Итого $%d\nМотор %d, тормоза %d, сцепление %d\nБак %d, навигатор %d, броня %d\nСохранить изменения?",TuneCost(v,WValues[playerid],WParts[playerid]),WValues[playerid][3],WValues[playerid][4],WValues[playerid][5],WValues[playerid][6],WValues[playerid][7],WValues[playerid][8]);
+                RussianDialog(playerid,TUNE_CONFIRM,DIALOG_STYLE_MSGBOX,"Подтвердить покупку тюнинга",body,"Купить","Назад");
             }
             default:CancelWorkshop(playerid);
         }
@@ -269,7 +269,7 @@ stock WorkshopResponse(playerid,dialogid,response,listitem,const input[]) {
     }
     if(!ValidTuneDraft(v,WValues[playerid],WParts[playerid])) {
         for(new i;i<TUNE_FIELDS;i++) WValues[playerid][i]=old[i];
-        SendClientMessage(playerid,BAD,"Unsupported tuning values for this model.");
+        RussianChat(playerid,BAD,"Эти детали или настройки несовместимы с машиной.");
     }
     ApplyTuneValues(WClone[playerid],WValues[playerid],WParts[playerid]);
     ShowWorkshop(playerid);

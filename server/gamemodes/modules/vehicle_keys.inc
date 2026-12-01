@@ -84,7 +84,7 @@ stock bool:BeginCarJob(playerid,v,kind) {
     CarJobUntil[playerid]=gettime()+(kind==1 ? (Role[playerid]==2 ? 12:20):15);
     Search[playerid]=-1;
     RepairTarget[playerid]=0;
-    SendClientMessage(playerid,COLOR,"Working on lock. Stay on foot beside this car. Damage, movement or a changed lock cancels.");
+    RussianChat(playerid,COLOR,"Взлом начат. Не отходи от машины. Движение или урон прервут взлом.");
     return true;
 }
 stock bool:FinishCarJob(playerid,v,kind,epoch,bool:checkPlace=true) {
@@ -180,9 +180,9 @@ stock ShowCarKeys(playerid,v) {
     new DBResult:r=DB_ExecuteQuery(Database,q);
     if(!r) return 0;
     for(new i,n=DB_GetRowCount(r);i<n;i++) {
-        new msg[90];
-        format(msg,sizeof msg,"Key holder: account #%d",DB_GetFieldInt(r,0));
-        SendClientMessage(playerid,COLOR,msg);
+        new msg[320];
+        format(msg,sizeof msg,"Владелец ключа: аккаунт №%d",DB_GetFieldInt(r,0));
+        RussianChat(playerid,COLOR,msg);
         DB_SelectNextRow(r);
     }
     DB_FreeResultSet(r);

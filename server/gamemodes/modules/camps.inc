@@ -5,7 +5,7 @@
 #define HELP_DIALOG 6103
 #define HELP_PAGE_DIALOG 6104
 new const CampNames[CAMP_COUNT][]={
-    "GROVE REFUGE","ANGEL PINE","VEGAS OUTPOST"
+    "Убежище Гроув","Энджел-Пайн","Форпост Вегаса"
 }
 ;
 new const Float:CampPos[CAMP_COUNT][4]={
@@ -96,17 +96,17 @@ stock LoadCamps() {
         }
         ;
         new const labels[4][]={
-            "SUPPLIES /CAMP","MEDIC /CAMP","WORKSHOP /CAMP","CAMP WATCH"
+            "Торговец · припасы","Медик · лечение","Мастерская · тюнинг","Охрана лагеря"
         }
         ;
         for(new a;a<4;a++) {
             CampActors[c][a]=CreateActor(skins[a],CampPos[c][0]+staff[a][0],CampPos[c][1]+staff[a][1],CampPos[c][2],staff[a][2]);
             SetActorInvulnerable(CampActors[c][a],true);
-            Create3DTextLabel(labels[a],0xB5E6ACFF,CampPos[c][0]+staff[a][0],CampPos[c][1]+staff[a][1],CampPos[c][2]+1.0,18.0,0);
+            RussianLabel(labels[a],0xB5E6ACFF,CampPos[c][0]+staff[a][0],CampPos[c][1]+staff[a][1],CampPos[c][2]+1.0,18.0,0);
         }
-        new label[120];
-        format(label,sizeof label,"%s\nSAFE CAMP /CAMP\nSUPPLIES - MEDIC - STORAGE",CampNames[c]);
-        Create3DTextLabel(label,0xB5E6ACFF,CampPos[c][0],CampPos[c][1]-10.0,CampPos[c][2]+1.6,35.0,0);
+        new label[320];
+        format(label,sizeof label,"%s\nБезопасный лагерь· магазин, медик, склад",CampNames[c]);
+        RussianLabel(label,0xB5E6ACFF,CampPos[c][0],CampPos[c][1]-10.0,CampPos[c][2]+1.6,35.0,0);
     }
     SetServerRule("coop_camps","%d",CAMP_COUNT);
     return 1;
@@ -157,13 +157,13 @@ stock MarkCamps(playerid) {
     for(new c;c<CAMP_COUNT;c++) SetPlayerMapIcon(playerid,40+c,CampPos[c][0],CampPos[c][1],CampPos[c][2],52,0xB5E6ACFF,MAPICON_GLOBAL);
 }
 stock ShowCamps(playerid) {
-    return ShowPlayerDialog(playerid,CAMPS_DIALOG,DIALOG_STYLE_LIST,"SURVIVOR CAMPS","GROVE REFUGE - LOS SANTOS\nANGEL PINE - COUNTRYSIDE\nVEGAS OUTPOST - LAS VENTURAS","MARK","CLOSE");
+    return RussianDialog(playerid,CAMPS_DIALOG,DIALOG_STYLE_LIST,"Лагеря выживших","Убежище Гроув · Лос-Сантос\nЭнджел-Пайн · сельская местность\nФорпост Вегаса · Лас-Вентурас","Отметить","Закрыть");
 }
 stock ShowCamp(playerid) {
     new c=PlayerCamp(playerid);
-    if(c<0 || !NearBase(playerid) || DownUntil[playerid]) return SendClientMessage(playerid,BAD,"Move to a camp centre. /camps marks a route.");
+    if(c<0 || !NearBase(playerid) || DownUntil[playerid]) return RussianChat(playerid,BAD,"Подойди к центру лагеря. Маршрут можно выбрать на карте.");
     CampSelection[playerid]=c;
-    return ShowPlayerDialog(playerid,CAMP_DIALOG,DIALOG_STYLE_LIST,CampNames[c],"BUY SUPPLIES\nMEDIC - $50 (HEALTH AND WOUNDS)\nSTORAGE AND BUILDING\nWORKSHOP AND GENERATOR\nFIND ANOTHER CAMP","SELECT","CLOSE");
+    return RussianDialog(playerid,CAMP_DIALOG,DIALOG_STYLE_LIST,CampNames[c],"Купить припасы\nМедик · $50\nСклад и строительство\nМастерская и генератор\nНайти другой лагерь","Выбрать","Закрыть");
 }
 stock bool:CampTreatment(playerid) {
     if(PlayerCamp(playerid)<0 || !NearBase(playerid) || DownUntil[playerid] || (HP[playerid]>=100.0 && !Bleeding[playerid] && !Fracture[playerid]) || Cash[playerid]<50 || !BeginPlayer(playerid)) return false;
@@ -186,11 +186,11 @@ stock CampDialogResponse(playerid,dialogid,response,listitem) {
     if(dialogid==CAMPS_DIALOG) {
         if(listitem>=0 && listitem<CAMP_COUNT) {
             SetPlayerCheckpoint(playerid,CampPos[listitem][0],CampPos[listitem][1],CampPos[listitem][2],5.0);
-            SendClientMessage(playerid,COLOR,"Camp marked on radar. /camp opens services at the shelter.");
+            RussianChat(playerid,COLOR,"Лагерь отмечен на радаре. Услуги доступны в убежище.");
         }
         return 1;
     }
-    if(PlayerCamp(playerid)!=CampSelection[playerid] || !NearBase(playerid) || DownUntil[playerid]) return SendClientMessage(playerid,BAD,"You left the camp service area.");
+    if(PlayerCamp(playerid)!=CampSelection[playerid] || !NearBase(playerid) || DownUntil[playerid]) return RussianChat(playerid,BAD,"Ты вышел из зоны обслуживания лагеря.");
     if(dialogid==CAMP_SHOP_DIALOG) {
         new items[]={
             0,1,2,10,11,3,4,8
@@ -200,10 +200,10 @@ stock CampDialogResponse(playerid,dialogid,response,listitem) {
         return 1;
     }
     switch(listitem) {
-        case 0:ShowPlayerDialog(playerid,CAMP_SHOP_DIALOG,DIALOG_STYLE_LIST,"CAMP SUPPLIES","FOOD - $25\nWATER - $10\nMEDKIT - $50\nBANDAGE - $20\nSPLINT - $30\nVACCINE - $120\nFUEL - $40\nTOOLS - $150","BUY","CLOSE");
+        case 0:RussianDialog(playerid,CAMP_SHOP_DIALOG,DIALOG_STYLE_LIST,"Припасы лагеря","Еда — $25\nВода — $10\nАптечка — $50\nБинт — $20\nШина — $30\nВакцина — $120\nТопливо — $40\nИнструменты — $150","Купить","Закрыть");
         case 1:Message(playerid,CampTreatment(playerid));
-        case 2:ShowPlayerDialog(playerid,HELP_PAGE_DIALOG,DIALOG_STYLE_MSGBOX,"STORAGE","/STASH PUT|TAKE ITEM COUNT\n/BUILD WOOD|METAL\n/BAG SHOWS YOUR ITEMS\n\nShared storage and structures persist after restart.","CLOSE","");
-        case 3:ShowPlayerDialog(playerid,HELP_PAGE_DIALOG,DIALOG_STYLE_MSGBOX,"WORKSHOP","/GENERATOR BUILD, FUEL, TOGGLE\n/FACILITY BUILD BENCH\n/TUNE WITH YOUR CAR NEARBY\n/REPAIR - /REFUEL - /KEYCRAFT\n\nBuild and power your workshop to unlock tuning.","CLOSE","");
+        case 2:RussianDialog(playerid,HELP_PAGE_DIALOG,DIALOG_STYLE_MSGBOX,"Склад","Открой рюкзак в планшете, выбери предмет и перенеси его на склад. Склад и постройки сохраняются.","Закрыть","");
+        case 3:RussianDialog(playerid,HELP_PAGE_DIALOG,DIALOG_STYLE_MSGBOX,"Мастерская","Поставь генератор, заправь его и включи. Построй верстак, затем подгони свою машину для тюнинга.","Закрыть","");
         case 4:ShowCamps(playerid);
     }
     return 1;

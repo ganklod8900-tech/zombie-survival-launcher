@@ -25,7 +25,7 @@ stock FindItem(const name[]) {
     return -1;
 }
 stock Message(playerid,bool:ok) {
-    return SendClientMessage(playerid,ok ? COLOR:BAD,ok ? "Action accepted. Persistent changes commit on completion.":"Cannot do this: check distance, access, capacity and resources.");
+    return RussianChat(playerid,ok ? COLOR:BAD,ok ? "Действие принято.":"Действие недоступно. Проверь расстояние, доступ и припасы.");
 }
 public OnPlayerCommandText(playerid,cmdtext[]) {
     if(!Healthy || !Auth[playerid] || !Spawned[playerid]) return 1;
@@ -46,16 +46,16 @@ public OnPlayerCommandText(playerid,cmdtext[]) {
     Token(cmdtext,index,b,sizeof b);
     Token(cmdtext,index,c,sizeof c);
     if(WVehicle[playerid] && strcmp(cmd,"/tune",true)) {
-        SendClientMessage(playerid,COLOR,"Finish the workshop dialog or /tune cancel first.");
+        RussianChat(playerid,COLOR,"Сначала закончи тюнинг или закрой мастерскую.");
         return 1;
     }
     if(!strcmp(cmd,"/r",true)) {
         if(strlen(cmdtext)>3) RadioTransmit(playerid,cmdtext[3]);
-        else SendClientMessage(playerid,COLOR,"/r message - local radio 300m; repaired relay: whole map");
+        else RussianChat(playerid,COLOR,"Дальность радио 300 м. С исправным передатчиком связь на всю карту.");
         return 1;
     }
     if(DownUntil[playerid] && strcmp(cmd,"/help",true) && strcmp(cmd,"/stats",true) && strcmp(cmd,"/bag",true) && strcmp(cmd,"/save",true) && strcmp(cmd,"/giveup",true)) {
-        SendClientMessage(playerid,BAD,"You are downed. Ask a teammate for aid; the timer keeps running after reconnect.");
+        RussianChat(playerid,BAD,"Ты ранен. Попроси напарника о помощи. При переподключении отсчёт продолжится.");
         return 1;
     }
     if(!strcmp(cmd,"/tune",true)) {
@@ -67,9 +67,9 @@ public OnPlayerCommandText(playerid,cmdtext[]) {
     if(!strcmp(cmd,"/lockpick",true)) {
         if(!strcmp(a,"craft",true)) Message(playerid,CraftLockpick(playerid));
         else {
-            new msg[110];
-            format(msg,sizeof msg,"Lockpicks %d/5. /lockpick craft at shelter: scrap 2 + parts 1, tools required.",LockpickCount(playerid));
-            SendClientMessage(playerid,COLOR,msg);
+            new msg[320];
+            format(msg,sizeof msg,"Отмычки %d/5. Для изготовления в лагере нужны 2 лома, 1 деталь и инструменты.",LockpickCount(playerid));
+            RussianChat(playerid,COLOR,msg);
         }
         return 1;
     }
@@ -113,14 +113,14 @@ public OnPlayerCommandText(playerid,cmdtext[]) {
         }
         new v=GetPlayerVehicleID(playerid);
         if(GetPlayerState(playerid)!=PLAYER_STATE_DRIVER || !VehicleID[v] || !VTune[v][7] || !CanDriveCar(playerid,v)) {
-            SendClientMessage(playerid,BAD,"Install navigation in the workshop and drive your car.");
+            RussianChat(playerid,BAD,"Установи навигатор в мастерской и сядь за руль своей машины.");
             return 1;
         }
         new n=strval(b);
         if(!strcmp(a,"evac",true)) SetPlayerCheckpoint(playerid,EvacPos[0],EvacPos[1],EvacPos[2],5.0);
         else if(!strcmp(a,"site",true) && b[0] && n>=0 && n<10) SetPlayerCheckpoint(playerid,Sites[n][0],Sites[n][1],Sites[n][2],5.0);
         else if(!strcmp(a,"shelter",true) && b[0] && n>=0 && n<3) SetPlayerCheckpoint(playerid,BasePos[n][0],BasePos[n][1],BasePos[n][2],5.0);
-        else SendClientMessage(playerid,COLOR,"/nav site 0..9 | /nav shelter 0..2 | /nav evac | /nav off");
+        else RussianChat(playerid,COLOR,"Выбери район, лагерь или эвакуацию на карте.");
         return 1;
     }
     if(!strcmp(cmd,"/district",true)) {
@@ -228,9 +228,9 @@ public OnPlayerCommandText(playerid,cmdtext[]) {
         else if(!strcmp(a,"carry",true) || !strcmp(a,"load",true)) Message(playerid,CarryPlayer(playerid,peer,!strcmp(a,"load",true)));
         else if(!strcmp(a,"drop",true)) {
             DropCarried(playerid);
-            SendClientMessage(playerid,COLOR,"Carried teammate released.");
+            RussianChat(playerid,COLOR,"Напарник опущен на землю.");
         }
-        else SendClientMessage(playerid,COLOR,"/aid revive|bandage|carry|load ID; /aid drop");
+        else RussianChat(playerid,COLOR,"В меню команды можно поднять, перевязать, перенести или погрузить напарника.");
         return 1;
     }
     if(!strcmp(cmd,"/help",true)) {ShowSurvivalHelp(playerid);return 1;}
@@ -238,7 +238,7 @@ public OnPlayerCommandText(playerid,cmdtext[]) {
     if(!strcmp(cmd,"/camp",true)) {ShowCamp(playerid);return 1;}
     if(!strcmp(cmd,"/giveup",true)) {
         if(DownUntil[playerid]>gettime() && DownUntil[playerid]-gettime()<=75) SetPlayerHealth(playerid,0.0);
-        else SendClientMessage(playerid,COLOR,"When downed, wait 15 seconds before /giveup. Normal death costs apply.");
+        else RussianChat(playerid,COLOR,"Возрождение доступно через 15 секунд после ранения. Применяется обычный штраф смерти.");
         return 1;
     }
     if(!strcmp(cmd,"/skills",true)) {
@@ -250,8 +250,8 @@ public OnPlayerCommandText(playerid,cmdtext[]) {
         return 1;
     }
     if(!strcmp(cmd,"/recipes",true)) {
-        SendClientMessage(playerid,COLOR,"Weapon crafting requires a shelter with generator power and /facility build bench.");
-        SendClientMessage(playerid,COLOR,"bandage: cloth 2 | splint: wood 2 + cloth 1 | molotov: fuel + cloth + water | bat: wood 3 + scrap 1; tools.");
+        RussianChat(playerid,COLOR,"Для изготовления оружия нужен лагерь с включённым генератором и верстаком.");
+        RussianChat(playerid,COLOR,"Рецепты: бинт — 2 ткани, шина — 2 дерева и ткань. Остальные рецепты есть в планшете.");
         return 1;
     }
     if(!strcmp(cmd,"/craft",true)) {
@@ -270,16 +270,16 @@ public OnPlayerCommandText(playerid,cmdtext[]) {
         return 1;
     }
     if(!strcmp(cmd,"/stats",true)) {
-        new msg[160];
+        new msg[320];
         format(msg,sizeof msg,"Account #%d | health %.1f | food %.1f | water %.1f | infection %.1f | $%d | revision %d",Account[playerid],HP[playerid],Hunger[playerid],Thirst[playerid],Infection[playerid],Cash[playerid],Revision[playerid]);
-        SendClientMessage(playerid,COLOR,msg);
+        RussianChat(playerid,COLOR,msg);
         return 1;
     }
     if(!strcmp(cmd,"/bag",true)) {
-        new msg[80];
+        new msg[320];
         for(new i;i<ITEMS;i++) {
             format(msg,sizeof msg,"%s: %d",ItemNames[i],ItemQty(playerid,i));
-            SendClientMessage(playerid,COLOR,msg);
+            RussianChat(playerid,COLOR,msg);
         }
         return 1;
     }
@@ -304,9 +304,9 @@ public OnPlayerCommandText(playerid,cmdtext[]) {
                 else format(q,sizeof q,"SELECT item,qty FROM base_cargo WHERE base_id=%d AND qty>0;",target);
                 new DBResult:r=DB_ExecuteQuery(Database,q);
                 for(new i,n=DB_GetRowCount(r);i<n;i++) {
-                    new msg[80];
+                    new msg[320];
                     format(msg,sizeof msg,"%s: %d",ItemNames[DB_GetFieldInt(r,0)],DB_GetFieldInt(r,1));
-                    SendClientMessage(playerid,COLOR,msg);
+                    RussianChat(playerid,COLOR,msg);
                     DB_SelectNextRow(r);
                 }
                 DB_FreeResultSet(r);
@@ -336,11 +336,11 @@ public OnPlayerCommandText(playerid,cmdtext[]) {
     if(!strcmp(cmd,"/car",true)) {
         new v=NearestVehicle(playerid);
         if(v!=INVALID_VEHICLE_ID) {
-            new msg[180];
-            format(msg,sizeof msg,"Persistent car #%d | owner #%d | cargo %d | fuel %.1f | engine %.1f | battery %.1f | locked %d",VehicleID[v],VOwner[v],VehicleCapacity(v),VFuel[v],VEngine[v],VBattery[v],_:VLocked[v]);
-            SendClientMessage(playerid,COLOR,msg);
+            new msg[320];
+            format(msg,sizeof msg,"Машина №%d · хозяин №%d · груз %d · топливо %.1f · двигатель %.1f · заряд %.1f · замок %d",VehicleID[v],VOwner[v],VehicleCapacity(v),VFuel[v],VEngine[v],VBattery[v],_:VLocked[v]);
+            RussianChat(playerid,COLOR,msg);
             format(msg,sizeof msg,"Upgrades: rack %d | radiator %d | muffler %d",VMods[v][0],VMods[v][1],VMods[v][2]);
-            SendClientMessage(playerid,COLOR,msg);
+            RussianChat(playerid,COLOR,msg);
         }
         return 1;
     }
@@ -368,17 +368,17 @@ public OnPlayerCommandText(playerid,cmdtext[]) {
         for(new s;s<10;s++) if(IsPlayerInRangeOfPoint(playerid,6.0,Sites[s][0],Sites[s][1],Sites[s][2])) {
             Search[playerid]=s;
             SearchStarted[playerid]=gettime();
-            SendClientMessage(playerid,COLOR,"Searching: 5s (scout: 3s). Stay here; moving or damage cancels.");
+            RussianChat(playerid,COLOR,"Обыск займёт 5 секунд, у разведчика 3. Движение или урон прервут обыск.");
             EmitNoise(100+playerid,Sites[s][0],Sites[s][1],Sites[s][2],Role[playerid]==3 ? 35.0:60.0,6);
             return 1;
         }
-        SendClientMessage(playerid,COLOR,"No supply site nearby. /sites lists coordinates.");
+        RussianChat(playerid,COLOR,"Рядом нет припасов. Найди точку в меню карты.");
         return 1;
     }
     if(!strcmp(cmd,"/sites",true)) {
         ShowExpeditions(playerid);
         return 1;
     }
-    SendClientMessage(playerid,COLOR,"Unknown command. /help");
+    RussianChat(playerid,COLOR,"Неизвестная команда. Открой справочник в планшете.");
     return 1;
 }

@@ -111,30 +111,30 @@ stock bool:InteractionValid(playerid) {
 }
 stock InteractionHint(playerid) {
     if(!HUDReady[playerid]) return 0;
-    new kind,id,stamp,text[64];
+    new kind,id,stamp,text[320];
     if(!InteractionPick(playerid,kind,id,stamp)) {
         PlayerTextDrawHide(playerid,SurvivalHUD[playerid][17]);
         return 0;
     }
     switch(kind) {
-        case 1:format(text,sizeof text,"NEARBY: HELP FALLEN TEAMMATE");
-        case 2:format(text,sizeof text,"NEARBY: %s",id%4==0 ? "CAMP TRADER":id%4==1 ? "CAMP MEDIC":id%4==2 ? "CAMP MECHANIC":"CAMP WATCH");
+        case 1:format(text,sizeof text,"Рядом раненый напарник");
+        case 2:format(text,sizeof text,"Рядом: %s",id%4==0 ? "Торговец лагеря":id%4==1 ? "Медик лагеря":id%4==2 ? "Механик лагеря":"Охрана лагеря");
         case 3: {
-            if(VLocked[id] && !HasCarKey(playerid,id)) format(text,sizeof text,"BREAK IN / 1 LOCKPICK (%d HELD)",LockpickCount(playerid));
-            else format(text,sizeof text,"NEARBY: ENGINE / LOCK / TRUNK");
+            if(VLocked[id] && !HasCarKey(playerid,id)) format(text,sizeof text,"Взлом за 1 отмычку · есть %d",LockpickCount(playerid));
+            else format(text,sizeof text,"Рядом машина: мотор, замок, багажник");
         }
-        case 4:format(text,sizeof text,"NEARBY: SEARCH SUPPLIES");
-        case 5:format(text,sizeof text,"NEARBY: PICK UP BACKPACK");
-        case 6:format(text,sizeof text,"NEARBY: SERVICE GENERATOR");
-        case 7:format(text,sizeof text,"NEARBY: OPEN CAMP STORAGE");
+        case 4:format(text,sizeof text,"Рядом припасы для обыска");
+        case 5:format(text,sizeof text,"Рядом брошенный рюкзак");
+        case 6:format(text,sizeof text,"Рядом генератор");
+        case 7:format(text,sizeof text,"Рядом общий склад");
         case 9: {
-            if(id==0) format(text,sizeof text,"UNLOCK DOOR / 1 LOCKPICK (%d HELD)",LockpickCount(playerid));
-            else if(id==5) format(text,sizeof text,"NEARBY: EXIT BUILDING");
-            else format(text,sizeof text,"NEARBY: SEARCH CONTAINER");
+            if(id==0) format(text,sizeof text,"Вскрыть дверь за 1 отмычку · есть %d",LockpickCount(playerid));
+            else if(id==5) format(text,sizeof text,"Рядом выход из здания");
+            else format(text,sizeof text,"Рядом контейнер для обыска");
         }
-        case 8:format(text,sizeof text,"NEARBY: %s",id%3==0 ? "RAIN COLLECTOR":id%3==1 ? "CAMP GARDEN":"WORKBENCH");
+        case 8:format(text,sizeof text,"Рядом: %s",id%3==0 ? "Водосборник":id%3==1 ? "Огород лагеря":"Верстак");
     }
-    PlayerTextDrawSetString(playerid,SurvivalHUD[playerid][17],text);
+    HudSetText(playerid,SurvivalHUD[playerid][17],text);
     PlayerTextDrawShow(playerid,SurvivalHUD[playerid][17]);
     return 1;
 }
@@ -145,7 +145,7 @@ stock InteractionOpen(playerid) {
     }
     new kind,id,stamp;
     if(!InteractionPick(playerid,kind,id,stamp)) {
-        HudNotice(playerid,"NOTHING TO INTERACT WITH NEARBY");
+        HudNotice(playerid,"Рядом нет доступных действий");
         return 0;
     }
     InteractionKind[playerid]=kind;
@@ -155,82 +155,82 @@ stock InteractionOpen(playerid) {
 }
 stock InteractionCards(playerid) {
     if(!InteractionValid(playerid)) {
-        TerminalHeader(playerid,"TARGET UNAVAILABLE / MOVE CLOSER");
+        TerminalHeader(playerid,"Подойди ближе к цели");
         return 0;
     }
     new action[80],kind=InteractionKind[playerid],id=InteractionID[playerid];
     switch(kind) {
         case 1: {
-            new name[MAX_PLAYER_NAME],title[64];GetPlayerName(id,name,sizeof name);format(title,sizeof title,"HELP %s [%d]",name,id);TerminalHeader(playerid,title);
+            new name[MAX_PLAYER_NAME],title[128];GetPlayerName(id,name,sizeof name);format(title,sizeof title,"Помощь игроку %s [%d]",name,id);TerminalHeader(playerid,title);
             format(action,sizeof action,"/aid revive %d",id);
-            TerminalCard(playerid,0,"REVIVE","MEDKIT REQUIRED",action);
+            TerminalCard(playerid,0,"Поднять напарника","Нужна аптечка",action);
             format(action,sizeof action,"/aid bandage %d",id);
-            TerminalCard(playerid,1,"BANDAGE","BANDAGE REQUIRED",action);
+            TerminalCard(playerid,1,"Бинт","Нужен бинт",action);
             format(action,sizeof action,"/aid carry %d",id);
-            TerminalCard(playerid,2,"CARRY","MOVE YOUR TEAMMATE",action);
+            TerminalCard(playerid,2,"Нести","Перенести напарника",action);
             format(action,sizeof action,"/aid load %d",id);
-            TerminalCard(playerid,3,"LOAD INTO VEHICLE","A SUITABLE CAR MUST BE NEARBY",action);
+            TerminalCard(playerid,3,"Посадить в машину","Нужна подходящая машина рядом",action);
         }
         case 2: {
-            TerminalHeader(playerid,"CAMP PERSONNEL / CHOOSE A SERVICE");
+            TerminalHeader(playerid,"Персонал лагеря · выбери услугу");
             switch(id%4) {
-                case 0:TerminalCard(playerid,0,"BUY SUPPLIES","FOOD / WATER / MEDICINE / TOOLS","page:15");
-                case 1:TerminalCard(playerid,0,"MEDIC - $50","HEALTH AND WOUNDS / NOT INFECTION","medic");
+                case 0:TerminalCard(playerid,0,"Купить припасы","Еда, вода, лекарства, инструменты","page:15");
+                case 1:TerminalCard(playerid,0,"Медик · $50","Лечение ран и травм","medic");
                 case 2:{
-                    TerminalCard(playerid,0,"TUNING","BRING YOUR CAR TO THE WORKSHOP","/tune");
-                    TerminalCard(playerid,1,"KEYS AND REPAIR","TOOLS / KEYS / ACCESS REQUIRED","page:3");
+                    TerminalCard(playerid,0,"Тюнинг","Привези машину в мастерскую","/tune");
+                    TerminalCard(playerid,1,"Ключи и ремонт","Нужны ключи или инструменты","page:3");
                 }
-                case 3:TerminalCard(playerid,0,"CAMP ROUTES","FIND ANOTHER SAFE CAMP","page:16");
+                case 3:TerminalCard(playerid,0,"Маршруты к лагерям","Найти другое убежище","page:16");
             }
-            TerminalCard(playerid,3,"CAMP SERVICES","STORAGE AND BUILDING","page:14");
+            TerminalCard(playerid,3,"Услуги лагеря","Склад и строительство","page:14");
         }
         case 3: {
-            TerminalHeader(playerid,VLocked[id] ? "LOCKED VEHICLE / CHECK KEYS OR PICK LOCK":"NEARBY VEHICLE / CHOOSE AN ACTION");
-            TerminalCard(playerid,0,"ENGINE","START OR STOP / KEYS REQUIRED","/engine");
-            TerminalCard(playerid,1,"LOCK OR UNLOCK","YOUR KEYS ARE REQUIRED","/lock");
-            format(action,sizeof action,"COST 1 LOCKPICK / %d HELD",LockpickCount(playerid));
-            TerminalCard(playerid,2,"BREAK IN",action,"/breakin");
-            TerminalCard(playerid,3,"MAKE A KEY","CLAIM REQUIREMENTS APPLY","/keycraft");
-            TerminalCard(playerid,4,"TRUNK","SELECT AN ITEM TO TRANSFER","page:1");
-            TerminalCard(playerid,5,"REFUEL","USE FUEL FROM YOUR BAG","/refuel");
-            TerminalCard(playerid,6,"REPAIR","TOOLS AND PARTS REQUIRED","/repair");
-            TerminalCard(playerid,7,"TUNING","POWERED WORKSHOP REQUIRED","/tune");
+            TerminalHeader(playerid,VLocked[id] ? "Машина заперта":"Машина рядом · выбери действие");
+            TerminalCard(playerid,0,"Двигатель","Завести или заглушить при наличии ключа","/engine");
+            TerminalCard(playerid,1,"Запереть или открыть","Нужен ключ","/lock");
+            format(action,sizeof action,"Нужна 1 отмычка · есть %d",LockpickCount(playerid));
+            TerminalCard(playerid,2,"Взломать",action,"/breakin");
+            TerminalCard(playerid,3,"Сделать ключ","Для машины, которую можно забрать","/keycraft");
+            TerminalCard(playerid,4,"Багажник","Выбери предмет для передачи","page:1");
+            TerminalCard(playerid,5,"Заправить","Потратить топливо из рюкзака","/refuel");
+            TerminalCard(playerid,6,"Починить","Нужны инструменты и детали","/repair");
+            TerminalCard(playerid,7,"Тюнинг","Нужна мастерская с питанием","/tune");
         }
         case 4: {
-            TerminalHeader(playerid,"SUPPLY SITE / SEARCH THE AREA");
-            TerminalCard(playerid,0,"SEARCH","TAKES TIME / WATCH FOR INFECTED","/search");
-            TerminalCard(playerid,1,"OTHER EXPEDITIONS","CHOOSE A ROUTE","page:5");
+            TerminalHeader(playerid,"Точка припасов");
+            TerminalCard(playerid,0,"Обыскать","Займёт время. Следи за заражёнными","/search");
+            TerminalCard(playerid,1,"Другие экспедиции","Выбрать маршрут","page:5");
             for(new site;site<4;site++) if(IsPlayerInRangeOfPoint(playerid,5.0,LWRaidEntry[site][0],LWRaidEntry[site][1],LWRaidEntry[site][2])) {
                 format(action,sizeof action,"lwraid:%d",site);
-                TerminalCard(playerid,2,"RAID ENTRANCE",LWRaidNames[site],action);
+                TerminalCard(playerid,2,"Вход в вылазку",LWRaidNames[site],action);
                 break;
             }
         }
         case 5: {
-            TerminalHeader(playerid,"DROPPED BACKPACK / CAPACITY CHECKED");
+            TerminalHeader(playerid,"Брошенный рюкзак");
             format(action,sizeof action,"/trace take %d",id);
-            TerminalCard(playerid,0,"PICK UP CONTENTS","NO AUTOMATIC SPENDING / BAG LIMITS",action);
+            TerminalCard(playerid,0,"Забрать содержимое","В рюкзаке нужно свободное место",action);
         }
         case 6: {
-            TerminalHeader(playerid,"GENERATOR / CAMP POWER");
-            TerminalCard(playerid,0,"POWER SWITCH","TURN ON OR OFF","/generator toggle");
-            TerminalCard(playerid,1,"ADD FUEL","CONSUME FUEL AFTER CHOOSING","/generator fuel");
+            TerminalHeader(playerid,"Генератор лагеря");
+            TerminalCard(playerid,0,"Переключатель питания","Включить или выключить","/generator toggle");
+            TerminalCard(playerid,1,"Долить топливо","Потратить топливо из рюкзака","/generator fuel");
         }
         case 7: {
-            TerminalHeader(playerid,"SHARED CAMP STORAGE");
-            TerminalCard(playerid,0,"OPEN STORAGE","SELECT ITEM AND QUANTITY","page:1");
+            TerminalHeader(playerid,"Общий склад лагеря");
+            TerminalCard(playerid,0,"Открыть склад","Выбери предмет и количество","page:1");
         }
         case 9:LivingMenuCards(playerid,40);
         case 8: {
-            TerminalHeader(playerid,"CAMP FACILITY / RESOURCES CHECKED");
-            if(id%3==0) TerminalCard(playerid,0,"COLLECT WATER","WHEN THE COLLECTOR IS READY","/facility harvest water");
+            TerminalHeader(playerid,"Постройки лагеря");
+            if(id%3==0) TerminalCard(playerid,0,"Собрать воду","Когда водосборник наполнится","/facility harvest water");
             else if(id%3==1) {
-                TerminalCard(playerid,0,"TEND GARDEN","USE SUPPLIES TO GROW FOOD","/facility tend");
-                TerminalCard(playerid,1,"HARVEST FOOD","WHEN THE CROP IS READY","/facility harvest garden");
+                TerminalCard(playerid,0,"Ухаживать за грядками","Потратить припасы на выращивание","/facility tend");
+                TerminalCard(playerid,1,"Собрать урожай","Когда урожай созреет","/facility harvest garden");
             }
             else {
-                TerminalCard(playerid,0,"CRAFTING","VIEW RECIPES AND COSTS","page:2");
-                TerminalCard(playerid,1,"VEHICLE UPGRADES","BATTERIES AND COMPONENTS","page:21");
+                TerminalCard(playerid,0,"Изготовление","Посмотреть рецепты и стоимость","page:2");
+                TerminalCard(playerid,1,"Улучшения машины","Аккумуляторы и комплектующие","page:21");
             }
         }
     }

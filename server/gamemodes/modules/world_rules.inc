@@ -10,7 +10,7 @@ stock bool:LoadWorldRules() {
     SetServerRule("coop_difficulty","%d",Difficulty); SetServerRule("coop_friendly_fire","%d",FriendlyFire); return true;
 }
 stock ShowWorldRules(playerid) {
-    new msg[144];format(msg,sizeof msg,"Difficulty %d | zombies %d/40 | loot %ds | friendly fire %d | death cash -%d%% | lose bag %d",Difficulty,ZombieLimit,LootSeconds,FriendlyFire,DeathCash,DeathBag);SendClientMessage(playerid,COLOR,msg);
+    new msg[320];format(msg,sizeof msg,"Сложность %d · заражённые %d/40 · обновление добычи %d сек · огонь по своим %d · потеря денег %d%% · потеря рюкзака %d",Difficulty,ZombieLimit,LootSeconds,FriendlyFire,DeathCash,DeathBag);RussianChat(playerid,COLOR,msg);
 }
 stock bool:LoadCoopState(playerid) {
     new q[200];format(q,sizeof q,"INSERT OR IGNORE INTO character_coop(account_id) VALUES(%d);",Account[playerid]);if(!SQL(q)) return false;
@@ -27,5 +27,5 @@ stock bool:SelectRole(playerid,role,bool:checkPlace=true) {
     if(!SQL(q) || !CommitPlayer(playerid,"role_change")) return Rollback();Role[playerid]=role;RoleAfter[playerid]=gettime()+600;return true;
 }
 stock ShowRole(playerid) {
-    new names[4][]={"survivor","medic","mechanic","scout"},msg[144];format(msg,sizeof msg,"Role: %s. /role medic|mechanic|scout|survivor at a shelter. Changes: once per 10 minutes.",names[Role[playerid]]);SendClientMessage(playerid,COLOR,msg);
+    new names[4][]={"выживший","медик","механик","разведчик"},msg[320];format(msg,sizeof msg,"Роль: %s. Меняется в убежище раз в 10 минут.",names[Role[playerid]]);RussianChat(playerid,COLOR,msg);
 }

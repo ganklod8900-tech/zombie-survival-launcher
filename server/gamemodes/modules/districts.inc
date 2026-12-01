@@ -17,7 +17,7 @@ stock bool:LoadDistricts(bool:first=false) {
     for(new i;i<3;i++) {
         new d=DB_GetFieldInt(r,0);DistrictThreat[d]=DB_GetFieldInt(r,1);DistrictPower[d]=DB_GetFieldInt(r,2);DistrictDefense[d]=DB_GetFieldInt(r,3);
         if(DistrictLabel[d]!=Text3D:INVALID_3DTEXT_ID) Delete3DTextLabel(DistrictLabel[d]);
-        new label[120];format(label,sizeof label,"DISTRICT %d | threat %d | defense %d | /district",d,DistrictThreat[d],DistrictDefense[d]);DistrictLabel[d]=Create3DTextLabel(label,COLOR,DistrictPos[d][0],DistrictPos[d][1],DistrictPos[d][2]+2.0,60.0,0);
+        new label[320];format(label,sizeof label,"Район %d · угроза %d · защита %d",d,DistrictThreat[d],DistrictDefense[d]);DistrictLabel[d]=RussianLabel(label,COLOR,DistrictPos[d][0],DistrictPos[d][1],DistrictPos[d][2]+2.0,60.0,0);
         if(DistrictPower[d] && DistrictLamp[d]==INVALID_OBJECT_ID) DistrictLamp[d]=CreateObject(1294,DistrictPos[d][0]+5.0,DistrictPos[d][1],DistrictPos[d][2]+1.0,0,0,0);
         if(!DistrictPower[d] && DistrictLamp[d]!=INVALID_OBJECT_ID) {DestroyObject(DistrictLamp[d]);DistrictLamp[d]=INVALID_OBJECT_ID;}
         DB_SelectNextRow(r);
@@ -66,5 +66,5 @@ stock DistrictRespawn(playerid) {
     DB_FreeResultSet(r);return 1;
 }
 stock ShowDistricts(playerid) {
-    for(new d;d<3;d++) {new msg[140];format(msg,sizeof msg,"District %d: threat %d | power %d | defense %d | %.0f %.0f | /district claim|defend|home|rest %d",d,DistrictThreat[d],DistrictPower[d],DistrictDefense[d],DistrictPos[d][0],DistrictPos[d][1],d);SendClientMessage(playerid,COLOR,msg);SetPlayerMapIcon(playerid,20+d,DistrictPos[d][0],DistrictPos[d][1],DistrictPos[d][2],DistrictPower[d] ? 31:19,COLOR,MAPICON_GLOBAL);}
+    for(new d;d<3;d++) {new msg[320];format(msg,sizeof msg,"Район %d · угроза %d · питание %d · защита %d · %.0f %.0f · номер для команды %d",d,DistrictThreat[d],DistrictPower[d],DistrictDefense[d],DistrictPos[d][0],DistrictPos[d][1],d);RussianChat(playerid,COLOR,msg);SetPlayerMapIcon(playerid,20+d,DistrictPos[d][0],DistrictPos[d][1],DistrictPos[d][2],DistrictPower[d] ? 31:19,COLOR,MAPICON_GLOBAL);}
 }

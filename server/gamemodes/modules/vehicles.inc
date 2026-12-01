@@ -110,7 +110,7 @@ stock bool:PrepareRepair(playerid,v) {
     if(RepairTarget[playerid] || v==INVALID_VEHICLE_ID || GetPlayerState(playerid)!=PLAYER_STATE_ONFOOT || VDead[v]) return false;
     if(ItemQty(playerid,8)<1 || ItemQty(playerid,7)<2 || ItemQty(playerid,6)<1 || (!CarAccess(playerid,v) || VehicleInWorkshop(v))) return false;
     RepairTarget[playerid]=v; RepairStable[playerid]=VehicleID[v]; RepairStarted[playerid]=GetTickCount(); RepairDuration[playerid]=RepairTime(playerid);
-    SendClientMessage(playerid,COLOR,"Repair started. Stay on foot within 5m; damage or entering a vehicle cancels. Materials are spent only on success."); return true;
+    RussianChat(playerid,COLOR,"Ремонт начат. Оставайся пешком в пределах 5 метров. Детали спишутся при завершении."); return true;
 }
 stock TickRepair(playerid) {
     new v=RepairTarget[playerid];if(!v) return 0;
@@ -120,7 +120,7 @@ stock TickRepair(playerid) {
     if(!IsPlayerInRangeOfPoint(playerid,5.0,x,y,z)) { RepairTarget[playerid]=0; return 0; }
     if(GetTickCount()-RepairStarted[playerid]>=RepairDuration[playerid]) {
         RepairTarget[playerid]=0;
-        SendClientMessage(playerid,COLOR,VehicleAction(playerid,v,"repair") ? "Repair completed and saved.":"Repair cancelled: access/resources/movement changed.");
+        RussianChat(playerid,COLOR,VehicleAction(playerid,v,"repair") ? "Машина отремонтирована. Результат сохранён.":"Ремонт прерван. Проверь доступ, запас деталей и расстояние.");
     }
     return 1;
 }

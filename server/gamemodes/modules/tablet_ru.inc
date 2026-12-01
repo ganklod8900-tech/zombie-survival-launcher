@@ -11,8 +11,7 @@ stock OpenRussianTablet(p) {
 }
 
 stock TabletOpen(p) {
-    if(WVehicle[p] || !HudRussian[p]) return TerminalShow(p);
-    return OpenRussianTablet(p);
+    return TerminalShow(p);
 }
 
 stock TabletRussianResponse(p,dialogid,response,listitem) {

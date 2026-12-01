@@ -7,7 +7,7 @@ new const LWPalette[12]={
 }
 ;
 new const LWPaletteNames[12][]={
-    "SUPPLY CRATE","BARRICADE","CAR WRECK","SURVIVOR TENT","CAMOUFLAGE CANOPY","STREET LAMP","CARGO BOX","WORKBENCH","FUEL DRUM","TRAFFIC CONE","FALLEN TREE","CAMP TABLE"
+    "Ящик припасов","Баррикада","Разбитая машина","Палатка выживших","Маскировочный навес","Фонарь","Контейнер","Верстак","Бочка с топливом","Дорожный конус","Упавшее дерево","Стол лагеря"
 }
 ;
 stock bool:LivingCanEdit(p) {
@@ -69,11 +69,11 @@ stock bool:EditorLoadWorld() {
             LWEditObjects[i][3]=CreateObject(1459,x+6,y-6,z+0.7,0,0,0);
             LWEditActor[i]=CreateActor(47,x+4,y+3,z+0.9,180);
             SetActorInvulnerable(LWEditActor[i],true);
-            LWEditLabel[i]=Create3DTextLabel("PLAYER REFUGE\nSAFE AREA / M MENU",0xB5E6ACFF,x,y,z+2.0,45.0,0);
+            LWEditLabel[i]=RussianLabel("Убежище игрока\nБезопасная зона · M открывает планшет",0xB5E6ACFF,x,y,z+2.0,45.0,0);
         }
         else if(LWEditKind[i]==3){
             LWEditZone[i]=GangZoneCreate(x-float(LWEditRadius[i]),y-float(LWEditRadius[i]),x+float(LWEditRadius[i]),y+float(LWEditRadius[i]));
-            LWEditLabel[i]=Create3DTextLabel("INFECTED TERRITORY",0xE29A63FF,x,y,z+2.0,50.0,0);
+            LWEditLabel[i]=RussianLabel("Зона заражения",0xE29A63FF,x,y,z+2.0,50.0,0);
         }
         DB_SelectNextRow(r);
     }

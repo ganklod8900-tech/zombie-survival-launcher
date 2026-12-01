@@ -1,6 +1,6 @@
 new LWStoryPhase,LWStoryAnchor,LWConvoyVehicle=INVALID_VEHICLE_ID;
 new const LWStoryNames[7][]={
-    "GIVE SURVIVORS A HOME","DEVELOP A SETTLEMENT TO TIER 2","RECOVER MILITARY BUNKER INTEL","SECURE TWO DISTRICTS","ESCORT THE SUPPLY CONVOY","EVACUATE YOUR TEAM","CAMPAIGN COMPLETE"
+    "Приюти выживших","Развивай поселение до уровня 2","Найди сведения в бункере","Защити два района","Сопроводи конвой с припасами","Эвакуируй команду","Кампания завершена"
 }
 ;
 new const Float:LWConvoyRoute[3][3]={

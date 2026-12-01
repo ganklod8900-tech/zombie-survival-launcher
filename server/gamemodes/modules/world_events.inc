@@ -1,13 +1,13 @@
 new EventSequence,EventKind=-1,EventSite,EventEnd,EventNext,EventClaim;
 new EventObject=INVALID_OBJECT_ID,EventActor=INVALID_ACTOR_ID,Text3D:EventLabel=Text3D:INVALID_3DTEXT_ID;
-new const EventNames[4][]={"Crashed helicopter","Survivor distress signal","Infected convoy","Power failure"};
+new const EventNames[4][]={"Крушение вертолёта","Сигнал бедствия","Конвой заражённых","Отключение питания"};
 stock ClearEventObjects() {if(EventObject!=INVALID_OBJECT_ID) DestroyObject(EventObject);if(EventActor!=INVALID_ACTOR_ID) DestroyActor(EventActor);if(EventLabel!=Text3D:INVALID_3DTEXT_ID) Delete3DTextLabel(EventLabel);EventObject=INVALID_OBJECT_ID;EventActor=INVALID_ACTOR_ID;EventLabel=Text3D:INVALID_3DTEXT_ID;}
 stock RenderWorldEvent() {
     ClearEventObjects();GridOff=EventKind==3 && EventEnd>gettime() && !EventClaim;
     if(EventKind>=0 && EventEnd>gettime() && !EventClaim) {
-        new Float:x=Sites[EventSite][0],Float:y=Sites[EventSite][1],Float:z=Sites[EventSite][2],msg[128];
+        new Float:x=Sites[EventSite][0],Float:y=Sites[EventSite][1],Float:z=Sites[EventSite][2],msg[320];
         if(EventKind==1) {EventActor=CreateActor(162,x+2.0,y,z,0.0);SetActorInvulnerable(EventActor,true);}else EventObject=CreateObject(EventKind==0 ? 10757:EventKind==2 ? 12957:929,x+3.0,y,z-0.4,0,0,0);
-        format(msg,sizeof msg,"%s /event claim (survivor: medkit; power: parts)",EventNames[EventKind]);EventLabel=Create3DTextLabel(msg,COLOR,x,y,z+2.0,60.0,0);
+        format(msg,sizeof msg,"%s\nДля спасения нужна аптечка, для ремонта нужны детали",EventNames[EventKind]);EventLabel=RussianLabel(msg,COLOR,x,y,z+2.0,60.0,0);
     }
     RefreshGenerators();
 }
@@ -20,7 +20,7 @@ stock bool:AdvanceWorldEvent(now) {
     new duration=EventSeconds<600 ? EventSeconds-60:600,q[500];format(q,sizeof q,"UPDATE world_event SET sequence=sequence+1,kind=sequence%%4,site=(sequence*3+1)%%10,ends_at=%d,next_at=%d,claimed_by=NULL WHERE id=1 AND ends_at<=%d AND next_at<=%d;",now+duration,now+EventSeconds,now,now);
     if(!SQL(q)) return Rollback();new changed=Scalar("SELECT changes();");
     if(!SQL("COMMIT;")) {return Rollback();}
-    if(changed) {LoadWorldEvent();new msg[140];format(msg,sizeof msg,"WORLD EVENT: %s. /event shows coordinates; rewards shared only once.",EventNames[EventKind]);SendClientMessageToAll(COLOR,msg);}
+    if(changed) {LoadWorldEvent();new msg[320];format(msg,sizeof msg,"Событие мира: %s. Команда может забрать награду один раз.",EventNames[EventKind]);RussianBroadcast(COLOR,msg);}
     return changed!=0;
 }
 stock bool:ClaimWorldEvent(playerid,bool:checkPlace=true) {
@@ -34,7 +34,7 @@ stock bool:ClaimWorldEvent(playerid,bool:checkPlace=true) {
     if(!CommitPlayer(playerid,"world_event",details)) return Rollback();Cash[playerid]+=100;AcceptXP(playerid,0,20);if(Spawned[playerid]) GivePlayerMoney(playerid,100);EventClaim=Account[playerid];RenderWorldEvent();return true;
 }
 stock ShowWorldEvent(playerid) {
-    if(EventKind<0 || EventEnd<=gettime() || EventClaim) {new msg[96];format(msg,sizeof msg,"No unclaimed event. Next scheduled start in %ds.",EventNext>gettime() ? EventNext-gettime():0);return SendClientMessage(playerid,COLOR,msg);}
-    new msg[144];format(msg,sizeof msg,"%s: %.0f %.0f %.1f | %ds left | /event claim",EventNames[EventKind],Sites[EventSite][0],Sites[EventSite][1],Sites[EventSite][2],EventEnd-gettime());SendClientMessage(playerid,COLOR,msg);return 1;
+    if(EventKind<0 || EventEnd<=gettime() || EventClaim) {new msg[320];format(msg,sizeof msg,"Событий с наградой нет. Следующее через %d сек.",EventNext>gettime() ? EventNext-gettime():0);return RussianChat(playerid,COLOR,msg);}
+    new msg[320];format(msg,sizeof msg,"%s: %.0f %.0f %.1f · осталось %d сек",EventNames[EventKind],Sites[EventSite][0],Sites[EventSite][1],Sites[EventSite][2],EventEnd-gettime());RussianChat(playerid,COLOR,msg);return 1;
 }
 stock TickWorldEvents() {if(EventKind>=0 && EventEnd<=gettime() && (EventObject!=INVALID_OBJECT_ID || EventActor!=INVALID_ACTOR_ID || GridOff)) RenderWorldEvent();return AdvanceWorldEvent(gettime());}

@@ -50,7 +50,7 @@ stock bool:BatteryCar(playerid,v,bool:remove,bool:checkPlace=true) {
 stock ShowBatteries(playerid) {
     new q[180];format(q,sizeof q,"SELECT id,CAST(charge AS INTEGER) FROM battery_packs WHERE account_id=%d ORDER BY id;",Account[playerid]);new DBResult:r=DB_ExecuteQuery(Database,q);if(!r) return 0;
     for(new i,n=DB_GetRowCount(r);i<n;i++) {
-        new msg[90];format(msg,sizeof msg,"Battery #%d: %d%%",DB_GetFieldInt(r,0),DB_GetFieldInt(r,1));SendClientMessage(playerid,COLOR,msg);DB_SelectNextRow(r);
+        new msg[320];format(msg,sizeof msg,"Аккумулятор №%d: %d%%",DB_GetFieldInt(r,0),DB_GetFieldInt(r,1));RussianChat(playerid,COLOR,msg);DB_SelectNextRow(r);
     }
-    DB_FreeResultSet(r);SendClientMessage(playerid,COLOR,"/battery craft|charge at powered workbench; /battery install|remove at your stopped car. Maximum two packs.");return 1;
+    DB_FreeResultSet(r);RussianChat(playerid,COLOR,"В мастерской можно создать или зарядить аккумулятор. Ставь и снимай его у заглушённой машины. Лимит — два.");return 1;
 }

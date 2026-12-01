@@ -35,6 +35,8 @@ static int configured_server(uintptr_t net) {
  char *part=allowed;while(*part){char *end=strchr(part,';');if(end)*end=0;if(!_stricmp(part,host))return 1;if(!end)break;part=end+1;}
  return 0;
 }
+#include "zs_text.h"
+static UINT install_text_message;
 static int blocked(uintptr_t input) {
  uintptr_t dialog=pointer(samp+0x26EB50),game=pointer(samp+0x26EBAC);
  if(!input||integer(input+5344)||!dialog||integer(dialog+40)||!game)return 1;
@@ -42,6 +44,7 @@ static int blocked(uintptr_t input) {
  return ((MenuVisible)(samp+0xA0920))((void*)game)!=0;
 }
 static LRESULT CALLBACK window_proc(HWND window,UINT message,WPARAM w,LPARAM l) {
+ if(message==install_text_message&&install_text_message){if(!text_bridge)install_text_bridge();return 0;}
  if(message==WM_ACTIVATEAPP&&!w)zs_key_action(&keys,3,0,0,0,0,0,GetTickCount());
  int down=message==WM_KEYDOWN||message==WM_SYSKEYDOWN;
  int up=message==WM_KEYUP||message==WM_SYSKEYUP;
@@ -64,11 +67,15 @@ static BOOL CALLBACK find_window(HWND window,LPARAM unused) {
 static DWORD WINAPI initialise(void *unused) {
  (void)unused;HMODULE module=0;for(int i=0;i<1800&&!module;i++){module=GetModuleHandleA("samp.dll");if(!module)Sleep(100);}
  if(!module||!verified_samp(module))return 0;samp=(uintptr_t)module;
+ install_text_message=RegisterWindowMessageW(L"ZS.InstallUnicodeText.1");
  UINT configured=GetPrivateProfileIntW(L"keys",L"Menu",'M',ini);
  if(configured=='M'||configured=='J'||configured=='K')menu_key=configured;
  configured=GetPrivateProfileIntW(L"keys",L"Interact",VK_MENU,ini);
  if(configured==VK_MENU||configured=='E'||configured=='U')interact_key=configured;
- for(;;){if(!IsWindow(game_window)){game_window=0;EnumWindows(find_window,0);if(game_window){original_proc=(WNDPROC)GetWindowLongPtrA(game_window,GWLP_WNDPROC);if(!original_proc){game_window=0;continue;}SetLastError(0);WNDPROC previous=(WNDPROC)SetWindowLongPtrA(game_window,GWLP_WNDPROC,(LONG_PTR)window_proc);if(previous)original_proc=previous;else game_window=0;}}Sleep(1000);}
+ for(;;){if(!IsWindow(game_window)){game_window=0;EnumWindows(find_window,0);if(game_window){original_proc=(WNDPROC)GetWindowLongPtrA(game_window,GWLP_WNDPROC);if(!original_proc){game_window=0;continue;}SetLastError(0);WNDPROC previous=(WNDPROC)SetWindowLongPtrA(game_window,GWLP_WNDPROC,(LONG_PTR)window_proc);if(previous){
+  original_proc=previous;
+  if(install_text_message)PostMessageW(game_window,install_text_message,0,0);
+ }else game_window=0;}}Sleep(1000);}
 }
 // Pure-policy exports exercised on Windows without GTA or the SAMP client.
 static ZS_KeyState test_keys;
@@ -76,6 +83,12 @@ __declspec(dllexport) void WINAPI ZS_TestReset(void){test_keys=(ZS_KeyState){0};
 __declspec(dllexport) int WINAPI ZS_TestKey(int event,int key,int repeat,int active,int is_blocked,int modifiers,uint32_t now){return zs_key_action(&test_keys,event,key,repeat,active,is_blocked,modifiers,now);}
 __declspec(dllexport) int WINAPI ZS_TestRemapped(int event,int key,int repeat,int active,int is_blocked,int modifiers,uint32_t now){
  return zs_key_action_for(&test_keys,event,key,repeat,active,is_blocked,modifiers,now,'J','E');
+}
+__declspec(dllexport) int WINAPI ZS_TestDecodeRussian(void) {
+ wchar_t text[8];
+ const char sample[]="!ZST!\xD0\xA0\xD1\x8E\xD0\xBA";
+ return decode_ui(sample,text,8)==3 && text[0]==0x0420 && text[1]==0x044E && text[2]==0x043A
+     && !decode_ui("!ZSU!\xD0",text,8) && !decode_ui("ordinary text",text,8);
 }
 BOOL WINAPI DllMain(HINSTANCE instance,DWORD reason,LPVOID reserved) {
  (void)reserved;if(reason!=DLL_PROCESS_ATTACH)return TRUE;DisableThreadLibraryCalls(instance);

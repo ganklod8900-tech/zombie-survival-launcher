@@ -53,10 +53,10 @@ stock bool:RefreshTraces(bool:first=false) {
     new q[250];format(q,sizeof q,"SELECT id,kind,x,y,z,code,owner_id FROM world_traces WHERE claimed_by IS NULL AND expires>%d ORDER BY id DESC LIMIT 64;",gettime());new DBResult:r=DB_ExecuteQuery(Database,q);if(!r) return false;
     new names[4][]={"BACKPACK","NOTE","MEMORIAL","SCAVENGED"},notes[3][]={"Danger ahead","Supplies nearby","Evacuation route"};
     for(new i,n=DB_GetRowCount(r);i<n;i++) {
-        new kind=DB_GetFieldInt(r,1),Float:x=DB_GetFieldFloat(r,2),Float:y=DB_GetFieldFloat(r,3),Float:z=DB_GetFieldFloat(r,4),label[144];
-        format(label,sizeof label,"%s #%d | account #%d | /traces /trace take ID",names[kind],DB_GetFieldInt(r,0),DB_GetFieldInt(r,6));
+        new kind=DB_GetFieldInt(r,1),Float:x=DB_GetFieldFloat(r,2),Float:y=DB_GetFieldFloat(r,3),Float:z=DB_GetFieldFloat(r,4),label[320];
+        format(label,sizeof label,"%s №%d · аккаунт №%d",names[kind],DB_GetFieldInt(r,0),DB_GetFieldInt(r,6));
         if(kind==1) format(label,sizeof label,"NOTE #%d: %s | account #%d",DB_GetFieldInt(r,0),notes[DB_GetFieldInt(r,5)%3],DB_GetFieldInt(r,6));
-        TraceObjects[i]=CreateObject(kind==0 ? 371:kind==2 ? 1254:1271,x,y,z-0.5,0,0,0);TraceLabels[i]=Create3DTextLabel(label,COLOR,x,y,z+1.0,25.0,0);DB_SelectNextRow(r);
+        TraceObjects[i]=CreateObject(kind==0 ? 371:kind==2 ? 1254:1271,x,y,z-0.5,0,0,0);TraceLabels[i]=RussianLabel(label,COLOR,x,y,z+1.0,25.0,0);DB_SelectNextRow(r);
     }
     DB_FreeResultSet(r);TracesDirty=false;return true;
 }
@@ -67,7 +67,7 @@ stock TickTraces(seconds) {
 stock ShowTraces(playerid) {
     Capture(playerid);new q[500];format(q,sizeof q,"SELECT id,kind,owner_id,code FROM world_traces WHERE claimed_by IS NULL AND expires>%d AND (x-(%.5f))*(x-(%.5f))+(y-(%.5f))*(y-(%.5f))+(z-(%.5f))*(z-(%.5f))<3600 ORDER BY (kind=0) DESC,id DESC LIMIT 8;",gettime(),PX[playerid],PX[playerid],PY[playerid],PY[playerid],PZ[playerid],PZ[playerid]);new DBResult:r=DB_ExecuteQuery(Database,q);if(!r) return 0;
     for(new i,n=DB_GetRowCount(r);i<n;i++) {
-        new msg[100];format(msg,sizeof msg,"Trace #%d | type %d | owner #%d | code %d",DB_GetFieldInt(r,0),DB_GetFieldInt(r,1),DB_GetFieldInt(r,2),DB_GetFieldInt(r,3));SendClientMessage(playerid,COLOR,msg);DB_SelectNextRow(r);
+        new msg[320];format(msg,sizeof msg,"След №%d · тип %d · хозяин №%d · код %d",DB_GetFieldInt(r,0),DB_GetFieldInt(r,1),DB_GetFieldInt(r,2),DB_GetFieldInt(r,3));RussianChat(playerid,COLOR,msg);DB_SelectNextRow(r);
     }
     DB_FreeResultSet(r);return 1;
 }

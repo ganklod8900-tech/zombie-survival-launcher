@@ -6,6 +6,6 @@ stock Float:InfectedHit(kind) {return (kind==3 ? 16.0:kind==2 ? 6.0:kind==1 ? 7.
 stock ScreamInfected(slot,target,Float:x,Float:y,Float:z) {
     if(ZKind[slot]!=1 || target==INVALID_PLAYER_ID || IsCampProtected(target) || ZScreamAfter[slot]>gettime()) return 0;
     ZScreamAfter[slot]=gettime()+45;EmitNoise(12000+slot,x,y,z,230.0,12);
-    if(ScreamNoticeAfter[target]<=gettime()) {ScreamNoticeAfter[target]=gettime()+45;HudNotice(target,"SCREAMER NEARBY - BREAK CONTACT",6);}
+    if(ScreamNoticeAfter[target]<=gettime()) {ScreamNoticeAfter[target]=gettime()+45;HudNotice(target,"Рядом крикун. Оторвись от орды",6);}
     return 1;
 }
