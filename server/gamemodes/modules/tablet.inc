@@ -176,10 +176,12 @@ stock TabletRoadCacheList(p) {
         new slot=RoadCacheNearest(x,y,used,8500.0);
         if(slot<0) break;
         used[slot]=true;
-        new text[105],details[75],action[24];
+        new text[140],details[125],action[24],region[55];
         new Float:dx=RoadCachePos[slot][0]-x,Float:dy=RoadCachePos[slot][1]-y;
-        format(text,sizeof text,"%s №%02d",RoadCacheNames[floatround(WorldLocation[slot][3])],slot+1);
-        format(details,sizeof details,"%.0f м · отметить точку",floatsqroot(dx*dx+dy*dy));
+        new bool:known=RoadCacheKnown(p,slot);
+        RoadRegion(slot,region,sizeof region);
+        format(text,sizeof text,"%s №%02d",known?RoadCacheNames[floatround(WorldLocation[slot][3])]:"Необследованная точка",slot+1);
+        format(details,sizeof details,"%s · %.0f м · %s",region,floatsqroot(dx*dx+dy*dy),known?"на разведкарте":"ориентир");
         format(action,sizeof action,"road:cache:%d",slot);
         TerminalCard(p,row,text,details,action);
     }

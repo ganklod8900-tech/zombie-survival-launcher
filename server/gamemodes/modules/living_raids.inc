@@ -42,6 +42,19 @@ stock RaidBoxPos(box,&Float:x,&Float:y,&Float:z) {
     y=box<2?1005.0:1016.0;
     z=300.9;
 }
+stock bool:RaidServiceLanding(site,&Float:x,&Float:y,&Float:z) {
+    if(site<2 || site>=LW_RAIDS) return false;
+    for(new i;i<8;i++) {
+        new Float:angle=float(i*45);
+        x=LWRaidEntry[site][0]+floatsin(angle,degrees)*34.0;
+        y=LWRaidEntry[site][1]+floatcos(angle,degrees)*34.0;
+        if(TerrainWalkable(x,y,z) && floatabs(z-LWRaidEntry[site][2])<4.0 && CampPerimeter(x,y,12.0)<0) {
+            z+=0.9;
+            return true;
+        }
+    }
+    return false;
+}
 stock RaidShow(p) {
     RaidHide(p);
     new site=RaidCurrent(p);
@@ -72,6 +85,8 @@ stock RaidShow(p) {
     RaidRoomObject(p,929,1012.0,999.0,300.3);
     RaidRoomObject(p,1432,988.0,999.0,300.0);
     RaidRoomObject(p,1294,1000.0,1010.0,301.0);
+    new Float:x,Float:y,Float:z;
+    if(RaidServiceLanding(site,x,y,z)) RaidRoomObject(p,1491,999.2,1020.0,300.0);
     return 1;
 }
 stock bool:RaidPrepareLogin(p) {
@@ -163,8 +178,10 @@ stock bool:RaidEnter(p,site,bool:place=true) {
     }
     return true;
 }
-stock bool:RaidExit(p,bool:force=false) {
-    if(RaidCurrent(p)<0||(!force&&(DownUntil[p]||!IsPlayerInRangeOfPoint(p,4.0,1000.0,992.0,300.9)))||!BeginPlayer(p))return false;
+stock bool:RaidExit(p,bool:force=false,bool:service=false) {
+    new site=RaidCurrent(p),Float:sx,Float:sy,Float:sz;
+    if(site<0 || (!force && (DownUntil[p] || !IsPlayerInRangeOfPoint(p,4.0,1000.0,service ? 1018.5:992.0,300.9))) ||
+       (service && !RaidServiceLanding(site,sx,sy,sz)) || !BeginPlayer(p)) return false;
     new q[300];
     format(q,sizeof q,"SELECT x,y,z,angle FROM lws_raid_members WHERE account_id=%d;",Account[p]);
     new DBResult:r=DB_ExecuteQuery(Database,q);
@@ -175,11 +192,11 @@ stock bool:RaidExit(p,bool:force=false) {
     }
     new Float:x=DB_GetFieldFloat(r,0),Float:y=DB_GetFieldFloat(r,1),Float:z=DB_GetFieldFloat(r,2),Float:a=DB_GetFieldFloat(r,3);
     DB_FreeResultSet(r);
+    if(service) {x=sx;y=sy;z=sz;a=0.0;}
     format(q,sizeof q,"UPDATE characters SET x=%.5f,y=%.5f,z=%.5f,angle=%.4f,interior=0,world=0 WHERE account_id=%d;",x,y,z,a,Account[p]);
     if(!SQL(q))return Rollback();
     format(q,sizeof q,"DELETE FROM lws_raid_members WHERE account_id=%d;",Account[p]);
     if(!SQL(q))return Rollback();
-    new site=RaidCurrent(p);
     format(q,sizeof q,"SELECT count(*) FROM lws_raid_members WHERE site=%d AND cycle=%d;",site,LWRaidCycle[p]);
     if(Scalar(q)==0){
         format(q,sizeof q,"SELECT count(*) FROM lws_raid_boxes WHERE site=%d AND cycle=%d AND claimed_by IS NULL;",site,LWRaidCycle[p]);
@@ -390,6 +407,10 @@ stock RaidInteract(p,&target) {
     if(IsPlayerInRangeOfPoint(p,3.0,1000.0,992.0,300.9)){
         target=5;
         return 1;
+    }
+    if(IsPlayerInRangeOfPoint(p,3.0,1000.0,1018.5,300.9)) {
+        new Float:x,Float:y,Float:z;
+        if(RaidServiceLanding(RaidCurrent(p),x,y,z)) {target=6;return 1;}
     }
     if(IsPlayerInRangeOfPoint(p,3.0,1000.0,996.0,300.9)){
         new q[128];

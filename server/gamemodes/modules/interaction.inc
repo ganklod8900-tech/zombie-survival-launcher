@@ -144,6 +144,7 @@ stock InteractionHint(playerid) {
         case 9: {
             if(id==0) format(text,sizeof text,"Вскрыть дверь за 1 отмычку · есть %d",LockpickCount(playerid));
             else if(id==5) format(text,sizeof text,"Рядом выход из здания");
+            else if(id==6) format(text,sizeof text,"Рядом служебный выход");
             else format(text,sizeof text,"Рядом контейнер для обыска");
         }
         case 8:format(text,sizeof text,"Рядом: %s",id%3==0 ? "Водосборник":id%3==1 ? "Огород лагеря":"Верстак");
@@ -199,12 +200,15 @@ stock InteractionCards(playerid) {
             TerminalCard(playerid,3,"Услуги лагеря","Склад и строительство","page:14");
         }
         case 3: {
-            TerminalHeader(playerid,VLocked[id] ? "Машина заперта":"Машина рядом · выбери действие");
-            TerminalCard(playerid,0,"Двигатель","Завести или заглушить при наличии ключа","/engine");
+            new title[160],condition[160];
+            format(title,sizeof title,"%s · топливо %.0f%% · аккумулятор %.0f%%",VLocked[id]?"Заперта":"Дверь открыта",VFuel[id],VBattery[id]);
+            format(condition,sizeof condition,"Двигатель %.0f%% · %s",VEngine[id],CanDriveCar(playerid,id)?"доступ к зажиганию есть":"нужен ключ или временный доступ");
+            TerminalHeader(playerid,title);
+            TerminalCard(playerid,0,"Двигатель",condition,"/engine");
             TerminalCard(playerid,1,"Запереть или открыть","Нужен ключ","/lock");
             format(action,sizeof action,"Нужна 1 отмычка · есть %d",LockpickCount(playerid));
             TerminalCard(playerid,2,VLocked[id] ? "Взломать":"Подключить зажигание",VLocked[id] ? action:"7 секунд · отмычка не нужна","/breakin");
-            TerminalCard(playerid,3,"Сделать ключ","Для машины, которую можно забрать","/keycraft");
+            TerminalCard(playerid,3,"Сделать ключ","Временный доступ, инструменты, 2 детали и 2 лома","/keycraft");
             TerminalCard(playerid,4,"Багажник","Выбери предмет для передачи","page:1");
             TerminalCard(playerid,5,"Заправить","Потратить топливо из рюкзака","/refuel");
             TerminalCard(playerid,6,"Починить","Нужны инструменты и детали","/repair");
@@ -236,12 +240,22 @@ stock InteractionCards(playerid) {
         }
         case 9:LivingMenuCards(playerid,40);
         case 10: {
-            TerminalHeader(playerid,CampNames[id]);
-            TerminalCard(playerid,0,"Вызвать охрану","Карантинная проверка у ворот","gate-open");
+            new camp=id%CAMP_COUNT,detail[160];
+            TerminalHeader(playerid,CampNames[camp]);
+            if(id>=CAMP_COUNT) TerminalCard(playerid,0,"Аварийный выход","Только наружу при осаде или поломке","gate-open");
+            else {
+                format(detail,sizeof detail,"Прочность %d%% · свет %s",CampIntegrity[camp],CampLit[camp]?"есть":"нет");
+                TerminalCard(playerid,0,"Вызвать охрану",detail,"gate-open");
+            }
+            TerminalCard(playerid,1,"Доска отряда","Можно пополнить склад или починить ворота","page:45");
         }
         case 12: {
             TerminalHeader(playerid,"Оставленные припасы");
-            TerminalCard(playerid,0,"Обыскать ящик","Добыча общая, повторится через 6 минут","road-cache");
+            new detail[160],left=RoadCacheDelay(id);
+            if(left) format(detail,sizeof detail,"Кто-то уже обыскал ящик. Осталось %d сек.",left);
+            else format(detail,sizeof detail,"Свободное место в рюкзаке · добыча общая");
+            TerminalCard(playerid,0,"Обыскать ящик",detail,"road-cache");
+            TerminalCard(playerid,1,"Доска отряда","Проверить, есть ли здесь цель отряда","page:45");
         }
         case 11: {
             TerminalHeader(playerid,"Добыча заражённого");

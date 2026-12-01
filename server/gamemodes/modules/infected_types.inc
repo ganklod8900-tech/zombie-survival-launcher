@@ -1,12 +1,26 @@
-new ZScreamAfter[ZCOUNT];
+new ZScreamAfter[ZCOUNT],ZScreamWindup[ZCOUNT],ZAlertAfter[MAX_PLAYERS];
 stock InfectedKind(slot) {switch(slot%10) {case 7:return 1;case 8:return 2;case 9:return 3;}return 0;}
 stock Float:InfectedHP(kind) {new Float:base=kind==3 ? 360.0:kind==2 ? 110.0:kind==1 ? 140.0:160.0;return base*(Difficulty==0 ? 0.7:Difficulty==2 ? 1.25:1.0);}
 stock NPC_MOVE_TYPE:InfectedMove(kind) {return kind==2 ? NPC_MOVE_TYPE_SPRINT:kind==3 ? NPC_MOVE_TYPE_WALK:Difficulty==2 ? NPC_MOVE_TYPE_JOG:NPC_MOVE_TYPE_WALK;}
 stock Float:InfectedHit(kind) {return (kind==3 ? 16.0:kind==2 ? 6.0:kind==1 ? 7.0:8.0)*(Difficulty==0 ? 0.625:Difficulty==2 ? 1.5:1.0);}
 stock ScreamInfected(slot,target,Float:x,Float:y,Float:z) {
-    if(ZKind[slot]!=1 || target==INVALID_PLAYER_ID || IsCampProtected(target) || ZScreamAfter[slot]>gettime()) return 0;
-    ZScreamAfter[slot]=gettime()+45;EmitNoise(12000+slot,x,y,z,230.0,12);
-    if(ScreamNoticeAfter[target]<=gettime()) {ScreamNoticeAfter[target]=gettime()+45;HudNotice(target,"Рядом крикун. Оторвись от орды",6);}
+    if(ZKind[slot]!=1 || ZScreamAfter[slot]>gettime()) return 0;
+    if(target==INVALID_PLAYER_ID || IsCampProtected(target)) {
+        ZScreamWindup[slot]=0;
+        return 0;
+    }
+    if(!ZScreamWindup[slot]) {
+        ZScreamWindup[slot]=gettime()+2;
+        if(ScreamNoticeAfter[target]<=gettime()) {
+            ScreamNoticeAfter[target]=gettime()+35;
+            HudNotice(target,"Крикун готовится позвать орду. Оторвись или останови его.");
+        }
+        return 0;
+    }
+    if(ZScreamWindup[slot]>gettime()) return 0;
+    ZScreamWindup[slot]=0;
+    ZScreamAfter[slot]=gettime()+45;
+    EmitNoise(12000+slot,x,y,z,137.0,10);
     return 1;
 }
 
@@ -14,6 +28,8 @@ new ZMemoryUntil[ZCOUNT],ZWanderAt[ZCOUNT];
 new Float:ZTrail[ZCOUNT][3];
 
 stock ResetInfectedSenses(slot) {
+    ZScreamWindup[slot]=0;
+    ZScreamAfter[slot]=0;
     ZMemoryUntil[slot]=0;
     ZWanderAt[slot]=0;
     ZTarget[slot]=INVALID_PLAYER_ID;
@@ -41,6 +57,18 @@ stock bool:InfectedGroundView(Float:x,Float:y,Float:z,Float:tx,Float:ty,Float:tz
     }
     return true;
 }
+stock bool:InfectedBarrierView(Float:x,Float:y,Float:z,Float:tx,Float:ty,Float:tz) {
+    if(CampBlocksCrossing(x,y,tx,ty,tz)) return false;
+    new Float:dx=tx-x,Float:dy=ty-y,Float:length=dx*dx+dy*dy;
+    if(length<0.01) return true;
+    for(new i;i<STRUCTURES;i++) if(StructureDB[i] && StructureHP[i]>0.0) {
+        new Float:t=((StructurePos[i][0]-x)*dx+(StructurePos[i][1]-y)*dy)/length;
+        if(t<=0.0 || t>=1.0 || floatabs(StructurePos[i][2]-(z+(tz-z)*t))>2.4) continue;
+        new Float:a=x+dx*t-StructurePos[i][0],Float:b=y+dy*t-StructurePos[i][1];
+        if(a*a+b*b<2.5) return false;
+    }
+    return true;
+}
 stock InfectedVisualTarget(slot,Float:x,Float:y,Float:z) {
     new Float:angle;
     if(!NPC_GetFacingAngle(Zombie[slot],angle)) return INVALID_PLAYER_ID;
@@ -54,7 +82,7 @@ stock InfectedVisualTarget(slot,Float:x,Float:y,Float:z) {
         new Float:tx,Float:ty,Float:tz;GetPlayerPos(p,tx,ty,tz);
         new Float:dx=tx-x,Float:dy=ty-y,Float:distance=dx*dx+dy*dy;
         if(distance>=nearest || !InfectedCone(angle,dx,dy,InfectedSightRange(ZKind[slot],GetPlayerSpecialAction(p)==SPECIAL_ACTION_DUCK,night,Difficulty))) continue;
-        if(!InfectedGroundView(x,y,z,tx,ty,tz)) continue;
+        if(!InfectedBarrierView(x,y,z,tx,ty,tz) || !InfectedGroundView(x,y,z,tx,ty,tz)) continue;
         best=p;nearest=distance;
     }
     return best;

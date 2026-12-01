@@ -7,7 +7,8 @@ stock MotorTest() {
     Test(ConsumeLockpick(p) && !ConsumeLockpick(p),"starting a break-in consumes exactly one lockpick");
     CarJob[p]=1;Hurt(p,1.0);Test(!CarJob[p] && !CanDriveCar(p,v),"damage cancels lock work without creating a key or access");
     CampaignSeed(p,7,3);CampaignSeed(p,6,4);Test(CraftLockpick(p,false) && ConsumeLockpick(p),"second attempt requires a new lockpick");
-    Test(FinishCarJob(p,v,1,VKeyEpoch[v],false) && !VOwner[v] && CanDriveCar(p,v),"breaking in grants temporary ignition but not ownership");
+    Test(FinishCarJob(p,v,1,VKeyEpoch[v],false) && !VOwner[v] && !CanDriveCar(p,v),"breaking the lock only opens the door");
+    Test(FinishCarJob(p,v,3,VKeyEpoch[v],false) && CanDriveCar(p,v) && !VOwner[v],"a separate ignition step grants temporary driving");
     new epoch=VKeyEpoch[v];Test(FinishCarJob(p,v,2,epoch,false) && VOwner[v]==Account[p] && HasCarKey(p,v),"repairing lock consumes materials and creates permanent owner key");
     Test(!FinishCarJob(peer,v,2,epoch,false) && VOwner[v]==Account[p] && !VehicleAction(peer,v,"claim"),"stale claim and legacy instant-claim path cannot steal owned car");
     CampaignSeed(p,6,1);

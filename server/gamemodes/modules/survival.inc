@@ -82,7 +82,7 @@ public Tick() {
         if(Infection[p]>0.0) { Infection[p]+=100.0/900.0; if(Infection[p]>100.0) Infection[p]=100.0; if(Infection[p]>=100.0) Hurt(p,2.0); }
         if(Bleeding[p] && Seconds%5==0) Hurt(p,1.0);
         HudUpdate(p);
-        if(Seconds%3==0) TickWasteland(p);
+        if(Seconds%3==0) {TickWasteland(p);FieldDiscoverNearby(p);}
         if(Search[p]>=0) {
             new site=Search[p];
             if(GetPlayerState(p)!=PLAYER_STATE_ONFOOT || GetPlayerInterior(p)!=0 || GetPlayerVirtualWorld(p)!=0 || !IsPlayerInRangeOfPoint(p,6.0,Sites[site][0],Sites[site][1],Sites[site][2])) { Search[p]=-1; continue; }
@@ -102,7 +102,7 @@ public Tick() {
         }
     }
     TickNoise();TickHordes();TickCampGates();InfectedBodyTick();
-    if(Seconds%15==0 && !RoadFleet()) {FailClosed("Road vehicle update");return 1;}
+    if(Seconds%15==0 && (!RoadFleet() || !FieldJobsTick())) {FailClosed("Roads and field jobs update");return 1;}
     for(new p;p<MAX_PLAYERS;p++) if(Auth[p]) for(new v=1;v<MAX_VEHICLES;v++) if(VehicleID[v] && !VDead[v] && IsVehicleStreamedIn(v,p)) SetVehicleParamsForPlayer(v,p,0,VLocked[v] && !HasCarKey(p,v));
     if(Seconds%5==0) {LivingTick(5);TickClimate();TickFacilities();TickWorldEvents();TickDistricts(gettime());AdvanceRadio(gettime());TickEvacuation();TickTraces(Seconds);}
     if(Seconds%5==0) { SQL("UPDATE bases SET fuel=MAX(0,fuel-0.27777778),power=CASE WHEN fuel<=0.27777778 THEN 0 ELSE power END WHERE power=1;"); RefreshGenerators(); }

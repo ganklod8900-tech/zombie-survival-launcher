@@ -87,7 +87,11 @@ stock LivingTest() {
     Test(RaidLoot(p,0,false)&&!RaidLoot(peer,0,false),"two players cannot claim the same container");
     for(new b=1;b<4;b++)Test(RaidLoot(b%2?p:peer,b,false),"separate raid containers reward the team");
     Test(StoryAdvance()&&LWStoryPhase==3,"completed bunker search unlocks the district chapter");
-    Test(RaidExit(p,true)&&World[p]==0&&RaidExit(peer,true)&&World[peer]==0,"raid exit restores exterior worlds and positions");
+    new Float:exitX,Float:exitY,Float:exitZ;
+    Test(RaidServiceLanding(3,exitX,exitY,exitZ) && !RaidExit(p,false,true),"bunker service exit needs a valid ground landing and nearby player");
+    NPC_SetPos(p,1000.0,1018.5,300.9);
+    Test(RaidExit(p,false,true) && World[p]==0 && PX[p]==exitX && PY[p]==exitY && PZ[p]==exitZ &&
+        RaidExit(peer,true) && World[peer]==0,"bunker service exit leads to a different landing and regular exit still works");
     Test(Scalar("SELECT remaining FROM lws_raids WHERE id=3;")==0&&Scalar("SELECT cooldown FROM lws_raids WHERE id=3;")==600,"completed empty raid enters its persistent reset timer");
     Test(!RaidEnter(p,3,false),"raid cannot reset immediately for duplicate loot");
     for(new s;s<ZCOUNT;s++)if(NPC_IsValid(Zombie[s])){

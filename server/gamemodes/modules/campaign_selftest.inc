@@ -45,7 +45,12 @@ stock CampaignTest() {
     Test(EvacBoard(peer,false),"second registered teammate can evacuate");
     AdvanceEvacuation(gettime()+121,false);Test(EvacState==3 && EvacVehicle==INVALID_VEHICLE_ID,"successful evacuation ends with persistent cooldown");
     Test(InfectedHP(3)>InfectedHP(0) && InfectedMove(2)==NPC_MOVE_TYPE_SPRINT && InfectedHit(3)>InfectedHit(0),"special infected have different health, movement and damage");
-    ZKind[7]=1;ZScreamAfter[7]=0;Test(ScreamInfected(7,p,1400.0,-1400.0,13.5) && !ScreamInfected(7,p,1400.0,-1400.0,13.5),"screamer calls noise once per cooldown");
+    ZKind[7]=1;ZScreamAfter[7]=0;ZScreamWindup[7]=0;
+    Test(!ScreamInfected(7,p,1400.0,-1400.0,13.5) && ZScreamWindup[7]>gettime(),"screamer gives players time to break contact");
+    ScreamInfected(7,INVALID_PLAYER_ID,1400.0,-1400.0,13.5);
+    Test(ZScreamWindup[7]==0,"losing contact cancels the scream");
+    ZScreamWindup[7]=gettime()-1;
+    Test(ScreamInfected(7,p,1400.0,-1400.0,13.5) && !ScreamInfected(7,p,1400.0,-1400.0,13.5),"screamer calls noise once per cooldown");
     new npc=NPC_Create("ZS_SpecialProbe");Test(NPC_IsValid(npc),"special infected native probe");if(NPC_IsValid(npc)) {NPC_Spawn(npc);NPC_SetHealth(npc,InfectedHP(3));Test(NPC_GetHealth(npc)==InfectedHP(3),"heavy infected native health applied");NPC_SetPos(npc,1400,-1400,13.5);Test(NPC_Move(npc,1410,-1400,13.5,InfectedMove(2)) && NPC_IsMoving(npc),"runner uses native sprint movement");NPC_Destroy(npc);}
     new lossRule=DeathBag;DeathBag=1;
     Test(DeathConsequences(peer,true,1200.0,-1500.0,13.5) && BagSize(peer)==0,"death creates recoverable backpack and memorial atomically");DeathBag=lossRule;

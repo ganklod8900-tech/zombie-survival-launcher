@@ -2,6 +2,7 @@
 The supplied runtime is copied; its original saves are never modified.
 """
 import argparse,json,os,shutil,sqlite3,subprocess,tempfile,threading,queue,time,socket,struct,shlex,sys
+from contextlib import closing
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 p=argparse.ArgumentParser()
@@ -27,7 +28,11 @@ with tempfile.TemporaryDirectory(prefix='zs-integration-',dir=a.temp_parent) as 
     def run(flag,expected):
         (server/'scriptfiles'/flag).touch()
         try:
-            result=subprocess.run(cmd,cwd=server,capture_output=True,text=True,timeout=40)
+            try:
+                result=subprocess.run(cmd,cwd=server,capture_output=True,text=True,timeout=40)
+            except subprocess.TimeoutExpired as err:
+                print((err.stdout or b'').decode(errors='replace'),file=sys.stderr)
+                raise
             out=result.stdout+result.stderr;log.append(out)
             assert result.returncode==0,out
             assert expected in out and 'SELFTEST FAIL' not in out and 'STORAGE FAILURE' not in out,out
@@ -44,14 +49,28 @@ with tempfile.TemporaryDirectory(prefix='zs-integration-',dir=a.temp_parent) as 
     print('PASS actual server: living camps, resident tasks, talents, raid guards, story, convoy, editor rights and extension restart')
     run('selftest.flag','SELFTEST COMPLETE healthy=1')
     print('PASS actual server: permanent keys, break-in/claim separation, tuning natives, garage, wreck recovery and atomic sale')
-    with sqlite3.connect(server/'scriptfiles/survival.sqlite') as saved:
+    with closing(sqlite3.connect(server/'scriptfiles/survival.sqlite')) as saved:
         fleet_before=saved.execute('SELECT id,vehicle_id FROM road_vehicle_slots WHERE vehicle_id IS NOT NULL ORDER BY id').fetchall()
+        intro_before=saved.execute("SELECT stage,target FROM field_intro JOIN accounts ON account=accounts.id WHERE name='__campcheck'").fetchone()
+        job_before=saved.execute('SELECT cycle,step,cooldown FROM field_jobs WHERE id=4').fetchone()
+        assert intro_before[0]==3 and job_before[1]==2 and job_before[2]>0
+        assert saved.execute('SELECT count(*) FROM field_job_completions WHERE job=4').fetchone()==(1,)
     assert len(fleet_before)>=65,fleet_before
     run('restartcheck.flag','RESTART COMPLETE healthy=1')
-    with sqlite3.connect(server/'scriptfiles/survival.sqlite') as saved:
+    with closing(sqlite3.connect(server/'scriptfiles/survival.sqlite')) as saved:
         fleet_after=saved.execute('SELECT id,vehicle_id FROM road_vehicle_slots WHERE vehicle_id IS NOT NULL ORDER BY id').fetchall()
+        assert saved.execute("SELECT stage,target FROM field_intro JOIN accounts ON account=accounts.id WHERE name='__campcheck'").fetchone()==intro_before
+        assert saved.execute('SELECT cycle,step,cooldown FROM field_jobs WHERE id=4').fetchone()==job_before
+        assert saved.execute('SELECT count(*) FROM field_job_completions WHERE job=4').fetchone()==(1,)
+        assert saved.execute('SELECT integrity,lit FROM camp_security WHERE camp=0').fetchone()==(100,1)
+        # Release the temporary account slot needed by the crash probe.
+        saved.execute('PRAGMA foreign_keys=ON')
+        with saved:
+            saved.execute("DELETE FROM events WHERE account_id=(SELECT id FROM accounts WHERE name='__campcheck')")
+            saved.execute("DELETE FROM accounts WHERE name='__campcheck'")
     assert fleet_after==fleet_before,(fleet_before,fleet_after)
     print(f'PASS actual server: {len(fleet_after)} roadside cars keep their identities across restart')
+    print('PASS actual server: expedition, team job completion receipt and repaired gate survive restart')
     print('PASS actual server: process restart preserves characters, inventory, money, cars and cooldowns')
     (server/'scriptfiles/crashcheck.flag').touch()
     child=subprocess.Popen(cmd,cwd=server,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
@@ -72,7 +91,9 @@ with tempfile.TemporaryDirectory(prefix='zs-integration-',dir=a.temp_parent) as 
     c=sqlite3.connect(server/'scriptfiles/survival.sqlite')
     assert c.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
     assert not c.execute('PRAGMA foreign_key_check').fetchall()
-    account=c.execute("SELECT id FROM accounts WHERE name='__crash'").fetchone()[0]
+    crash_account=c.execute("SELECT id FROM accounts WHERE name='__crash'").fetchone()
+    assert crash_account,''.join(captured)
+    account=crash_account[0]
     assert c.execute('SELECT qty FROM inventory WHERE account_id=? AND item=0',(account,)).fetchone()[0]==5
     assert c.execute('SELECT qty FROM base_cargo WHERE base_id=1 AND item=0').fetchone()[0]==5
     assert c.execute('SELECT count(*) FROM event_claims').fetchone()[0]==4
@@ -172,7 +193,7 @@ with tempfile.TemporaryDirectory(prefix='zs-integration-',dir=a.temp_parent) as 
                 n=rules[offset];offset+=1;value=rules[offset:offset+n].decode();offset+=n;values[key]=value
             assert values['coop_human_limit']=='10' and values['coop_humans']=='0',values
             assert '0.3.7' in values['allowed_clients'],values
-            assert values['coop_version']=='0.15.0' and values['coop_state']=='ready',values
+            assert values['coop_version']=='0.16.0' and values['coop_state']=='ready',values
             if not use_eof:proc.stdin.write('stop\n');proc.stdin.flush()
             proc.stdin.close();proc.wait(timeout=30)
             assert proc.returncode==0,proc.returncode

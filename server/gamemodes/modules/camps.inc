@@ -139,7 +139,9 @@ stock AssignRandomCamp(playerid) {
     SpawnShieldUntil[playerid]=gettime()+8;
     if(WorldRefugeSpawn(playerid))return CAMP_COUNT;
     new c=random(CAMP_COUNT);
-    for(new attempt;attempt<10 && LivingReady && LWDefense[c]<=0;attempt++)c=random(CAMP_COUNT);
+    new ready[CAMP_COUNT],count;
+    for(new i;i<CAMP_COUNT;i++) if(CampSpawnReady(i)) ready[count++]=i;
+    if(count) c=ready[random(count)];
     CampSpawnPoint(c,random(4),PX[playerid],PY[playerid],PZ[playerid],PA[playerid]);
     Inside[playerid]=0;
     World[playerid]=0;

@@ -3,6 +3,29 @@ new const RoadCacheNames[][]={"Карантинный пост","Место эв
 new bool:RoadCacheActive[sizeof WorldLocation];
 new Float:RoadCachePos[sizeof WorldLocation][3];
 
+stock RoadRegion(site,name[],size) {
+    new Float:x=WorldLocation[site][0],Float:y=WorldLocation[site][1];
+    if(x<-1500.0 && y>-1250.0 && y<1250.0) format(name,size,"Сан-Фиерро");
+    else if(x>1100.0 && y>690.0) format(name,size,"Лас-Вентурас");
+    else if(x>320.0 && y< -650.0) format(name,size,"Лос-Сантос");
+    else if(y>1300.0) format(name,size,"Пустыня и север");
+    else format(name,size,"Округа");
+}
+stock RoadCacheLoot(site) {
+    new const loot[][5]={
+        {1,6,10,9,0},{10,2,1,0,2},{6,7,8,6,4},{0,1,5,0,4},{7,6,4,10,8}
+    };
+    return loot[floatround(WorldLocation[site][3])][random(5)];
+}
+stock RoadCacheDelay(site) {
+    new q[150];format(q,sizeof q,"SELECT ready FROM roadside_caches WHERE id=%d;",site);
+    new seconds=Scalar(q)-gettime();
+    return seconds>0?seconds:0;
+}
+stock bool:RoadCacheKnown(p,site) {
+    new q[170];format(q,sizeof q,"SELECT count(*) FROM field_discovery WHERE account=%d AND site=%d;",Account[p],site);
+    return Scalar(q)==1;
+}
 stock bool:LoadRoadCaches() {
     for(new i;i<sizeof WorldLocation;i++) {
         new Float:a=WorldLocation[i][2],Float:x=WorldLocation[i][0]+floatcos(a,degrees)*19.0;
@@ -26,9 +49,8 @@ stock bool:TakeRoadCache(p,i) {
     new now=gettime(),q[210];
     format(q,sizeof q,"UPDATE roadside_caches SET ready=%d WHERE id=%d AND ready<=%d;",now+360,i,now);
     if(!SQL(q) || Scalar("SELECT changes();")!=1) return Rollback();
-    new const loot[]={0,1,5,6,7,9,10,4};
-    new item=loot[(i+random(sizeof loot))%sizeof loot];
-    if(!Grant(p,item,1) || !StageXP(p,0,3) || !CommitPlayer(p,"roadside_search")) return Rollback();
+    new item=RoadCacheLoot(i);
+    if(!Grant(p,item,1) || !StageXP(p,0,3) || !FieldStageCache(p,i) || !CommitPlayer(p,"roadside_search")) return Rollback();
     AcceptXP(p,0,3);
     new text[120];format(text,sizeof text,"В ящике найдено: %s.",ItemLabels[item]);
     HudNotice(p,text);

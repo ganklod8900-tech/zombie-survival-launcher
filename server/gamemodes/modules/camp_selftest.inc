@@ -63,6 +63,9 @@ stock CampSelfTest() {
     format(roadQuery,sizeof roadQuery,"SELECT vehicle_id FROM road_vehicle_slots WHERE id=%d;",roadSlot);
     new oldRoadID=Scalar(roadQuery),roadVehicle=CarByID(oldRoadID);
     if(roadVehicle!=INVALID_VEHICLE_ID) {
+        new Float:rx,Float:ry,Float:rz,Float:ra;
+        Test(RoadSpawnPoint(roadSlot,rx,ry,rz,ra) && !RoadSceneryClear(rx,ry,rz,5.5),
+            "streamed props reserve a usable clearance around each road car slot");
         VDead[roadVehicle]=true;
         Test(SaveVehicle(roadVehicle),"destroyed road car is recorded");
         DestroyDeadCar(roadVehicle,oldRoadID);
@@ -92,7 +95,34 @@ stock CampSelfTest() {
     CampGateUntil[c]=gettime()-1;
     NPC_SetPos(p,CampPos[0][0],CampPos[0][1],CampPos[0][2]);
     TickCampGates();
+    new Float:north=CampPos[c][1]+CampHalfSize[c][1],Float:gateX=CampPos[c][0];
+    Test(SQL("UPDATE camp_security SET integrity=0,lit=0 WHERE camp=0;") && LoadCampSecurity() && !CampSpawnReady(c),"jammed camp is excluded from preferred spawn");
+    NPC_SetPos(p,gateX,north-2.0,CampExitZ[c]+0.9);
+    Test(CampGateRequest(p,CAMP_COUNT) &&
+        CampGateCrossingAllowed(c,-1,gateX,north+2.0,CampExitZ[c]+0.9) &&
+        !CampGateCrossingAllowed(-1,c,gateX,north-2.0,CampExitZ[c]+0.9),"jammed camp emergency gate permits only outbound crossings");
+    Test(CampRepairStage(c) && LoadCampSecurity() && CampIntegrity[c]==100 && CampLit[c],"gate repair persists and restores light");
+    CampExitUntil[c]=gettime()-1;TickCampGates();
+    NPC_SetPos(p,CampPos[0][0],CampPos[0][1],CampPos[0][2]);
+    new bool:used[sizeof WorldLocation];
+    new intro=RoadCacheNearest(CampPos[c][0],CampPos[c][1],used,1400.0),stage,target;
+    Test(FieldIntroStart(p,intro) && FieldIntroRead(p,stage,target) && stage==1 && target==intro,"first expedition saves the route");
+    if(intro>=0) {
+        NPC_SetPos(p,RoadCachePos[intro][0],RoadCachePos[intro][1],RoadCachePos[intro][2]);
+        Test(TakeRoadCache(p,intro) && FieldIntroRead(p,stage,target) && stage==2 && !FieldIntroFinish(p),
+            "first expedition cache advances the route atomically and requires return");
+    }
+    NPC_SetPos(p,CampPos[0][0],CampPos[0][1],CampPos[0][2]);
+    new picks=LockpickCount(p);
+    Test(FieldIntroFinish(p) && !FieldIntroFinish(p) && LockpickCount(p)==picks+1,"first expedition reward can be claimed only once");
+    new cycle,camp,site,progress,needed,due,cooldown;
+    Test(FieldJobRead(4,cycle,camp,site,progress,needed,due,cooldown) && needed==2 &&
+        FieldJobWaypoint(4,cycle,camp,site,1)!=site && !FieldJobVisit(p,4,cycle+1,false),
+        "convoy recon has distinct stops and rejects a stale selection");
+    Test(FieldJobVisit(p,4,cycle,false) && !FieldJobFinish(p,4,cycle,false) && FieldJobVisit(p,4,cycle,false) &&
+        FieldJobFinish(p,4,cycle,false) && !FieldJobFinish(p,4,cycle,false),"shared field job rewards two-stop progress once");
     new cache=Scalar("SELECT min(id) FROM roadside_caches;");
+    if(cache==intro) cache=Scalar("SELECT id FROM roadside_caches ORDER BY id LIMIT 1 OFFSET 1;");
     NPC_SetPos(p,RoadCachePos[cache][0],RoadCachePos[cache][1],RoadCachePos[cache][2]);
     Test(TakeRoadCache(p,cache) && !TakeRoadCache(p,cache),"roadside loot is committed once per cooldown");
     new beforeBody=BagSize(p);
@@ -148,13 +178,15 @@ stock CampSelfTest() {
     Test(!ScreamInfected(7,p,CampPos[0][0],CampPos[0][1],CampPos[0][2]),"screamer cannot target a protected camp");
     NPC_SetPos(p,1400.0,-1400.0,13.5);
     ScreamNoticeAfter[p]=0;
-    Test(ScreamInfected(7,p,1400.0,-1400.0,13.5)!=0,"screamer threat remains active outside camps");
+    Test(!ScreamInfected(7,p,1400.0,-1400.0,13.5) && ZScreamWindup[7]>gettime(),"screamer telegraphs its call before attracting the group");
+    ZScreamWindup[7]=gettime()-1;
+    Test(ScreamInfected(7,p,1400.0,-1400.0,13.5)!=0,"screamer can call once its warning completes");
     HudUpdate(p);
     Test(IsPlayerTextDrawVisible(p,SurvivalHUD[p][16]),"active threat notice is visible");
     new after=ScreamNoticeAfter[p];
     ZKind[17]=1;
     ZScreamAfter[17]=0;
-    Test(ScreamInfected(17,p,1400.0,-1400.0,13.5) && ScreamNoticeAfter[p]==after,"multiple screamers share one player warning cooldown");
+    Test(!ScreamInfected(17,p,1400.0,-1400.0,13.5) && ScreamNoticeAfter[p]==after,"multiple screamers share one player warning cooldown");
     HudNoticeUntil[p]=gettime()-1;
     HudUpdate(p);
     Test(!IsPlayerTextDrawVisible(p,SurvivalHUD[p][16]),"expired threat notice is removed");
@@ -200,11 +232,7 @@ stock CampSelfTest() {
     new PlayerText:old=SurvivalHUD[p][0];
     HudDestroy(p);
     Test(!IsValidPlayerTextDraw(p,old),"HUD resources are destroyed on disconnect");
-    new q[160];
-    format(q,sizeof q,"DELETE FROM events WHERE account_id=%d;",Account[p]);
-    SQL(q);
-    format(q,sizeof q,"DELETE FROM accounts WHERE id=%d;",Account[p]);
-    SQL(q);
+    // The temporary integration world reopens this account to verify the route.
     Auth[p]=false;
     Spawned[p]=false;
     DownUntil[p]=0;

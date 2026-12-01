@@ -19,6 +19,7 @@ stock bool:LivingLoad() {
     StoryRefresh();
     ConvoyLoad();
     LivingResidentVisuals();
+    for(new c;c<CAMP_COUNT;c++) CampTierScene(c,LWTier[c]);
     for(new site;site<4;site++){
         new label[320];
         format(label,sizeof label,"%s\nAlt — войти, M — планшет",LWRaidNames[site]);
@@ -90,6 +91,7 @@ stock LivingTick(seconds) {
     ConvoyTick(seconds);
     StoryAdvance();
     LivingResidentVisuals();
+    for(new c;c<CAMP_COUNT;c++) CampTierScene(c,LWTier[c]);
     for(new p;p<MAX_PLAYERS;p++)if(Auth[p]&&Spawned[p]&&!IsPlayerNPC(p))LivingMarks(p);
     return 1;
 }

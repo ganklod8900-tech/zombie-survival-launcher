@@ -104,7 +104,7 @@ func main() {
 		Version         string `json:"version"`
 		URL             string `json:"server_url"`
 		SHA             string `json:"server_sha256"`
-	}{"0.15.0", 1, *version, strings.TrimSuffix(*url, "/") + "/zs-server.zip", hex.EncodeToString(sum[:])}
+	}{"0.16.0", 1, *version, strings.TrimSuffix(*url, "/") + "/zs-server.zip", hex.EncodeToString(sum[:])}
 	raw, e := json.MarshalIndent(manifest, "", "  ")
 	if e != nil {
 		fail(e)

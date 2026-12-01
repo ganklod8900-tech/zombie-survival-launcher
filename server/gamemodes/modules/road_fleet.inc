@@ -1,6 +1,7 @@
 #define ROAD_FLEET_LIMIT 168
 #define ROAD_CARS_PER_LOCATION 2
 new RoadFleetNext;
+new RoadSceneryCount,Float:RoadScenerySlot[sizeof WorldLocation*ROAD_CARS_PER_LOCATION][3];
 stock RoadSpawnPoint(slot,&Float:x,&Float:y,&Float:z,&Float:angle) {
     new location=slot/ROAD_CARS_PER_LOCATION;
     if(location<0 || location>=sizeof WorldLocation) return 0;
@@ -29,7 +30,7 @@ stock bool:RoadPlant(slot,bool:force=false) {
         new Float:vx,Float:vy,Float:vz;GetVehiclePos(v,vx,vy,vz);
         if((vx-x)*(vx-x)+(vy-y)*(vy-y)+(vz-z)*(vz-z)<25.0) return false;
     }
-    if(!force) for(new p;p<MAX_PLAYERS;p++) if(Auth[p] && Spawned[p] && GetPlayerVirtualWorld(p)==0 && IsPlayerInRangeOfPoint(p,44.0,x,y,z)) return false;
+    if(!force) for(new p;p<MAX_PLAYERS;p++) if(Auth[p] && Spawned[p] && GetPlayerVirtualWorld(p)==0 && IsPlayerInRangeOfPoint(p,180.0,x,y,z)) return false;
     new const models[]={401,422,400,413,482,489,543,418,468,478,546,554,471,470,499,475};
     new model=models[slot%sizeof models],v=CreateVehicle(model,x,y,z,angle,-1,-1,-1);
     if(v==INVALID_VEHICLE_ID) return false;
@@ -64,9 +65,13 @@ stock bool:RoadFleet(bool:force=false) {
     if(!force && RoadFleetNext>gettime()) return true;
     RoadFleetNext=gettime()+45;
     new now=gettime(),q[410],count;
+    if(force) RoadSceneryCount=0;
     if(force) for(new i;i<sizeof WorldLocation*ROAD_CARS_PER_LOCATION;i++) {
         new Float:x,Float:y,Float:z,Float:a;
         if(!RoadSpawnPoint(i,x,y,z,a)) continue;
+        RoadScenerySlot[RoadSceneryCount][0]=x;
+        RoadScenerySlot[RoadSceneryCount][1]=y;
+        RoadScenerySlot[RoadSceneryCount++][2]=z;
         format(q,sizeof q,"INSERT OR IGNORE INTO road_vehicle_slots(id) VALUES(%d);",i);
         if(!SQL(q)) return false;
     }
@@ -83,20 +88,40 @@ stock bool:RoadFleet(bool:force=false) {
     return Healthy;
 }
 
+stock bool:RoadSceneryClear(Float:x,Float:y,Float:z,Float:radius) {
+    for(new i;i<RoadSceneryCount;i++) if(floatabs(z-RoadScenerySlot[i][2])<3.5) {
+        new Float:dx=x-RoadScenerySlot[i][0],Float:dy=y-RoadScenerySlot[i][1];
+        if(dx*dx+dy*dy<radius*radius) return false;
+    }
+    return true;
+}
+
+stock bool:RoadCarAvailable(v) {
+    if(!VehicleID[v] || VDead[v] || VOwner[v] || !IsValidVehicle(v) || GetVehicleVirtualWorld(v)!=0 ||
+       VehicleInWorkshop(v) || !CarStopped(v)) return false;
+    new Float:health;GetVehicleHealth(v,health);
+    if(health<=251.0) return false;
+    for(new p;p<MAX_PLAYERS;p++) if(IsPlayerConnected(p) && GetPlayerVehicleID(p)==v) return false;
+    return true;
+}
 stock MarkNearestRoadCar(p) {
     if(GetPlayerVirtualWorld(p)!=0 || GetPlayerInterior(p)!=0) return 0;
     new Float:x,Float:y,Float:z;
     GetPlayerPos(p,x,y,z);
     new chosen=INVALID_VEHICLE_ID,Float:best=100000000.0;
-    for(new v=1;v<MAX_VEHICLES;v++) if(VehicleID[v] && !VDead[v] && !VOwner[v] && GetVehicleVirtualWorld(v)==0) {
+    for(new v=1;v<MAX_VEHICLES;v++) if(RoadCarAvailable(v)) {
         new Float:vx,Float:vy,Float:vz;GetVehiclePos(v,vx,vy,vz);
+        new camp=CampBoundaryXY(vx,vy);
+        if(camp>=0 && camp!=CampBoundaryXY(x,y)) continue;
         new Float:dx=vx-x,Float:dy=vy-y,Float:distance=dx*dx+dy*dy;
+        if(VFuel[v]<1.0 || VBattery[v]<1.0 || VEngine[v]<1.0) distance+=170.0*170.0;
         if(distance<best) {best=distance;chosen=v;}
     }
     if(chosen==INVALID_VEHICLE_ID) {HudNotice(p,"Сейчас не видно брошенных машин.");return 0;}
     GetVehiclePos(chosen,x,y,z);
     SetPlayerCheckpoint(p,x,y,z,6.0);
-    new text[150];format(text,sizeof text,"Машина отмечена на радаре: %.0f м. %s",floatsqroot(best),VLocked[chosen] ? "Нужна отмычка.":"Дверь открыта.");
+    new text[180],Float:distance=GetPlayerDistanceFromPoint(p,x,y,z);
+    format(text,sizeof text,"Машина: %.0f м · %s · топливо %.0f%%.",distance,VLocked[chosen] ? "нужна отмычка":"дверь открыта",VFuel[chosen]);
     HudNotice(p,text);
     return 1;
 }

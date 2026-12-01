@@ -210,7 +210,7 @@ stock bool:HordeTick(seconds,bool:force=false) {
                 if(LWMorale[c]>=20)damage-=Scalar(q);
                 if(damage<0)damage=0;
                 format(q,sizeof q,"UPDATE lws_camps SET defense=MAX(0,defense-%d) WHERE id=%d;",damage,c);
-                if(!SQL(q))return Rollback();
+                if(!SQL(q) || !CampSiegeWear(c,damage))return Rollback();
                 if(remaining<=0){
                     format(q,sizeof q,"SELECT defense FROM lws_camps WHERE id=%d;",c);
                     if(Scalar(q)<=0){
@@ -236,6 +236,7 @@ stock bool:HordeTick(seconds,bool:force=false) {
         if(!SQL(q))return Rollback();
     }
     if(!SQL("COMMIT;"))return Rollback();
+    if(!LoadCampSecurity()) return false;
     HordeRefresh();
     LivingRefresh();
     for(new h;h<3;h++)if(LWHordeState[h]>=0&&LWHordeState[h]<=2)HordeSpawn(h);

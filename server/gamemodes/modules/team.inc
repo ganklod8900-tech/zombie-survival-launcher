@@ -25,7 +25,7 @@ stock bool:AidApply(helper,target,kind,bool:checkRange=true) {
     format(q,sizeof q,"UPDATE character_wounds SET bleeding=0 WHERE account_id=%d;",Account[target]);if(!SQL(q)) return Rollback();
     if(kind==0) {format(q,sizeof q,"UPDATE character_coop SET down_until=0 WHERE account_id=%d;",Account[target]);if(!SQL(q)) return Rollback();}
     new details[96];format(details,sizeof details,"target=%d;kind=%d",Account[target],kind);
-    if(!StageXP(helper,2,10) || !CommitPlayer(helper,"team_aid",details)) return Rollback();
+    if(!StageXP(helper,2,10) || (kind==0 && checkRange && !FieldAidStage(helper,target)) || !CommitPlayer(helper,"team_aid",details)) return Rollback();
     Revision[target]++;HP[target]=health;Bleeding[target]=false;AcceptXP(helper,2,10);
     if(kind==0) {DownUntil[target]=0;CarriedBy[target]=INVALID_PLAYER_ID;if(Spawned[target]) {TogglePlayerControllable(target,true);ApplyAnimation(target,"PED","IDLE_stance",4.1,false,false,false,false,1,SYNC_ALL);ClearAnimations(target,SYNC_ALL);}}
     if(Spawned[target]) SetPlayerHealth(target,health);return true;

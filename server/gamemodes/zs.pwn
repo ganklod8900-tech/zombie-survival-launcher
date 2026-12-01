@@ -32,6 +32,12 @@ new const ItemNames[ITEMS][]={"food","water","medkit","vaccine","fuel","wood","s
 forward InfectedFootsteps(p);
 forward MarkNearestRoadCar(p);
 forward MarkCampEntrance(p,c);
+forward CampBoundaryXY(Float:x,Float:y);
+forward bool:FieldStageCache(p,site);
+forward bool:FieldAidStage(helper,target);
+forward FieldJobsTick();
+forward FieldDiscoverNearby(p);
+forward bool:CampSpawnReady(c);
 forward InfectedBodyTick();
 forward InfectedBodyDrop(kind,Float:x,Float:y,Float:z);
 forward bool:LivingRadioEvent(p);
@@ -103,6 +109,7 @@ new const ItemLabels[ITEMS][]={"еда","вода","аптечка","вакци�
 #include "modules/world_locations.inc"
 #include "modules/road_fleet.inc"
 #include "modules/road_caches.inc"
+#include "modules/field_intro.inc"
 #include "modules/noise.inc"
 #include "modules/facilities.inc"
 #include "modules/climate.inc"
@@ -114,6 +121,7 @@ new const ItemLabels[ITEMS][]={"еда","вода","аптечка","вакци�
 #include "modules/evacuation.inc"
 #include "modules/infected_types.inc"
 #include "modules/infected_loot.inc"
+#include "modules/camp_security.inc"
 #include "modules/camp_gates.inc"
 #include "modules/hordes.inc"
 #include "modules/wasteland.inc"
@@ -123,6 +131,7 @@ new const ItemLabels[ITEMS][]={"еда","вода","аптечка","вакци�
 #include "modules/living_hordes.inc"
 #include "modules/living_story.inc"
 #include "modules/living_editor.inc"
+#include "modules/field_jobs.inc"
 #include "modules/commands.inc"
 #include "modules/terminal.inc"
 #include "modules/interaction.inc"
@@ -141,7 +150,7 @@ main() {}
 public OnGameModeInit() {
     SetGameModeText("Zombie Survival Co-op / 10");
     SetServerRule("coop_humans", "0"); SetServerRule("coop_human_limit", "10");
-    SetServerRule("coop_npcs", "0"); SetServerRule("coop_version", "0.15.0"); SetServerRule("coop_state", "ready");
+    SetServerRule("coop_npcs", "0"); SetServerRule("coop_version", "0.16.0"); SetServerRule("coop_state", "ready");
     UsePlayerPedAnims(); ManualVehicleEngineAndLights(); DisableInteriorEnterExits(); EnableStuntBonusForAll(false);
     Database=DB_Open("survival.sqlite");
     if (!Database) { print("FATAL: cannot open survival.sqlite"); SendRconCommand("exit"); return 0; }
@@ -161,9 +170,11 @@ public OnGameModeInit() {
     LoadBases(); if(!Healthy) { SendRconCommand("exit"); return 0; }
     if(!LoadWorldRules() || !LoadClimate() || !LoadFacilities() || !LoadWorldEvent() || !LoadVehicleMods() || !LoadAllCarSecurity() || !LoadAllTuning() || !LoadDistricts(true) || !LoadRadio() || !LoadEvacuation() || !RefreshTraces(true)) {SendRconCommand("exit");return 0;}
     if(!LoadTerrain()) {Healthy=false;SendRconCommand("exit");return 0;}
-    LoadCamps();LoadCampGates();
+    LoadCamps();
+    if(!LoadCampSecurity()) {FailClosed("Camp security");return 0;}
+    LoadCampGates();
     if(!RoadFleet(true)) {FailClosed("Road vehicle initialization");return 0;}
-    if(!LoadRoadCaches()) {FailClosed("Roadside supplies");return 0;}
+    if(!LoadRoadCaches() || !FieldJobsTick()) {FailClosed("Roadside supplies");return 0;}
     MarkExpeditions();LoadWastelandLandmarks();
     if(!LivingLoad()) {FailClosed("Living world initialization");return 0;}
     LauncherControlInit();
@@ -191,6 +202,7 @@ public OnGameModeExit() {
 }
 public OnPlayerConnect(playerid) {
     CampBoundaryReset(playerid);GateHintAfter[playerid]=0;
+    FieldDiscoveryNear[playerid]=0;ZAlertAfter[playerid]=0;
     RichInterface[playerid]=false;
     if (IsPlayerNPC(playerid)) return 1;
     LivingPlayerExit(playerid);TerminalClose(playerid);InteractionReset(playerid);TerminalInputKind[playerid]=0;ClearWasteland(playerid);HudDestroy(playerid);HudNoticeUntil[playerid]=0;ScreamNoticeAfter[playerid]=0;CampSelection[playerid]=-1;

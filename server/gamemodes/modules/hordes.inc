@@ -85,12 +85,22 @@ stock TickHordes() {
         if(ZDomain[i]==0 && ClosestHuman(x,y,z,160.0)==INVALID_PLAYER_ID && noise<0) {
             NPC_Destroy(n);Zombie[i]=INVALID_PLAYER_ID;continue;
         }
+        if(target!=INVALID_PLAYER_ID && ZTarget[i]!=target && ZAlertAfter[target]<=now) {
+            ZAlertAfter[target]=now+14;
+            HudNotice(target,"Заражённый тебя заметил. Уйди с его линии обзора.");
+        }
         ZTarget[i]=target!=INVALID_PLAYER_ID ? target:noise>=0 ? -2:INVALID_PLAYER_ID;
         if(target!=INVALID_PLAYER_ID) {
             GetPlayerPos(target,ZTrail[i][0],ZTrail[i][1],ZTrail[i][2]);
             ZMemoryUntil[i]=now+6;
         }
-        ScreamInfected(i,target,x,y,z);
+        if(ZKind[i]==1) {
+            ScreamInfected(i,target,x,y,z);
+            if(ZScreamWindup[i]>now) {
+                NPC_StopMove(n);
+                continue;
+            }
+        }
         new blocked=-1;
         for(new s;s<STRUCTURES;s++) if(StructureDB[s] && StructureHP[s]>0.0 && floatsqroot((x-StructurePos[s][0])*(x-StructurePos[s][0])+(y-StructurePos[s][1])*(y-StructurePos[s][1])+(z-StructurePos[s][2])*(z-StructurePos[s][2]))<3.0) {
             blocked=s;

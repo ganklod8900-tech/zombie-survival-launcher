@@ -78,7 +78,14 @@ public OnPlayerCommandText(playerid,cmdtext[]) {
         return 1;
     }
     if(!strcmp(cmd,"/breakin",true) || !strcmp(cmd,"/keycraft",true)) {
-        Message(playerid,BeginCarJob(playerid,NearestVehicle(playerid),!strcmp(cmd,"/breakin",true) ? 1:2));
+        new car=NearestVehicle(playerid);
+        if(car==INVALID_VEHICLE_ID) {HudNotice(playerid,"Подойди к машине.");return 1;}
+        new job=!strcmp(cmd,"/keycraft",true)?2:VLocked[car]?1:3;
+        if(!BeginCarJob(playerid,car,job)) {
+            if(job==1 && !LockpickCount(playerid)) HudNotice(playerid,"Для замка нужна одна отмычка.");
+            else if(job==2) HudNotice(playerid,"Нужны временное зажигание, инструменты, 2 детали и 2 лома.");
+            else HudNotice(playerid,"Подойди пешком к остановившейся машине и проверь доступ.");
+        }
         return 1;
     }
     if(!strcmp(cmd,"/rekey",true)) {

@@ -12,6 +12,7 @@ new TerminalListLabel[MAX_PLAYERS][12][144],TerminalListDetail[MAX_PLAYERS][12][
 new TerminalListCount[MAX_PLAYERS],TerminalListRow[MAX_PLAYERS][20];
 new TerminalPeerID[MAX_PLAYERS][12],TerminalPeerGen[MAX_PLAYERS][12];
 #include "tablet.inc"
+#include "field_menu.inc"
 stock bool:IsTerminalOpen(playerid) {return TerminalOpen[playerid];}
 stock TerminalClose(playerid,bool:cursor=true) {
     if(TerminalOpen[playerid]) {
@@ -151,7 +152,7 @@ stock TerminalShow(playerid,page=0) {
     if(WVehicle[playerid]) {ShowWorkshop(playerid);return 1;}
     EditorCancel(playerid);LWInputKind[playerid]=0;
     TerminalInputKind[playerid]=0;
-    if(page==0) InteractionReset(playerid);
+    if(page==0 || (page>=FIELD_INTRO_PAGE && page<=FIELD_JOB_PAGE)) InteractionReset(playerid);
     TerminalPage[playerid]=page;
     switch(page) {
         case 0: {
@@ -168,7 +169,7 @@ stock TerminalShow(playerid,page=0) {
             TerminalCard(playerid,8,"Мой гараж","Личные машины и восстановление","page:4");
             TerminalCard(playerid,9,"Интерфейс","Размер и вид индикаторов","page:42");
             TerminalCard(playerid,10,"Сохранить сейчас","Автосохранение включено","/save");
-            TerminalCard(playerid,11,"Справочник выжившего","Правила и управление","/help");
+            TerminalCard(playerid,11,"Первая вылазка","Тайник, возврат и набор новичка","page:44");
         }
         case 1: {
             TerminalHeader(playerid,"Рюкзак · выбери предмет");
@@ -344,6 +345,9 @@ stock TerminalShow(playerid,page=0) {
             TerminalCard(playerid,0,"Багажная полка","Увеличить вместимость","/upgrade rack");TerminalCard(playerid,1,"Радиатор","Улучшить охлаждение","/upgrade radiator");TerminalCard(playerid,2,"Глушитель","Снизить шум мотора","/upgrade muffler");TerminalCard(playerid,3,"Сделать аккумулятор","В мастерской с питанием","/battery craft");TerminalCard(playerid,4,"Зарядить аккумулятор","В мастерской с питанием","/battery charge");TerminalCard(playerid,5,"Установить аккумулятор","Нужен ключ от машины","/battery install");TerminalCard(playerid,6,"Снять аккумулятор","Снять с машины","/battery remove");TerminalCard(playerid,7,"Состояние аккумуляторов","Проверить заряд","/battery");
         }
         case 22:InteractionCards(playerid);
+        case FIELD_INTRO_PAGE:FieldIntroCards(playerid);
+        case FIELD_BOARD_PAGE:FieldBoardCards(playerid);
+        case FIELD_JOB_PAGE:FieldJobCards(playerid);
         case TABLET_MAP_PAGE:TabletMap(playerid);
         case TABLET_ROAD_PAGE:TabletRoadCacheList(playerid);
         case TABLET_PREF_PAGE: {
@@ -351,6 +355,7 @@ stock TerminalShow(playerid,page=0) {
             TerminalCard(playerid,0,"Компактные индикаторы","Еда — янтарная, вода — голубая, заражение — сиреневое","hud-pref:0");
             TerminalCard(playerid,1,"Крупные индикаторы","Крупный текст предупреждений","hud-pref:1");
             TerminalCard(playerid,2,"Постоянные индикаторы","Всегда видны сытость и жажда","hud-pref:2");
+            TerminalCard(playerid,4,"Справочник выжившего","Управление, вылазки, машины","/help");
             if(RichInterface[playerid]) TerminalCard(playerid,3,"Меню списком","Переключить на окна SA-MP","interface-list");
         }
         default:if(page>=23 && page<=40) LivingMenuCards(playerid,page);else return TerminalShow(playerid,0);
@@ -395,7 +400,7 @@ stock TerminalDispatch(playerid,const action[]) {
         TerminalClose(playerid);
         return MarkNearestRoadCar(playerid);
     }
-    if(TabletAction(playerid,action) || LivingMenuAction(playerid,action)) return 1;
+    if(FieldMenuAction(playerid,action) || TabletAction(playerid,action) || LivingMenuAction(playerid,action)) return 1;
     if(!strfind(action,"page:")) return TerminalShow(playerid,strval(action[5]));
     if(!strfind(action,"item:")) {TerminalItem[playerid]=strval(action[5]);return TerminalShow(playerid,10);}
     if(!strfind(action,"garage:")) {TerminalItem[playerid]=strval(action[7]);return TerminalShow(playerid,11);}

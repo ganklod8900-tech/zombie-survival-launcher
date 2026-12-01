@@ -15,6 +15,7 @@ stock LivingMenuCards(p,page) {
             TerminalCard(p,7,"Эвакуация","Подготовь эвакуацию","page:18");
             if(LivingCanEdit(p))TerminalCard(p,8,"Редактор мира","Хозяин меняет мир","lwpage:34");
             TerminalCard(p,9,"Правила мира","Сложность и выживание","/world");
+            TerminalCard(p,10,"Доска отряда","Шесть общих заданий и награды лагерю","page:45");
         }
         case 24:{
             TerminalHeader(p,"Поселения · выбери лагерь");
@@ -34,6 +35,8 @@ stock LivingMenuCards(p,page) {
             TerminalCard(p,3,"Статус проекта","Работа идёт, пока в лагере есть игрок","lwproject");
             TerminalCard(p,4,"Услуги лагеря","Припасы, медик, мастерская","page:14");
             TerminalCard(p,5,"Другие поселения","Выбери другой лагерь","lwpage:24");
+            format(sub,sizeof sub,"Ворота %d%% · освещение %s",CampIntegrity[c],CampLit[c]?"есть":"нет");
+            TerminalCard(p,6,"Ворота и работы",sub,"page:45");
         }
         case 26:{
             TerminalHeader(p,"Выбери предмет для общего запаса");
@@ -190,6 +193,7 @@ stock LivingMenuCards(p,page) {
             TerminalHeader(p,"Действия в вылазке");
             new target=InteractionID[p];
             if(target==5)TerminalCard(p,0,"Выйти из здания","Добыча останется у тебя","lwraidexit");
+            else if(target==6)TerminalCard(p,0,"Выйти через служебную дверь","Вернуться на улицу с другой стороны","lwraidservice");
             else if(target==0){
                 format(sub,sizeof sub,"Нужна 1 отмычка · есть %d",LockpickCount(p));
                 TerminalCard(p,0,"Вскрыть дверь",sub,"lwraidunlock");
@@ -293,9 +297,9 @@ stock LivingMenuAction(p,const action[]) {
         Message(p,RaidEnter(p,LWChoice[p]));
         return 1;
     }
-    if(!strcmp(action,"lwraidexit")){
+    if(!strcmp(action,"lwraidexit") || !strcmp(action,"lwraidservice")){
         TerminalClose(p);
-        Message(p,RaidExit(p));
+        Message(p,RaidExit(p,false,!strcmp(action,"lwraidservice")));
         return 1;
     }
     if(!strcmp(action,"lwraidunlock")){

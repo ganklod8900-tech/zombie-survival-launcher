@@ -33,7 +33,7 @@ stock TickNoise() {
     for(new v=1;v<MAX_VEHICLES;v++) if(VehicleID[v] && !VDead[v]) {
         new engine,lights,alarm,doors,bonnet,boot,objective;GetVehicleParamsEx(v,engine,lights,alarm,doors,bonnet,boot,objective);
         if(AlarmUntil[v]>0 && AlarmUntil[v]<=gettime()) {SetVehicleParamsEx(v,engine,lights,0,doors,bonnet,boot,objective);AlarmUntil[v]=0;alarm=0;}
-        if(engine==1 || alarm==1) {new Float:x,Float:y,Float:z;GetVehiclePos(v,x,y,z);EmitNoise(1000+v,x,y,z,alarm==1 ? 200.0:VMods[v][2] ? 55.0:110.0,3);}
+        if(engine==1 || alarm==1) {new Float:x,Float:y,Float:z;GetVehiclePos(v,x,y,z);EmitNoise(1000+v,x,y,z,alarm==1 ? 132.0:VMods[v][2] ? 29.0:62.0,3);}
     }
 
 }
@@ -48,7 +48,7 @@ public OnPlayerWeaponShot(playerid,WEAPON:weaponid,BULLET_HIT_TYPE:hittype,hitid
     #pragma unused fX,fY,fZ
     if(!Healthy || !Auth[playerid] || !Spawned[playerid] || DownUntil[playerid] || weaponid<WEAPON_COLT45 || weaponid>WEAPON_SNIPER || GetPlayerWeapon(playerid)!=weaponid) return 0;
     if(!SpendFirearmRound(playerid,weaponid)) return 0;
-    if(GetPlayerInterior(playerid)==0 && GetPlayerVirtualWorld(playerid)==0) {Capture(playerid);EmitNoise(100+playerid,PX[playerid],PY[playerid],PZ[playerid],Role[playerid]==3 ? 100.0:170.0,8);}
+    if(GetPlayerInterior(playerid)==0 && GetPlayerVirtualWorld(playerid)==0) {Capture(playerid);EmitNoise(100+playerid,PX[playerid],PY[playerid],PZ[playerid],Role[playerid]==3 ? 85.0:132.0,8);}
     if(hittype==BULLET_HIT_TYPE_PLAYER && hitid>=0 && hitid<MAX_PLAYERS && Auth[hitid] && !FriendlyFire) return 0;
     return 1;
 }

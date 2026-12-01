@@ -66,9 +66,9 @@ stock bool:ConsumeLockpick(playerid) {
     if(!SQL(q) || Scalar("SELECT changes();")!=1 || !CommitPlayer(playerid,"breakin_start")) return Rollback();return true;
 }
 stock bool:BeginCarJob(playerid,v,kind) {
-    if(kind<1 || kind>2 || CarJob[playerid] || DownUntil[playerid] || !CarJobNear(playerid,v) || VehicleInWorkshop(v)) return false;
+    if(kind<1 || kind>3 || CarJob[playerid] || DownUntil[playerid] || !CarJobNear(playerid,v) || VehicleInWorkshop(v)) return false;
     if(kind==1) {
-        if(HasCarKey(playerid,v) || (VLocked[v] && !ConsumeLockpick(playerid))) return false;
+        if(HasCarKey(playerid,v) || !VLocked[v] || !ConsumeLockpick(playerid)) return false;
         new e,l,a,d,b,t,o;
         GetVehicleParamsEx(v,e,l,a,d,b,t,o);
         if(VLocked[v]) {
@@ -79,31 +79,39 @@ stock bool:BeginCarJob(playerid,v,kind) {
             EmitNoise(1000+v,x,y,z,132.0,20);
         }
     }
+    else if(kind==3) {if(VLocked[v] || HasCarKey(playerid,v)) return false;}
     else if(VOwner[v] || ActiveOwned(Account[playerid])>=2 || HackStable[playerid]!=VehicleID[v] || HackEpoch[playerid]!=VKeyEpoch[v] || HackUntil[playerid]<=gettime() || ItemQty(playerid,8)<1 || ItemQty(playerid,7)<2 || ItemQty(playerid,6)<2) return false;
     CarJob[playerid]=kind;
     CarJobStable[playerid]=VehicleID[v];
     CarJobEpoch[playerid]=VKeyEpoch[v];
-    CarJobUntil[playerid]=gettime()+(kind==1 ? (!VLocked[v] ? 7:Role[playerid]==2 ? 12:20):15);
+    CarJobUntil[playerid]=gettime()+(kind==3 ? 7:kind==1 ? (Role[playerid]==2 ? 12:20):15);
     Search[playerid]=-1;
     RepairTarget[playerid]=0;
-    RussianChat(playerid,COLOR,kind==2 ? "Изготавливаю ключ. Оставайся у машины.":VLocked[v] ? "Взлом начат. Оставайся у машины.":"Дверь открыта. Подключаю зажигание, оставайся рядом.");
+    RussianChat(playerid,COLOR,kind==2 ? "Изготавливаю ключ. Оставайся у машины.":kind==1 ? "Взлом двери начат. Оставайся у машины.":"Подключаю зажигание. Оставайся рядом 7 секунд.");
     return true;
 }
 stock bool:FinishCarJob(playerid,v,kind,epoch,bool:checkPlace=true) {
     if(checkPlace && (CarJob[playerid]!=kind || CarJobStable[playerid]!=VehicleID[v] || CarJobUntil[playerid]>gettime())) return false;
-    if((kind!=1 && kind!=2) || !CarStopped(v) || VKeyEpoch[v]!=epoch || DownUntil[playerid] || VehicleInWorkshop(v) || (checkPlace && !CarJobNear(playerid,v)) || !BeginPlayer(playerid)) return false;
+    if((kind<1 || kind>3) || !CarStopped(v) || VKeyEpoch[v]!=epoch || DownUntil[playerid] || VehicleInWorkshop(v) || (checkPlace && !CarJobNear(playerid,v)) || !BeginPlayer(playerid)) return false;
     if(!SnapshotVehicle(v)) return Rollback();
     new q[450];
     if(kind==1) {
+        if(!VLocked[v]) return Rollback();
         format(q,sizeof q,"UPDATE vehicle_security SET broken=1 WHERE vehicle_id=%d AND epoch=%d;",VehicleID[v],epoch);
         if(!SQL(q) || Scalar("SELECT changes();")!=1) return Rollback();
         format(q,sizeof q,"UPDATE vehicles SET locked=0 WHERE id=%d;",VehicleID[v]);
         if(!SQL(q) || !CommitPlayer(playerid,"breakin_complete")) return Rollback();
         VRevision[v]++;
         VLocked[v]=false;
+        if(checkPlace) HudNotice(playerid,"Дверь открыта. Через Alt подключи зажигание.");
+    }
+    else if(kind==3) {
+        if(VLocked[v] || HasCarKey(playerid,v) || !CommitPlayer(playerid,"road_ignition")) return Rollback();
+        VRevision[v]++;
         HackStable[playerid]=VehicleID[v];
         HackEpoch[playerid]=epoch;
         HackUntil[playerid]=gettime()+600;
+        if(checkPlace) HudNotice(playerid,"Зажигание подключено на 10 минут. Для владения сделай ключ.");
     }
     else {
         if(VOwner[v] || ActiveOwned(Account[playerid])>=2 || HackStable[playerid]!=VehicleID[v] || HackEpoch[playerid]!=epoch || HackUntil[playerid]<=gettime() || ItemQty(playerid,8)<1 || !Spend(playerid,7,2) || !Spend(playerid,6,2)) return Rollback();
@@ -132,6 +140,7 @@ stock TickCarJob(playerid) {
     new v=CarByID(CarJobStable[playerid]);
     if(v==INVALID_VEHICLE_ID || !CarJobNear(playerid,v) || VKeyEpoch[v]!=CarJobEpoch[playerid] || DownUntil[playerid]) {
         CarJob[playerid]=0;
+        HudNotice(playerid,"Работа с машиной прервана: вернись к ней пешком.");
         return 0;
     }
     if(gettime()>=CarJobUntil[playerid]) {

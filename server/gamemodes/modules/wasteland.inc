@@ -11,7 +11,8 @@ stock ClearWasteland(playerid) {
 stock WasteProp(playerid,model,Float:x,Float:y,Float:offset,Float:angle) {
     if(WasteCount[playerid]>=WASTE_OBJECTS) return 0;
     new Float:z;
-    if(!TerrainWalkable(x,y,z) || CampPerimeter(x,y,73.0)>=0 || WorldRefugeAt(x,y,z+0.9,50.0)>=0) return 0;
+    if(!TerrainWalkable(x,y,z) || CampPerimeter(x,y,73.0)>=0 || WorldRefugeAt(x,y,z+0.9,50.0)>=0 ||
+       !RoadSceneryClear(x,y,z,model==1238 ? 3.0:5.5)) return 0;
     new object=CreatePlayerObject(playerid,model,x,y,z+offset,0.0,0.0,angle,260.0);
     if(!IsValidPlayerObject(playerid,object)) return 0;
     WasteObjects[playerid][WasteCount[playerid]++]=object;
@@ -95,7 +96,10 @@ stock TickWasteland(playerid,bool:force=false) {
     ClearWasteland(playerid);WasteCell[playerid]=cell;
     for(new s;s<sizeof WorldLocation;s++) {
         new Float:sx=WorldLocation[s][0],Float:sy=WorldLocation[s][1],Float:dx=sx-x,Float:dy=sy-y;
-        if(dx*dx+dy*dy<410.0*410.0) WasteSet(playerid,sx,sy,WorldLocation[s][2],floatround(WorldLocation[s][3]),true);
+        if(dx*dx+dy*dy<410.0*410.0) {
+            new kind=floatround(WorldLocation[s][3]);
+            WasteSet(playerid,sx,sy,WorldLocation[s][2],kind,kind==1 || kind==2 || kind==4);
+        }
     }
     // A centred neighbourhood continues between the authored sites, including on
     // both sides of a cell boundary. Reject water and severe slopes per prop.
@@ -105,7 +109,15 @@ stock TickWasteland(playerid,bool:force=false) {
         new sign=(a+b)%2 ? 1:-1;
         new Float:sx=-3000.0+float(a)*144.0+72.0+float(sign*((a*17+b*7)%31));
         new Float:sy=-3000.0+float(b)*144.0+72.0+float(sign*((b*13+a*3)%37));
-        WasteSet(playerid,sx,sy,float((a*47+b*29)%360),(a*17+b*31)%5);
+        new bool:nearSite=false;
+        for(new s;s<sizeof WorldLocation;s++) {
+            new Float:rx=sx-WorldLocation[s][0],Float:ry=sy-WorldLocation[s][1];
+            if(rx*rx+ry*ry<68.0*68.0) {nearSite=true;break;}
+        }
+        if(nearSite) continue;
+        new angle=(a*47+b*29)%360;
+        WasteProp(playerid,1271,sx,sy,0.4,float(angle));
+        WasteProp(playerid,(a+b)%2 ? 837:1370,sx+8.0,sy+5.0,0.45,float(angle));
     }
     return 1;
 }
