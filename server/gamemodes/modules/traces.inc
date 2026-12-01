@@ -65,7 +65,7 @@ stock TickTraces(seconds) {
     if(TracesDirty) RefreshTraces();return 1;
 }
 stock ShowTraces(playerid) {
-    Capture(playerid);new q[500];format(q,sizeof q,"SELECT id,kind,owner_id,code FROM world_traces WHERE claimed_by IS NULL AND expires>%d AND (x-%.5f)*(x-%.5f)+(y-%.5f)*(y-%.5f)+(z-%.5f)*(z-%.5f)<3600 ORDER BY (kind=0) DESC,id DESC LIMIT 8;",gettime(),PX[playerid],PX[playerid],PY[playerid],PY[playerid],PZ[playerid],PZ[playerid]);new DBResult:r=DB_ExecuteQuery(Database,q);if(!r) return 0;
+    Capture(playerid);new q[500];format(q,sizeof q,"SELECT id,kind,owner_id,code FROM world_traces WHERE claimed_by IS NULL AND expires>%d AND (x-(%.5f))*(x-(%.5f))+(y-(%.5f))*(y-(%.5f))+(z-(%.5f))*(z-(%.5f))<3600 ORDER BY (kind=0) DESC,id DESC LIMIT 8;",gettime(),PX[playerid],PX[playerid],PY[playerid],PY[playerid],PZ[playerid],PZ[playerid]);new DBResult:r=DB_ExecuteQuery(Database,q);if(!r) return 0;
     for(new i,n=DB_GetRowCount(r);i<n;i++) {
         new msg[100];format(msg,sizeof msg,"Trace #%d | type %d | owner #%d | code %d",DB_GetFieldInt(r,0),DB_GetFieldInt(r,1),DB_GetFieldInt(r,2),DB_GetFieldInt(r,3));SendClientMessage(playerid,COLOR,msg);DB_SelectNextRow(r);
     }

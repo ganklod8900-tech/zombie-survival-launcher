@@ -1,4 +1,4 @@
-#define HUD_PARTS 17
+#define HUD_PARTS 18
 new PlayerText:SurvivalHUD[MAX_PLAYERS][HUD_PARTS];
 new bool:HUDReady[MAX_PLAYERS];
 new HudNoticeUntil[MAX_PLAYERS],HudNoticeText[MAX_PLAYERS][64];
@@ -51,8 +51,9 @@ stock HudCreate(playerid) {
         SurvivalHUD[playerid][i+2]=HudSprite(playerid,511.0,y+10.0,96.0,3.0,0x39444BFF);
         SurvivalHUD[playerid][i+3]=HudSprite(playerid,511.0,y+10.0,96.0,3.0,colours[row]);
     }
-    SurvivalHUD[playerid][15]=HudLabel(playerid,448.0,414.0,"NO WOUNDS  Y: MENU",0.16);
+    SurvivalHUD[playerid][15]=HudLabel(playerid,448.0,414.0,"NO WOUNDS  M: MENU",0.16);
     SurvivalHUD[playerid][16]=HudLabel(playerid,448.0,311.0," ",0.18);
+    SurvivalHUD[playerid][17]=HudLabel(playerid,448.0,294.0,"ALT - INTERACT",0.18);
     HUDReady[playerid]=true;
     for(new i;i<HUD_PARTS;i++) PlayerTextDrawShow(playerid,SurvivalHUD[playerid][i]);
     return 1;
@@ -63,6 +64,7 @@ stock HudNotice(playerid,const text[],seconds=6) {
 }
 stock HudUpdate(playerid) {
     if(!HUDReady[playerid] || IsTerminalOpen(playerid)) return 0;
+    InteractionHint(playerid);
     new title[48],camp=PlayerCamp(playerid),colour=0xE8EEEFFF;
     if(DownUntil[playerid]>gettime()) {
         format(title,sizeof title,"DOWNED  %d SEC",DownUntil[playerid]-gettime());
@@ -98,7 +100,7 @@ stock HudUpdate(playerid) {
     else if(Bleeding[playerid] && Fracture[playerid]) format(flags,sizeof flags,"BLEEDING  -  FRACTURE");
     else if(Bleeding[playerid]) format(flags,sizeof flags,"BLEEDING  /USE BANDAGE");
     else if(Fracture[playerid]) format(flags,sizeof flags,"FRACTURE  /USE SPLINT");
-    else format(flags,sizeof flags,"NO WOUNDS  Y: MENU");
+    else format(flags,sizeof flags,"NO WOUNDS  M: MENU");
     PlayerTextDrawSetString(playerid,SurvivalHUD[playerid][15],flags);
     PlayerTextDrawColour(playerid,SurvivalHUD[playerid][15],Bleeding[playerid] || Fracture[playerid] || DownUntil[playerid] ? 0xFF8D83FF:0xC8D4DCFF);
     if(HudNoticeUntil[playerid]>gettime()) {

@@ -7,3 +7,8 @@
 *.zip -text
 *.exe -text
 *.png -text
+
+*.dll -text
+*.asi -text
+*.c text eol=lf
+*.h text eol=lf

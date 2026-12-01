@@ -39,3 +39,12 @@ textures distributed. DragonFF (GPL-3.0, external build tool, commit
 319847f7803f102c5aa31fa38e8b3284117db40a) exports and reimports the models.
 DragonFF code is not included in the launcher; https://github.com/Parik27/DragonFF .
 Blender sources and generator: client/models and tools/build_infected_models.py.
+
+## Physical key bridge (0.12.0)
+
+Ultimate ASI Loader v10.1.0 (ThirteenAG, MIT) is embedded as dinput8.dll.
+Official source: https://github.com/ThirteenAG/Ultimate-ASI-Loader .
+The original key bridge uses SA-MP API layout metadata from BlastHack SAMP-API
+(MIT, commit 6d4db99ab41f19d1a6a7c6cd48f5878bd1e14b62). Source and notices:
+client/hotkeys. Full license texts are in THIRD_PARTY_LICENSES.txt and are
+installed as .zs-hotkeys/LICENSES.txt. No GTA/SAMP binary is included in the bridge.

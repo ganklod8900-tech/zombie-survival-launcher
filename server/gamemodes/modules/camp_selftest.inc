@@ -100,6 +100,7 @@ stock CampSelfTest() {
     Test(allPages,"all terminal sections fit the bounded native interface");
     TickWasteland(p,true);new sceneCount=WasteCount[p];Test(sceneCount>0 && sceneCount<=WASTE_OBJECTS,"wasteland streams a bounded scene on actual player-object natives");
     TickWasteland(p);Test(WasteCount[p]==sceneCount,"unchanged world cell does not duplicate objects");ClearWasteland(p);Test(WasteCount[p]==0,"world stream-out cleans its owned objects");
+    InteractionSelfTest(p);
     new PlayerText:old=SurvivalHUD[p][0];
     HudDestroy(p);
     Test(!IsValidPlayerTextDraw(p,old),"HUD resources are destroyed on disconnect");

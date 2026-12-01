@@ -40,3 +40,5 @@ zs-launcher.stopped
 server/scriptfiles/zs_terrain/
 
 *.blend1
+
+launcher/assets/hotkeys/*.lib

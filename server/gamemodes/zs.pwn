@@ -14,6 +14,7 @@ new Float:PX[MAX_PLAYERS],Float:PY[MAX_PLAYERS],Float:PZ[MAX_PLAYERS],Float:PA[M
 new Float:HP[MAX_PLAYERS],Float:Armour[MAX_PLAYERS],Float:Hunger[MAX_PLAYERS],Float:Thirst[MAX_PLAYERS],Float:Infection[MAX_PLAYERS];
 new bool:Bleeding[MAX_PLAYERS],bool:Fracture[MAX_PLAYERS];
 new WeaponPendingUntil[MAX_PLAYERS][13];
+new InteractionKind[MAX_PLAYERS],InteractionID[MAX_PLAYERS],InteractionStamp[MAX_PLAYERS];
 new Cash[MAX_PLAYERS],XP[MAX_PLAYERS][3],Inside[MAX_PLAYERS],World[MAX_PLAYERS];
 new Search[MAX_PLAYERS], SearchStarted[MAX_PLAYERS], LastVehicle[MAX_PLAYERS];
 new const ItemNames[ITEMS][]={"food","water","medkit","vaccine","fuel","wood","scrap","parts","tools","cloth","bandage","splint"};
@@ -29,6 +30,11 @@ forward bool:Buy(playerid,item);
 forward Message(playerid,bool:ok);
 forward bool:PrepareFirstCampSpawn(playerid);
 forward HudUpdate(playerid);
+forward InteractionHint(playerid);
+forward InteractionOpen(playerid);
+forward InteractionCards(playerid);
+forward bool:InteractionValid(playerid);
+forward InteractionReset(playerid);
 forward bool:IsTerminalOpen(playerid);
 forward TerminalShow(playerid,page=0);
 forward TerminalClose(playerid,bool:cursor=true);
@@ -67,17 +73,19 @@ forward bool:CommitPlayer(playerid,const action[],const details[]="");
 #include "modules/wasteland.inc"
 #include "modules/commands.inc"
 #include "modules/terminal.inc"
+#include "modules/interaction.inc"
 #include "modules/selftest.inc"
 #include "modules/coop_selftest.inc"
 #include "modules/campaign_selftest.inc"
 #include "modules/motor_selftest.inc"
+#include "modules/interaction_selftest.inc"
 #include "modules/camp_selftest.inc"
 #include "modules/launcher_control.inc"
 main() {}
 public OnGameModeInit() {
     SetGameModeText("Zombie Survival Co-op / 10");
     SetServerRule("coop_humans", "0"); SetServerRule("coop_human_limit", "10");
-    SetServerRule("coop_npcs", "0"); SetServerRule("coop_version", "0.11.0"); SetServerRule("coop_state", "ready");
+    SetServerRule("coop_npcs", "0"); SetServerRule("coop_version", "0.12.0"); SetServerRule("coop_state", "ready");
     UsePlayerPedAnims(); ManualVehicleEngineAndLights(); DisableInteriorEnterExits(); EnableStuntBonusForAll(false);
     Database=DB_Open("survival.sqlite");
     if (!Database) { print("FATAL: cannot open survival.sqlite"); SendRconCommand("exit"); return 0; }
@@ -120,7 +128,7 @@ public OnGameModeExit() {
 }
 public OnPlayerConnect(playerid) {
     if (IsPlayerNPC(playerid)) return 1;
-    TerminalClose(playerid);TerminalInputKind[playerid]=0;ClearWasteland(playerid);HudDestroy(playerid);HudNoticeUntil[playerid]=0;ScreamNoticeAfter[playerid]=0;CampSelection[playerid]=-1;
+    TerminalClose(playerid);InteractionReset(playerid);TerminalInputKind[playerid]=0;ClearWasteland(playerid);HudDestroy(playerid);HudNoticeUntil[playerid]=0;ScreamNoticeAfter[playerid]=0;CampSelection[playerid]=-1;
     CommandAt[playerid]=0;CarJob[playerid]=0;HackUntil[playerid]=0;SaleStable[playerid]=0;WVehicle[playerid]=0;WClone[playerid]=INVALID_VEHICLE_ID;
     ResetTeam(playerid); Role[playerid]=0;RoleAfter[playerid]=0;DownUntil[playerid]=0;
     Generation[playerid]++; RepairTarget[playerid]=0;
@@ -134,7 +142,7 @@ public OnPlayerConnect(playerid) {
     return 1;
 }
 public OnPlayerDisconnect(playerid, reason) {
-    TerminalClose(playerid);TerminalInputKind[playerid]=0;ClearWasteland(playerid);HudDestroy(playerid);
+    TerminalClose(playerid);InteractionReset(playerid);TerminalInputKind[playerid]=0;ClearWasteland(playerid);HudDestroy(playerid);
     #pragma unused reason
     CancelWorkshop(playerid);CarJob[playerid]=0;HackUntil[playerid]=0;SaleStable[playerid]=0;
     if (!IsPlayerNPC(playerid) && Auth[playerid] && Healthy) SavePlayer(playerid);
@@ -158,7 +166,7 @@ public OnDialogResponse(playerid,dialogid,response,listitem,inputtext[]) {
     }
     TogglePlayerSpectating(playerid,false);
     SetSpawnInfo(playerid,1,0,PX[playerid],PY[playerid],PZ[playerid],PA[playerid],WEAPON_FIST,0,WEAPON_FIST,0,WEAPON_FIST,0);
-    SpawnPlayer(playerid); SendClientMessage(playerid,COLOR,"WELCOME TO DEAD STATE. PRESS Y FOR THE SURVIVOR MENU.");
+    SpawnPlayer(playerid); SendClientMessage(playerid,COLOR,"WELCOME TO DEAD STATE. PRESS M FOR THE SURVIVOR MENU.");
     return 1;
 }
 public OnPlayerRequestSpawn(playerid) { return Auth[playerid]; }
@@ -176,14 +184,14 @@ public OnPlayerSpawn(playerid) {
     for(new i,n=DB_GetRowCount(r);i<n;i++) { GivePlayerWeapon(playerid,WEAPON:DB_GetFieldInt(r,1),DB_GetFieldInt(r,2));WeaponPendingUntil[playerid][DB_GetFieldInt(r,0)]=GetTickCount()+3000; DB_SelectNextRow(r); }
     DB_FreeResultSet(r);HudCreate(playerid);MarkCamps(playerid);HudUpdate(playerid);TickWasteland(playerid,true);
     if(IsCampProtected(playerid) && !DownUntil[playerid]) TerminalShow(playerid);
-    else HudNotice(playerid,"PRESS Y FOR THE SURVIVOR MENU",10);
+    else HudNotice(playerid,"PRESS M FOR THE SURVIVOR MENU",10);
     if(DownUntil[playerid]) ApplyAnimation(playerid,"PED","KO_shot_front",4.1,false,false,false,true,0,SYNC_ALL);
     return 1;
 }
 public OnPlayerDeath(playerid,killerid,WEAPON:reason) {
     #pragma unused killerid,reason
     if(!Auth[playerid] || !Spawned[playerid] || IsPlayerNPC(playerid)) return 1;
-    TerminalClose(playerid);TerminalInputKind[playerid]=0;ClearWasteland(playerid);HudDestroy(playerid);CancelWorkshop(playerid);CarJob[playerid]=0;
+    TerminalClose(playerid);InteractionReset(playerid);TerminalInputKind[playerid]=0;ClearWasteland(playerid);HudDestroy(playerid);CancelWorkshop(playerid);CarJob[playerid]=0;
     new Float:deathX=PX[playerid],Float:deathY=PY[playerid],Float:deathZ=PZ[playerid];
     Spawned[playerid]=false; Search[playerid]=-1; RepairTarget[playerid]=0; Bleeding[playerid]=false; Fracture[playerid]=false;
     AssignRandomCamp(playerid); HP[playerid]=100.0; Armour[playerid]=0.0;

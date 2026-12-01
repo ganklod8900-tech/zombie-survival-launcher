@@ -47,6 +47,9 @@ func preparePlayClient(ctx context.Context, s Settings) error {
 	if e := ensureNativeClient(ctx, s, os.Getenv("LOCALAPPDATA"), cacheRoot(s, appDir), func(m string) { post(result{Text: m}) }); e != nil {
 		return e
 	}
+	if e := installHotkeyClient(ctx, s.Game); e != nil {
+		return e
+	}
 	if !s.ClassicModels {
 		post(result{Text: "Устанавливаю модели заражённых. Исходные модели сохраняются…"})
 		if e := updateSurvivalModels(ctx, s.Game, false); e != nil {
@@ -141,6 +144,9 @@ func playSelected(own bool) {
 				}
 				post(result{Text: "Сервер проверен: клиент 0.3.7-R5 поддерживается. Подключаю…"})
 				post(result{Text: "3 из 3 · Подключаю к миру. В игре нажми Ctrl+V и Enter для входа."})
+				if e := writeHotkeyProfile(ctx, s.Game, s.Host, s.Port); e != nil {
+					return e
+				}
 				args, e := launchArgs(s, password)
 				if e != nil {
 					return e

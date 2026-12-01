@@ -50,7 +50,7 @@ stock TerminalHeader(playerid,const title[]) {
     new line[110];
     format(line,sizeof line,"FOOD %d   WATER %d   INF %d   CASH $%d",HudPercent(Hunger[playerid]),HudPercent(Thirst[playerid]),HudPercent(Infection[playerid]),Cash[playerid]);
     TerminalDraw[playerid][4]=HudLabel(playerid,53.0,105.0,line,0.17);
-    TerminalDraw[playerid][5]=HudLabel(playerid,53.0,366.0,"Y / ESC - CLOSE    SELECT AN ACTION WITH THE MOUSE",0.17);
+    TerminalDraw[playerid][5]=HudLabel(playerid,53.0,366.0,"M / ESC - CLOSE    SELECT AN ACTION WITH THE MOUSE",0.17);
     TerminalDraw[playerid][42]=HudSprite(playerid,418.0,362.0,80.0,23.0,0x35505BFF);
     PlayerTextDrawSetSelectable(playerid,TerminalDraw[playerid][42],true);
     TerminalDraw[playerid][43]=HudLabel(playerid,430.0,367.0,"HOME",0.23);
@@ -63,6 +63,7 @@ stock TerminalShow(playerid,page=0) {
     if(!Healthy || !Auth[playerid] || !Spawned[playerid]) return 0;
     if(WVehicle[playerid]) {ShowWorkshop(playerid);return 1;}
     TerminalInputKind[playerid]=0;
+    if(page==0) InteractionReset(playerid);
     TerminalPage[playerid]=page;
     switch(page) {
         case 0: {
@@ -253,6 +254,7 @@ stock TerminalShow(playerid,page=0) {
             TerminalHeader(playerid,"VEHICLE DEVELOPMENT / SUPPLIES REQUIRED");
             TerminalCard(playerid,0,"CARGO RACK","UPGRADE STORAGE","/upgrade rack");TerminalCard(playerid,1,"RADIATOR","IMPROVE COOLING","/upgrade radiator");TerminalCard(playerid,2,"MUFFLER","REDUCE ENGINE NOISE","/upgrade muffler");TerminalCard(playerid,3,"CRAFT BATTERY","AT A POWERED WORKSHOP","/battery craft");TerminalCard(playerid,4,"CHARGE BATTERY","AT A POWERED WORKSHOP","/battery charge");TerminalCard(playerid,5,"INSTALL BATTERY","OWN OR KEYED CAR","/battery install");TerminalCard(playerid,6,"REMOVE BATTERY","TAKE FROM CAR","/battery remove");TerminalCard(playerid,7,"BATTERY STATUS","VIEW YOUR BATTERIES","/battery");
         }
+        case 22:InteractionCards(playerid);
         default:return TerminalShow(playerid,0);
     }
     for(new i;i<TERMINAL_PARTS;i++) if(IsValidPlayerTextDraw(playerid,TerminalDraw[playerid][i])) PlayerTextDrawShow(playerid,TerminalDraw[playerid][i]);
@@ -260,6 +262,7 @@ stock TerminalShow(playerid,page=0) {
     return 1;
 }
 stock TerminalChoose(playerid,row) {
+    if(InteractionKind[playerid] && !InteractionValid(playerid)) {TerminalClose(playerid);InteractionReset(playerid);HudNotice(playerid,"TARGET MOVED OR CHANGED - PRESS ALT AGAIN");return 0;}
     if(!TerminalOpen[playerid] || row<0 || row>=TerminalRows[playerid] || !TerminalAction[playerid][row][0]) return 0;
     if(TerminalPage[playerid]==12 && TerminalAction[playerid][row][0]=='/') {
         new peer=TerminalPeerID[playerid][row];
@@ -311,14 +314,8 @@ stock TerminalResponse(playerid,dialogid,response,const inputtext[]) {
         new qty=strval(inputtext);if(qty<1 || qty>999) return 1;
         format(action,sizeof action,"%s %d",TerminalPrompt[playerid],qty);
     }
+    if(InteractionKind[playerid] && !InteractionValid(playerid)) {InteractionReset(playerid);return 1;}
     TerminalRun(playerid,action);return 1;
-}
-public OnPlayerKeyStateChange(playerid,KEY:newkeys,KEY:oldkeys) {
-    if((newkeys & KEY_YES) && !(oldkeys & KEY_YES)) {
-        if(TerminalOpen[playerid]) TerminalClose(playerid);
-        else TerminalShow(playerid);
-    }
-    return 1;
 }
 public OnPlayerClickPlayerTextDraw(playerid,PlayerText:playertextid) {
     if(!TerminalOpen[playerid]) return 1;
