@@ -105,7 +105,7 @@ stock bool:VehicleAction(playerid,v,const action[]) {
     return true;
 }
 
-stock RepairTime(playerid) { new duration=6000-480*SkillLevel(playerid,1);return Role[playerid]==2 ? duration*3/4:duration; }
+stock RepairTime(playerid) { new duration=6000-480*SkillLevel(playerid,1)-600*LivingRank(playerid,1);if(duration<2000)duration=2000;return Role[playerid]==2 ? duration*3/4:duration; }
 stock bool:PrepareRepair(playerid,v) {
     if(RepairTarget[playerid] || v==INVALID_VEHICLE_ID || GetPlayerState(playerid)!=PLAYER_STATE_ONFOOT || VDead[v]) return false;
     if(ItemQty(playerid,8)<1 || ItemQty(playerid,7)<2 || ItemQty(playerid,6)<1 || (!CarAccess(playerid,v) || VehicleInWorkshop(v))) return false;

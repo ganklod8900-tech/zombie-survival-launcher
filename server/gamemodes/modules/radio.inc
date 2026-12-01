@@ -34,7 +34,7 @@ stock bool:RadioAction(playerid,const action[],bool:checkPlace=true) {
     if(!Grant(playerid,RadioKind==2 ? 4:2,2)) return Rollback();
     format(q,sizeof q,"INSERT INTO radio_claims VALUES(%d,%d,%d);",RadioSequence,Account[playerid],gettime());if(!SQL(q)) return Rollback();
     if(RadioKind==2) {format(q,sizeof q,"UPDATE world_state SET value='%d' WHERE key='relay_until';",gettime()+3600);if(!SQL(q)) return Rollback();}
-    format(q,sizeof q,"UPDATE characters SET cash=cash+150 WHERE account_id=%d;",Account[playerid]);if(!SQL(q) || !StageXP(playerid,0,20) || !CommitPlayer(playerid,"radio_complete")) return Rollback();Cash[playerid]+=150;AcceptXP(playerid,0,20);if(Spawned[playerid]) GivePlayerMoney(playerid,150);LoadRadio();return true;
+    format(q,sizeof q,"UPDATE characters SET cash=cash+150 WHERE account_id=%d;",Account[playerid]);if(!SQL(q) || (report && !LivingRadioEvent(playerid)) || !StageXP(playerid,0,20) || !CommitPlayer(playerid,"radio_complete")) return Rollback();Cash[playerid]+=150;AcceptXP(playerid,0,20);if(Spawned[playerid]) GivePlayerMoney(playerid,150);LoadRadio();return true;
 }
 stock ShowRadio(playerid) {
     if(RadioKind<0 || RadioPhase>=2 || RadioDeadline<=gettime()) {new msg[110];format(msg,sizeof msg,"Radio quiet. Next job in %ds.",RadioNext>gettime() ? RadioNext-gettime():0);SendClientMessage(playerid,COLOR,msg);return 1;}

@@ -116,6 +116,64 @@ func TestNativeSaveAccountsBackupRestore(t *testing.T) {
 		t.Fatal("existing credential silently replaced")
 	}
 }
+func TestLivingWorldMigrationAndRestore(t *testing.T) {
+	ctx := context.Background()
+	root := nativeFixture(t)
+	for _, name := range []string{"Host_Player", "Guest_Player"} {
+		if _, err := localAccount(ctx, root, name, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	execSave := func(query string) {
+		t.Helper()
+		db, err := openSave(ctx, savePath(root), false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer db.Close()
+		if _, err = db.Exec(query); err != nil {
+			t.Fatal(err)
+		}
+	}
+	execSave("DROP TABLE lws_meta; UPDATE characters SET cash=1234;")
+	for i := 0; i < 2; i++ {
+		if err := initializeSave(ctx, root); err != nil {
+			t.Fatal(err)
+		}
+	}
+	copies, err := filepath.Glob(filepath.Join(root, "scriptfiles", "before-migration", "*.sqlite"))
+	if err != nil || len(copies) != 1 {
+		t.Fatalf("want one pre-migration backup, got %v: %v", copies, err)
+	}
+	if err := grantLocalWorldEditor(ctx, root, "Host_Player"); err != nil {
+		t.Fatal(err)
+	}
+	execSave("UPDATE lws_camps SET tier=2 WHERE id=0;")
+	backup, err := backupSave(ctx, savePath(root), filepath.Join(root, "copies"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	execSave("UPDATE lws_camps SET tier=3 WHERE id=0; DROP TABLE lws_meta; CREATE TABLE lws_meta(id INTEGER PRIMARY KEY, version INTEGER NOT NULL); INSERT INTO lws_meta VALUES(1,2);")
+	if initializeSave(ctx, root) == nil {
+		t.Fatal("future living extension accepted")
+	}
+	execSave("UPDATE lws_meta SET version=1;")
+	if err := restoreSave(ctx, root, backup); err != nil {
+		t.Fatal(err)
+	}
+	db, err := openSave(ctx, savePath(root), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var tier, cash, editors int
+	var editor string
+	err = db.QueryRow("SELECT (SELECT tier FROM lws_camps WHERE id=0), (SELECT MIN(cash) FROM characters), (SELECT COUNT(*) FROM lws_editors), (SELECT name FROM lws_editors JOIN accounts ON accounts.id=account_id)").Scan(&tier, &cash, &editors, &editor)
+	if err != nil || tier != 2 || cash != 1234 || editors != 1 || editor != "Host_Player" {
+		t.Fatalf("restored tier=%d cash=%d editors=%d editor=%q: %v", tier, cash, editors, editor, err)
+	}
+}
+
 func TestNativeFutureAndInterruptedRestore(t *testing.T) {
 	ctx := context.Background()
 	root := nativeFixture(t)

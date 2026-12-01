@@ -74,6 +74,7 @@ stock HudUpdate(playerid) {
         format(title,sizeof title,"%s - SAFE",CampNames[camp]);
         colour=0xB5E6ACFF;
     }
+    else if(IsCampProtected(playerid)) format(title,sizeof title,"PLAYER REFUGE - SAFE");
     else format(title,sizeof title,"SURVIVOR - OUTSIDE CAMP");
     PlayerTextDrawSetString(playerid,SurvivalHUD[playerid][2],title);
     PlayerTextDrawColour(playerid,SurvivalHUD[playerid][2],colour);

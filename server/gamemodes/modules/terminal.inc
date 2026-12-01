@@ -62,6 +62,7 @@ stock TerminalHeader(playerid,const title[]) {
 stock TerminalShow(playerid,page=0) {
     if(!Healthy || !Auth[playerid] || !Spawned[playerid]) return 0;
     if(WVehicle[playerid]) {ShowWorkshop(playerid);return 1;}
+    EditorCancel(playerid);LWInputKind[playerid]=0;
     TerminalInputKind[playerid]=0;
     if(page==0) InteractionReset(playerid);
     TerminalPage[playerid]=page;
@@ -77,7 +78,7 @@ stock TerminalShow(playerid,page=0) {
             TerminalCard(playerid,6,"TEAM & RADIO","RESCUE / ROLES / MESSAGES","page:6");
             TerminalCard(playerid,7,"BUILD & POWER","BARRICADES / GENERATOR","page:7");
             TerminalCard(playerid,8,"HEALTH","TREATMENT / INJURIES","page:8");
-            TerminalCard(playerid,9,"WORLD","DISTRICTS / RADIO / EVENTS","page:9");
+            TerminalCard(playerid,9,"LIVING WORLD","SETTLEMENTS / CAMPAIGN / RAIDS","lwpage:23");
             TerminalCard(playerid,10,"SAVE NOW","YOUR WORLD ALSO AUTOSAVES","/save");
             TerminalCard(playerid,11,"SURVIVOR GUIDE","HELP / RULES / CONTROLS","/help");
         }
@@ -255,7 +256,7 @@ stock TerminalShow(playerid,page=0) {
             TerminalCard(playerid,0,"CARGO RACK","UPGRADE STORAGE","/upgrade rack");TerminalCard(playerid,1,"RADIATOR","IMPROVE COOLING","/upgrade radiator");TerminalCard(playerid,2,"MUFFLER","REDUCE ENGINE NOISE","/upgrade muffler");TerminalCard(playerid,3,"CRAFT BATTERY","AT A POWERED WORKSHOP","/battery craft");TerminalCard(playerid,4,"CHARGE BATTERY","AT A POWERED WORKSHOP","/battery charge");TerminalCard(playerid,5,"INSTALL BATTERY","OWN OR KEYED CAR","/battery install");TerminalCard(playerid,6,"REMOVE BATTERY","TAKE FROM CAR","/battery remove");TerminalCard(playerid,7,"BATTERY STATUS","VIEW YOUR BATTERIES","/battery");
         }
         case 22:InteractionCards(playerid);
-        default:return TerminalShow(playerid,0);
+        default:if(page>=23 && page<=40) LivingMenuCards(playerid,page);else return TerminalShow(playerid,0);
     }
     for(new i;i<TERMINAL_PARTS;i++) if(IsValidPlayerTextDraw(playerid,TerminalDraw[playerid][i])) PlayerTextDrawShow(playerid,TerminalDraw[playerid][i]);
     SelectTextDraw(playerid,0xB5E6ACFF);
@@ -269,6 +270,7 @@ stock TerminalChoose(playerid,row) {
         if(!Auth[peer] || !Spawned[peer] || Generation[peer]!=TerminalPeerGen[playerid][row]) {HudNotice(playerid,"TEAMMATE LEFT - SELECT AGAIN");return TerminalShow(playerid,12);}
     }
     new action[80];format(action,sizeof action,"%s",TerminalAction[playerid][row]);
+    if(LivingMenuAction(playerid,action)) return 1;
     if(!strfind(action,"page:")) return TerminalShow(playerid,strval(action[5]));
     if(!strfind(action,"item:")) {TerminalItem[playerid]=strval(action[5]);return TerminalShow(playerid,10);}
     if(!strfind(action,"garage:")) {TerminalItem[playerid]=strval(action[7]);return TerminalShow(playerid,11);}

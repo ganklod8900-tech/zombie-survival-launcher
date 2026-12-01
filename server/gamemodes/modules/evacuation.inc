@@ -36,7 +36,7 @@ stock bool:EvacBoard(playerid,bool:checkPlace=true) {
     if(DownUntil[playerid] || (checkPlace && (!EvacNear(playerid,12.0) || GetPlayerState(playerid)!=PLAYER_STATE_ONFOOT)) || !BeginPlayer(playerid)) return false;
     new q[500];format(q,sizeof q,"UPDATE evac_members SET rewarded=1 WHERE account_id=%d AND rewarded=0 AND cycle=(SELECT cycle FROM evacuation WHERE id=1 AND state=2 AND deadline>%d);",Account[playerid],gettime());
     if(!SQL(q) || Scalar("SELECT changes();")!=1) return Rollback();
-    format(q,sizeof q,"UPDATE characters SET cash=cash+500,x=2495,y=-1687,z=13.5,interior=0,world=0 WHERE account_id=%d;",Account[playerid]);if(!SQL(q) || !StageXP(playerid,0,50) || !CommitPlayer(playerid,"evac_board")) return Rollback();
+    format(q,sizeof q,"UPDATE characters SET cash=cash+500,x=2495,y=-1687,z=13.5,interior=0,world=0 WHERE account_id=%d;",Account[playerid]);if(!SQL(q) || !StageXP(playerid,0,50) || !LivingEvacEvent(playerid) || !CommitPlayer(playerid,"evac_board")) return Rollback();
     Cash[playerid]+=500;AcceptXP(playerid,0,50);PX[playerid]=2495;PY[playerid]=-1687;PZ[playerid]=13.5;Inside[playerid]=0;World[playerid]=0;
     if(Spawned[playerid]) {SetPlayerPos(playerid,PX[playerid],PY[playerid],PZ[playerid]);GivePlayerMoney(playerid,500);}
     return true;

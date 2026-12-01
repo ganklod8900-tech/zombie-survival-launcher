@@ -47,15 +47,33 @@ func TestWindowsRealOpenMPGracefulStop(t *testing.T) {
 				t.Fatal(e)
 			}
 		}
-		if e := os.WriteFile(filepath.Join(probe, "scriptfiles", "selftest.flag"), nil, 0600); e != nil {
-			t.Fatal(e)
-		}
-		cmd := exec.CommandContext(ctx, filepath.Join(probe, "omp-server.exe"))
-		cmd.Dir = probe
-		configureServerProcess(cmd)
-		out, e := cmd.CombinedOutput()
-		if e != nil || !strings.Contains(string(out), "SELFTEST COMPLETE healthy=1") || strings.Contains(string(out), "SELFTEST FAIL") {
-			t.Fatalf("native Pawn selftest: %v\n%s", e, out)
+		for _, check := range []struct{ flag, expected string }{
+			{"selftest.flag", "SELFTEST COMPLETE healthy=1"},
+			{"livingtest.flag", "LIVING SELFTEST COMPLETE healthy=1"},
+			{"livingrestart.flag", "LIVING RESTART COMPLETE healthy=1"},
+		} {
+			// Keep the living fixtures together, with their own independent save.
+			if check.flag == "livingtest.flag" {
+				for _, suffix := range []string{"", "-wal", "-shm"} {
+					if e := os.Remove(savePath(probe) + suffix); e != nil && !os.IsNotExist(e) {
+						t.Fatal(e)
+					}
+				}
+			}
+			flag := filepath.Join(probe, "scriptfiles", check.flag)
+			if e := os.WriteFile(flag, nil, 0600); e != nil {
+				t.Fatal(e)
+			}
+			cmd := exec.CommandContext(ctx, filepath.Join(probe, "omp-server.exe"))
+			cmd.Dir = probe
+			configureServerProcess(cmd)
+			out, e := cmd.CombinedOutput()
+			if e != nil || !strings.Contains(string(out), check.expected) || strings.Contains(string(out), "SELFTEST FAIL") {
+				t.Fatalf("native Pawn %s: %v\n%s", check.flag, e, out)
+			}
+			if e := os.Remove(flag); e != nil {
+				t.Fatal(e)
+			}
 		}
 	})
 	if e := initializeSave(ctx, root); e != nil {

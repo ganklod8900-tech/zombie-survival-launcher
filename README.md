@@ -1,3 +1,7 @@
+# Обновление v0.13.0
+
+**M → Living World.** Поселения, общая кампания, вылазки, мигрирующие орды, таланты и редактор хозяина. Нажми **Alt** у входа в вылазку или объекта внутри. [Скачать EXE v0.13.0](https://github.com/ganklod8900-tech/zombie-survival-launcher/releases/download/v0.13.0/ZS-Launcher-v0.13.0.exe) · [Что изменилось](RELEASE_NOTES.md).
+
 # Обновление v0.12.0
 
 **M — меню, Alt — взаимодействие.** Подсказки рядом с целями и контекстные действия для машин, лагеря, напарников, припасов и построек. Клиентский модуль устанавливается автоматически. [Подробности](server/V0_12_RU.md) · [Скачать EXE v0.12.0](https://github.com/ganklod8900-tech/zombie-survival-launcher/releases/download/v0.12.0/ZS-Launcher-v0.12.0.exe).

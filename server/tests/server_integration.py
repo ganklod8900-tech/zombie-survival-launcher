@@ -32,6 +32,16 @@ with tempfile.TemporaryDirectory(prefix='zs-integration-',dir=a.temp_parent) as 
             assert result.returncode==0,out
             assert expected in out and 'SELFTEST FAIL' not in out and 'STORAGE FAILURE' not in out,out
         finally:(server/'scriptfiles'/flag).unlink(missing_ok=True)
+    # The extension gets its own save, keeping all earlier migration fixtures intact.
+    living=server/'living-probe'
+    shutil.copytree(server,living,ignore=shutil.ignore_patterns('living-probe','log.txt','logs'))
+    for flag,expected in [('livingtest.flag','LIVING SELFTEST COMPLETE healthy=1'),('livingrestart.flag','LIVING RESTART COMPLETE healthy=1')]:
+        (living/'scriptfiles'/flag).touch()
+        result=subprocess.run(cmd,cwd=living,capture_output=True,text=True,timeout=50)
+        out=result.stdout+result.stderr;log.append(out)
+        assert result.returncode==0 and expected in out and 'SELFTEST FAIL' not in out and 'STORAGE FAILURE' not in out,out
+        (living/'scriptfiles'/flag).unlink()
+    print('PASS actual server: living camps, resident tasks, talents, raid guards, story, convoy, editor rights and extension restart')
     run('selftest.flag','SELFTEST COMPLETE healthy=1')
     print('PASS actual server: permanent keys, break-in/claim separation, tuning natives, garage, wreck recovery and atomic sale')
     run('restartcheck.flag','RESTART COMPLETE healthy=1')
@@ -155,7 +165,7 @@ with tempfile.TemporaryDirectory(prefix='zs-integration-',dir=a.temp_parent) as 
                 n=rules[offset];offset+=1;value=rules[offset:offset+n].decode();offset+=n;values[key]=value
             assert values['coop_human_limit']=='10' and values['coop_humans']=='0',values
             assert '0.3.7' in values['allowed_clients'],values
-            assert values['coop_version']=='0.12.0' and values['coop_state']=='ready',values
+            assert values['coop_version']=='0.13.0' and values['coop_state']=='ready',values
             if not use_eof:proc.stdin.write('stop\n');proc.stdin.flush()
             proc.stdin.close();proc.wait(timeout=30)
             assert proc.returncode==0,proc.returncode

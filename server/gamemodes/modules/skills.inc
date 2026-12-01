@@ -14,4 +14,4 @@ stock ShowSkills(playerid) {
     format(msg,sizeof msg,"Medicine %d (%d/500 XP): medkit +%d HP, fewer wounds",SkillLevel(playerid,2),XP[playerid][2],5*SkillLevel(playerid,2)); SendClientMessage(playerid,COLOR,msg);
 }
 
-stock Float:NeedsRate(playerid) { return (1.0-0.06*SkillLevel(playerid,0))*(Role[playerid]==3 ? 0.9:1.0)*(Difficulty==0 ? 0.75:Difficulty==2 ? 1.25:1.0); }
+stock Float:NeedsRate(playerid) { return (1.0-0.06*SkillLevel(playerid,0)-0.03*LivingRank(playerid,2))*(Role[playerid]==3 ? 0.9:1.0)*(Difficulty==0 ? 0.75:Difficulty==2 ? 1.25:1.0); }

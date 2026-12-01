@@ -37,7 +37,10 @@ stock PlayerCamp(playerid) {
     return CampAt(x,y,z);
 }
 stock bool:IsCampProtected(playerid) {
-    return PlayerCamp(playerid)>=0;
+    new camp=PlayerCamp(playerid);
+    if(camp>=0)return !LivingReady || LWDefense[camp]>0;
+    if(!Auth[playerid]||!Spawned[playerid]||GetPlayerVirtualWorld(playerid)!=0||GetPlayerInterior(playerid)!=0)return false;
+    new Float:x,Float:y,Float:z;GetPlayerPos(playerid,x,y,z);return WorldRefugeAt(x,y,z)>=0;
 }
 stock AddCampObject(c,model,Float:dx,Float:dy,Float:dz,Float:angle=0.0) {
     if(CampObjectCount[c]>=40) return INVALID_OBJECT_ID;
@@ -132,7 +135,10 @@ stock CampSpawnPoint(c,slot,&Float:x,&Float:y,&Float:z,&Float:angle) {
     return 1;
 }
 stock AssignRandomCamp(playerid) {
+    SpawnShieldUntil[playerid]=gettime()+8;
+    if(WorldRefugeSpawn(playerid))return CAMP_COUNT;
     new c=random(CAMP_COUNT);
+    for(new attempt;attempt<10 && LivingReady && LWDefense[c]<=0;attempt++)c=random(CAMP_COUNT);
     CampSpawnPoint(c,random(4),PX[playerid],PY[playerid],PZ[playerid],PA[playerid]);
     Inside[playerid]=0;
     World[playerid]=0;

@@ -1,10 +1,10 @@
-#define ZCOUNT 40
 new Zombie[ZCOUNT],ZTarget[ZCOUNT],ZCreated[ZCOUNT];
 new bool:ZCredited[ZCOUNT];
 new Seconds;
 stock Hurt(playerid,Float:amount,bool:physical=false) {
     if(DownUntil[playerid]) return 0;
-    if(physical && IsCampProtected(playerid)) return 0;
+    if(physical && (IsCampProtected(playerid) || SpawnShieldUntil[playerid]>gettime())) return 0;
+    LWRaidSearch[playerid]=-1;EditorCancel(playerid);
     CarJob[playerid]=0;
     AidTarget[playerid]=INVALID_PLAYER_ID;DropCarried(playerid);
     Search[playerid]=-1; RepairTarget[playerid]=0;
@@ -21,7 +21,7 @@ stock bool:Consume(playerid,item) {
     switch(item) {
         case 0: { if(h>=100.0) return false; h+=45.0; if(h>100.0) h=100.0; }
         case 1: { if(t>=100.0) return false; t+=55.0; if(t>100.0) t=100.0; }
-        case 2: { if(hp>=100.0) return false; hp+=25.0+5.0*SkillLevel(playerid,2)+(Role[playerid]==1 ? 10.0:0.0); if(hp>100.0) hp=100.0; award=8; }
+        case 2: { if(hp>=100.0) return false; hp+=25.0+3.0*LivingRank(playerid,0)+5.0*SkillLevel(playerid,2)+(Role[playerid]==1 ? 10.0:0.0); if(hp>100.0) hp=100.0; award=8; }
         case 3: { if(infection<=0.0) return false; infection=0.0; award=10; }
         case 10: { if(!bleed) return false; bleed=false; hp+=5.0+SkillLevel(playerid,2); if(hp>100.0) hp=100.0; award=5; }
         case 11: { if(!fracture) return false; fracture=false; award=5; }
@@ -52,7 +52,7 @@ stock bool:Loot(playerid,site) {
 }
 stock ClosestHuman(Float:x,Float:y,Float:z,Float:range) {
     new best=INVALID_PLAYER_ID; new Float:nearest=range*range;
-    for(new p;p<MAX_PLAYERS;p++) if(Auth[p] && Spawned[p] && !DownUntil[p] && !IsCampProtected(p) && GetPlayerInterior(p)==0 && GetPlayerVirtualWorld(p)==0) {
+    for(new p;p<MAX_PLAYERS;p++) if(Auth[p] && Spawned[p] && !DownUntil[p] && SpawnShieldUntil[p]<=gettime() && !IsCampProtected(p) && GetPlayerInterior(p)==0 && GetPlayerVirtualWorld(p)==0) {
         new Float:a,Float:b,Float:c; GetPlayerPos(p,a,b,c); new Float:d=(a-x)*(a-x)+(b-y)*(b-y)+(c-z)*(c-z);
         if(d<nearest) { nearest=d; best=p; }
     }
@@ -70,6 +70,7 @@ public Tick() {
         if(!Auth[p] || !Spawned[p]) continue;
         if(WVehicle[p]) continue;
         Capture(p);
+        RaidSearchTick(p);
         TickCarJob(p);
         if(!TickTeam(p)) continue;
         TickRepair(p);
@@ -101,7 +102,7 @@ public Tick() {
     }
     TickNoise();TickHordes();
     for(new p;p<MAX_PLAYERS;p++) if(Auth[p]) for(new v=1;v<MAX_VEHICLES;v++) if(VehicleID[v] && !VDead[v]) SetVehicleParamsForPlayer(v,p,0,HasCarKey(p,v) ? 0:_:VLocked[v]);
-    if(Seconds%5==0) {TickClimate();TickFacilities();TickWorldEvents();TickDistricts(gettime());AdvanceRadio(gettime());TickEvacuation();TickTraces(Seconds);}
+    if(Seconds%5==0) {LivingTick(5);TickClimate();TickFacilities();TickWorldEvents();TickDistricts(gettime());AdvanceRadio(gettime());TickEvacuation();TickTraces(Seconds);}
     if(Seconds%5==0) { SQL("UPDATE bases SET fuel=MAX(0,fuel-0.27777778),power=CASE WHEN fuel<=0.27777778 THEN 0 ELSE power END WHERE power=1;"); RefreshGenerators(); }
     return 1;
 }
@@ -116,7 +117,7 @@ public OnNPCDeath(npcid,killerid,WEAPON:reason) {
     #pragma unused reason
     new slot=-1;for(new i;i<ZCOUNT;i++) if(Zombie[i]==npcid && !ZCredited[i]) {slot=i;break;}
     if(slot<0) return 1;ZCredited[slot]=true;
-    new Float:x,Float:y,Float:z;NPC_GetPos(npcid,x,y,z);DistrictKill(x,y,z);
+    new Float:x,Float:y,Float:z;NPC_GetPos(npcid,x,y,z);if(ZDomain[slot]==2)RaidGuardSave(slot);else if(ZDomain[slot]==1)HordeKilled(slot);DistrictKill(x,y,z);
     if(killerid>=0 && killerid<MAX_PLAYERS && Auth[killerid]) {
         if(BeginPlayer(killerid)) { if(Grant(killerid,random(2),1) && StageXP(killerid,0,5) && CommitPlayer(killerid,"zombie_drop")) AcceptXP(killerid,0,5); else Rollback(); }
     }

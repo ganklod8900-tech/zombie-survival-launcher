@@ -2,7 +2,7 @@
 new NoiseUntil[NOISE_SLOTS],NoiseSource[NOISE_SLOTS],Float:NoisePos[NOISE_SLOTS][3],Float:NoiseRadius[NOISE_SLOTS];
 new LureObject[MAX_PLAYERS],LureUntil[MAX_PLAYERS],LureAfter[MAX_PLAYERS];
 stock EmitNoise(source,Float:x,Float:y,Float:z,Float:radius,seconds) {
-    DistrictNoise(x,y,z,radius);
+    DistrictNoise(x,y,z,radius);LivingNoise(x,y,z,radius);
     new slot=-1,oldest=0;
     for(new i;i<NOISE_SLOTS;i++) {
         if(NoiseSource[i]==source && NoiseUntil[i]>gettime()) {slot=i;break;}

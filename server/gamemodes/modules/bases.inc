@@ -38,7 +38,7 @@ stock bool:Build(playerid,bool:metal) {
     if(!Spend(playerid,5,metal ? 1:3) || !Spend(playerid,6,metal ? 4:1)) return Rollback();
     Capture(playerid);
     new Float:x=PX[playerid]-floatsin(PA[playerid],degrees)*3.0,Float:y=PY[playerid]+floatcos(PA[playerid],degrees)*3.0,Float:z=PZ[playerid]-0.8;
-    new q[400]; format(q,sizeof q,"INSERT INTO structures(base_id,kind,x,y,z,angle,hp) VALUES(%d,%d,%.5f,%.5f,%.5f,%.4f,%d);",base,_:metal,x,y,z,PA[playerid],metal ? 250:100);
+    new q[400]; format(q,sizeof q,"INSERT INTO structures(base_id,kind,x,y,z,angle,hp) VALUES(%d,%d,%.5f,%.5f,%.5f,%.4f,%d);",base,_:metal,x,y,z,PA[playerid],(metal ? 250:100)+20*LivingRank(playerid,3));
     if(!SQL(q)) return Rollback(); new id=Scalar("SELECT last_insert_rowid();");
     if(!StageXP(playerid,1,8) || !CommitPlayer(playerid,"build")) return false;
     AcceptXP(playerid,1,8);

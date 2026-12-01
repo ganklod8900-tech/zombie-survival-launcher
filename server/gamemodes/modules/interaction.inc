@@ -16,6 +16,10 @@ stock bool:InteractionPick(playerid,&kind,&id,&stamp) {
     kind=0;
     id=-1;
     stamp=0;
+    if(Healthy && Auth[playerid] && Spawned[playerid] && !DownUntil[playerid] && RaidCurrent(playerid)>=0) {
+        if(RaidInteract(playerid,id)) {kind=9;stamp=LWRaidCycle[playerid];return true;}
+        return false;
+    }
     if(!Healthy || !Auth[playerid] || !Spawned[playerid] || DownUntil[playerid] || GetPlayerVirtualWorld(playerid)!=0 || GetPlayerInterior(playerid)!=0) return false;
     if(GetPlayerState(playerid)==PLAYER_STATE_DRIVER || GetPlayerState(playerid)==PLAYER_STATE_PASSENGER) {
         new v=GetPlayerVehicleID(playerid);
@@ -120,6 +124,7 @@ stock InteractionHint(playerid) {
         case 5:format(text,sizeof text,"ALT - DROPPED BACKPACK");
         case 6:format(text,sizeof text,"ALT - GENERATOR");
         case 7:format(text,sizeof text,"ALT - CAMP STORAGE");
+        case 9:format(text,sizeof text,"ALT - RAID INTERACTION");
         case 8:format(text,sizeof text,"ALT - %s",id%3==0 ? "RAIN COLLECTOR":id%3==1 ? "CAMP GARDEN":"WORKBENCH");
     }
     PlayerTextDrawSetString(playerid,SurvivalHUD[playerid][17],text);
@@ -187,6 +192,11 @@ stock InteractionCards(playerid) {
             TerminalHeader(playerid,"SUPPLY SITE / SEARCH THE AREA");
             TerminalCard(playerid,0,"SEARCH","TAKES TIME / WATCH FOR INFECTED","/search");
             TerminalCard(playerid,1,"OTHER EXPEDITIONS","CHOOSE A ROUTE","page:5");
+            for(new site;site<4;site++) if(IsPlayerInRangeOfPoint(playerid,5.0,LWRaidEntry[site][0],LWRaidEntry[site][1],LWRaidEntry[site][2])) {
+                format(action,sizeof action,"lwraid:%d",site);
+                TerminalCard(playerid,2,"RAID ENTRANCE",LWRaidNames[site],action);
+                break;
+            }
         }
         case 5: {
             TerminalHeader(playerid,"DROPPED BACKPACK / CAPACITY CHECKED");
@@ -202,6 +212,7 @@ stock InteractionCards(playerid) {
             TerminalHeader(playerid,"SHARED CAMP STORAGE");
             TerminalCard(playerid,0,"OPEN STORAGE","SELECT ITEM AND QUANTITY","page:1");
         }
+        case 9:LivingMenuCards(playerid,40);
         case 8: {
             TerminalHeader(playerid,"CAMP FACILITY / RESOURCES CHECKED");
             if(id%3==0) TerminalCard(playerid,0,"COLLECT WATER","WHEN THE COLLECTOR IS READY","/facility harvest water");

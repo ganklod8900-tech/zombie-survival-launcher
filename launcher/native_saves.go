@@ -141,6 +141,19 @@ func checkSaveDB(ctx context.Context, db *sql.DB) error {
 	if version < 1 || version > nativeSchemaVersion {
 		return fmt.Errorf("Неподдерживаемая схема сохранения %d", version)
 	}
+	var extensionTables int
+	if e = db.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='lws_meta';").Scan(&extensionTables); e != nil {
+		return e
+	}
+	if extensionTables > 0 {
+		var extension int
+		if e = db.QueryRowContext(ctx, "SELECT version FROM lws_meta WHERE id=1;").Scan(&extension); e != nil {
+			return e
+		}
+		if extension != 1 {
+			return fmt.Errorf("Неподдерживаемая версия живого мира %d", extension)
+		}
+	}
 	return nil
 }
 func checkSave(ctx context.Context, file string) error {
@@ -221,8 +234,13 @@ func initializeSave(ctx context.Context, root string) error {
 			return e
 		}
 	}
+	var hasLiving int
+	if e = db.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='lws_meta';").Scan(&hasLiving); e != nil {
+		db.Close()
+		return e
+	}
 	db.Close()
-	if version > 0 && version < nativeSchemaVersion {
+	if version > 0 && (version < nativeSchemaVersion || hasLiving == 0) {
 		if _, e = backupSave(ctx, file, filepath.Join(root, "scriptfiles", "before-migration")); e != nil {
 			return e
 		}
@@ -569,6 +587,26 @@ func currentHostConfig(root, port string) error {
 	}
 	if identity.Version != launcherVersion {
 		return errors.New("Работающий мир подготовлен другим лаунчером")
+	}
+	return nil
+}
+
+// Called only for the local host account during offline preparation, never invitations.
+func grantLocalWorldEditor(ctx context.Context, root, nickname string) error {
+	db, e := openSave(ctx, savePath(root), false)
+	if e != nil {
+		return e
+	}
+	defer db.Close()
+	if _, e = db.ExecContext(ctx, "INSERT OR IGNORE INTO lws_editors(account_id) SELECT id FROM accounts WHERE name=?;", nickname); e != nil {
+		return e
+	}
+	var count int
+	if e = db.QueryRowContext(ctx, "SELECT count(*) FROM lws_editors JOIN accounts ON accounts.id=lws_editors.account_id WHERE name=?;", nickname).Scan(&count); e != nil {
+		return e
+	}
+	if count != 1 {
+		return errors.New("Не найден аккаунт хозяина мира")
 	}
 	return nil
 }

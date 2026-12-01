@@ -91,7 +91,7 @@ stock bool:LoadCharacter(playerid) {
     format(q,sizeof q,"SELECT bleeding,fracture FROM character_wounds WHERE account_id=%d;",Account[playerid]);r=DB_ExecuteQuery(Database,q);
     if(!r || DB_GetRowCount(r)!=1) { if(r) DB_FreeResultSet(r); return false; }
     Bleeding[playerid]=DB_GetFieldInt(r,0)!=0; Fracture[playerid]=DB_GetFieldInt(r,1)!=0;
-    DB_FreeResultSet(r); return LoadCoopState(playerid);
+    DB_FreeResultSet(r); return LoadCoopState(playerid) && LivingLoadPerks(playerid);
 }
 stock bool:Login(playerid,const token[]) {
     new name[MAX_PLAYER_NAME]; GetPlayerName(playerid,name,sizeof name);
@@ -107,6 +107,6 @@ stock bool:Login(playerid,const token[]) {
     Account[playerid]=id;
     if(!LoadCharacter(playerid)) return false;
     Auth[playerid]=true;
-    if(!PrepareFirstCampSpawn(playerid)) {Auth[playerid]=false;return false;}
+    if(!RaidPrepareLogin(playerid) || !PrepareFirstCampSpawn(playerid)) {Auth[playerid]=false;return false;}
     return true;
 }

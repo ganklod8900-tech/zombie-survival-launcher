@@ -2,6 +2,7 @@
 #include <open.mp>
 #pragma dynamic 65536
 #define HUMAN_LIMIT 10
+#define ZCOUNT 40
 #define COLOR 0xAADDFFFF
 #define BAD 0xFF8888FF
 #define ITEMS 12
@@ -16,8 +17,34 @@ new bool:Bleeding[MAX_PLAYERS],bool:Fracture[MAX_PLAYERS];
 new WeaponPendingUntil[MAX_PLAYERS][13];
 new InteractionKind[MAX_PLAYERS],InteractionID[MAX_PLAYERS],InteractionStamp[MAX_PLAYERS];
 new Cash[MAX_PLAYERS],XP[MAX_PLAYERS][3],Inside[MAX_PLAYERS],World[MAX_PLAYERS];
+new bool:LivingReady;
+new LWTier[3],LWDefense[3],LWMorale[3],LWHeat[3],LWPerks[MAX_PLAYERS][4];
+new LWCampChoice[MAX_PLAYERS],LWChoice[MAX_PLAYERS],LWOffset[MAX_PLAYERS];
+new LWHordeState[3],LWHordeTarget[3],LWHordeStrength[3],LWHordeKills[3],LWHordeEpoch[3];
+new Float:LWHordePos[3][3];
+new ZDomain[ZCOUNT],ZGroup[ZCOUNT],ZLocal[ZCOUNT];
+new LWRaidSite[MAX_PLAYERS],LWRaidCycle[MAX_PLAYERS],LWRaidSearch[MAX_PLAYERS],LWRaidSearchAt[MAX_PLAYERS],LWRaidSearchGeneration[MAX_PLAYERS];
+new LWInputKind[MAX_PLAYERS],LWInputItem[MAX_PLAYERS],SpawnShieldUntil[MAX_PLAYERS];
 new Search[MAX_PLAYERS], SearchStarted[MAX_PLAYERS], LastVehicle[MAX_PLAYERS];
 new const ItemNames[ITEMS][]={"food","water","medkit","vaccine","fuel","wood","scrap","parts","tools","cloth","bandage","splint"};
+forward bool:LivingRadioEvent(p);
+forward bool:LivingEvacEvent(p);
+forward LivingRank(p,kind);
+forward bool:LivingLoadPerks(p);
+forward bool:RaidPrepareLogin(p);
+forward RaidCurrent(p);
+forward WorldZoneAt(Float:x,Float:y,Float:z);
+forward WorldRefugeAt(Float:x,Float:y,Float:z,Float:radius=45.0);
+forward WorldRefugeSpawn(p);
+forward bool:LivingProtectedAt(Float:x,Float:y,Float:z);
+forward LivingNoise(Float:x,Float:y,Float:z,Float:radius);
+forward RaidNPCStep(slot);
+forward HordeNearestTarget(slot,&Float:x,&Float:y,&Float:z);
+forward bool:LivingEvent(kind,const source[],account=0);
+forward LivingMenuCards(p,page);
+forward LivingMenuAction(p,const action[]);
+forward EditorCancel(p);
+forward RaidInteract(p,&target);
 forward bool:SQL(const query[]);
 forward bool:Rollback();
 forward bool:HasCarKey(playerid,v);
@@ -71,21 +98,30 @@ forward bool:CommitPlayer(playerid,const action[],const details[]="");
 #include "modules/infected_types.inc"
 #include "modules/hordes.inc"
 #include "modules/wasteland.inc"
+#include "modules/living_schema.inc"
+#include "modules/living_core.inc"
+#include "modules/living_raids.inc"
+#include "modules/living_hordes.inc"
+#include "modules/living_story.inc"
+#include "modules/living_editor.inc"
 #include "modules/commands.inc"
 #include "modules/terminal.inc"
 #include "modules/interaction.inc"
+#include "modules/living_runtime.inc"
+#include "modules/living_menu.inc"
 #include "modules/selftest.inc"
 #include "modules/coop_selftest.inc"
 #include "modules/campaign_selftest.inc"
 #include "modules/motor_selftest.inc"
 #include "modules/interaction_selftest.inc"
 #include "modules/camp_selftest.inc"
+#include "modules/living_selftest.inc"
 #include "modules/launcher_control.inc"
 main() {}
 public OnGameModeInit() {
     SetGameModeText("Zombie Survival Co-op / 10");
     SetServerRule("coop_humans", "0"); SetServerRule("coop_human_limit", "10");
-    SetServerRule("coop_npcs", "0"); SetServerRule("coop_version", "0.12.0"); SetServerRule("coop_state", "ready");
+    SetServerRule("coop_npcs", "0"); SetServerRule("coop_version", "0.13.0"); SetServerRule("coop_state", "ready");
     UsePlayerPedAnims(); ManualVehicleEngineAndLights(); DisableInteriorEnterExits(); EnableStuntBonusForAll(false);
     Database=DB_Open("survival.sqlite");
     if (!Database) { print("FATAL: cannot open survival.sqlite"); SendRconCommand("exit"); return 0; }
@@ -94,6 +130,7 @@ public OnGameModeInit() {
     new version=DB_GetFieldInt(r); DB_FreeResultSet(r);
     if(version>=1 && version<=4) { print("ZS MIGRATION REQUIRED: use python start.py or manage.py init for a verified backup and migration."); SendRconCommand("exit"); return 0; }
     if (version>5 || !Storage_Migrate()) { FailClosed("Unsupported schema/migration failure"); return 0; }
+    if(!LivingSchema()) {FailClosed("Living extension migration");return 0;}
     for(new i;i<ZCOUNT;i++) Zombie[i]=INVALID_PLAYER_ID;
     for(new p;p<MAX_PLAYERS;p++) {AidTarget[p]=INVALID_PLAYER_ID;CarriedBy[p]=INVALID_PLAYER_ID;}
     new DBResult:check=DB_ExecuteQuery(Database,"PRAGMA integrity_check;");
@@ -106,6 +143,7 @@ public OnGameModeInit() {
     if(!LoadTerrain()) {Healthy=false;SendRconCommand("exit");return 0;}
     LoadCamps();
     MarkExpeditions();LoadWastelandLandmarks();
+    if(!LivingLoad()) {FailClosed("Living world initialization");return 0;}
     LauncherControlInit();
     SetTimer("HandlingTick",250,true);
     SetTimer("Tick",1000,true); SetTimer("Checkpoint",15000,true);
@@ -113,6 +151,8 @@ public OnGameModeInit() {
     if (fexist("migrationcheck.flag") || fexist("v2migrationcheck.flag") || fexist("v3migrationcheck.flag") || fexist("v4migrationcheck.flag")) { MigrationTest(fexist("v2migrationcheck.flag")!=0 || fexist("v3migrationcheck.flag")!=0 || fexist("v4migrationcheck.flag")!=0); SendRconCommand("exit"); return 1; }
     if(fexist("campaignmid.flag")) {CampaignMidPrepare();SendRconCommand("exit");return 1;}
     if(fexist("campaignresume.flag")) {CampaignMidResume();SendRconCommand("exit");return 1;}
+    if(fexist("livingtest.flag")) {LivingTest();SendRconCommand("exit");return 1;}
+    if(fexist("livingrestart.flag")) {LivingRestartTest();SendRconCommand("exit");return 1;}
     if (fexist("selftest.flag")) { SelfTest(); SendRconCommand("exit"); return 1; }
     if (fexist("restartcheck.flag")) { RestartTest(); SendRconCommand("exit"); return 1; }
     if (fexist("crashcheck.flag")) { CrashProbe(); return 1; }
@@ -120,6 +160,7 @@ public OnGameModeInit() {
     return 1;
 }
 public OnGameModeExit() {
+    LivingShutdown();
     CloseTerrain();
     for(new p;p<MAX_PLAYERS;p++) {TerminalClose(p);ClearWasteland(p);HudDestroy(p);if(WVehicle[p]) CancelWorkshop(p);}
     if (Healthy) Checkpoint();
@@ -128,7 +169,7 @@ public OnGameModeExit() {
 }
 public OnPlayerConnect(playerid) {
     if (IsPlayerNPC(playerid)) return 1;
-    TerminalClose(playerid);InteractionReset(playerid);TerminalInputKind[playerid]=0;ClearWasteland(playerid);HudDestroy(playerid);HudNoticeUntil[playerid]=0;ScreamNoticeAfter[playerid]=0;CampSelection[playerid]=-1;
+    LivingPlayerExit(playerid);TerminalClose(playerid);InteractionReset(playerid);TerminalInputKind[playerid]=0;ClearWasteland(playerid);HudDestroy(playerid);HudNoticeUntil[playerid]=0;ScreamNoticeAfter[playerid]=0;CampSelection[playerid]=-1;
     CommandAt[playerid]=0;MenuRequestAt[playerid]=0;CarJob[playerid]=0;HackUntil[playerid]=0;SaleStable[playerid]=0;WVehicle[playerid]=0;WClone[playerid]=INVALID_VEHICLE_ID;
     ResetTeam(playerid); Role[playerid]=0;RoleAfter[playerid]=0;DownUntil[playerid]=0;
     Generation[playerid]++; RepairTarget[playerid]=0;
@@ -142,7 +183,7 @@ public OnPlayerConnect(playerid) {
     return 1;
 }
 public OnPlayerDisconnect(playerid, reason) {
-    TerminalClose(playerid);InteractionReset(playerid);TerminalInputKind[playerid]=0;ClearWasteland(playerid);HudDestroy(playerid);
+    LivingPlayerExit(playerid);TerminalClose(playerid);InteractionReset(playerid);TerminalInputKind[playerid]=0;ClearWasteland(playerid);HudDestroy(playerid);
     #pragma unused reason
     CancelWorkshop(playerid);CarJob[playerid]=0;HackUntil[playerid]=0;SaleStable[playerid]=0;
     if (!IsPlayerNPC(playerid) && Auth[playerid] && Healthy) SavePlayer(playerid);
@@ -152,6 +193,7 @@ public OnPlayerDisconnect(playerid, reason) {
     return 1;
 }
 public OnDialogResponse(playerid,dialogid,response,listitem,inputtext[]) {
+    if(LivingDialog(playerid,dialogid,response,inputtext)) return 1;
     if(TerminalResponse(playerid,dialogid,response,inputtext)) return 1;
     if(CampDialogResponse(playerid,dialogid,response,listitem)) return 1;
     if(HelpDialogResponse(playerid,dialogid,response,listitem)) return 1;
@@ -182,7 +224,7 @@ public OnPlayerSpawn(playerid) {
     new q[128]; format(q,sizeof q,"SELECT slot,weapon,ammo FROM weapons WHERE account_id=%d;",Account[playerid]);
     new DBResult:r=DB_ExecuteQuery(Database,q);
     for(new i,n=DB_GetRowCount(r);i<n;i++) { GivePlayerWeapon(playerid,WEAPON:DB_GetFieldInt(r,1),DB_GetFieldInt(r,2));WeaponPendingUntil[playerid][DB_GetFieldInt(r,0)]=GetTickCount()+3000; DB_SelectNextRow(r); }
-    DB_FreeResultSet(r);HudCreate(playerid);MarkCamps(playerid);HudUpdate(playerid);TickWasteland(playerid,true);
+    DB_FreeResultSet(r);HudCreate(playerid);MarkCamps(playerid);LivingPlayerSpawn(playerid);HudUpdate(playerid);TickWasteland(playerid,true);
     if(IsCampProtected(playerid) && !DownUntil[playerid]) TerminalShow(playerid);
     else HudNotice(playerid,"PRESS M FOR THE SURVIVOR MENU",10);
     if(DownUntil[playerid]) ApplyAnimation(playerid,"PED","KO_shot_front",4.1,false,false,false,true,0,SYNC_ALL);
@@ -191,8 +233,9 @@ public OnPlayerSpawn(playerid) {
 public OnPlayerDeath(playerid,killerid,WEAPON:reason) {
     #pragma unused killerid,reason
     if(!Auth[playerid] || !Spawned[playerid] || IsPlayerNPC(playerid)) return 1;
-    TerminalClose(playerid);InteractionReset(playerid);TerminalInputKind[playerid]=0;ClearWasteland(playerid);HudDestroy(playerid);CancelWorkshop(playerid);CarJob[playerid]=0;
+    LivingPlayerExit(playerid);TerminalClose(playerid);InteractionReset(playerid);TerminalInputKind[playerid]=0;ClearWasteland(playerid);HudDestroy(playerid);CancelWorkshop(playerid);CarJob[playerid]=0;
     new Float:deathX=PX[playerid],Float:deathY=PY[playerid],Float:deathZ=PZ[playerid];
+    LivingDeathPosition(playerid,deathX,deathY,deathZ);
     Spawned[playerid]=false; Search[playerid]=-1; RepairTarget[playerid]=0; Bleeding[playerid]=false; Fracture[playerid]=false;
     AssignRandomCamp(playerid); HP[playerid]=100.0; Armour[playerid]=0.0;
     Hunger[playerid]=100.0; Thirst[playerid]=100.0; Infection[playerid]=0.0; Inside[playerid]=0; World[playerid]=0;

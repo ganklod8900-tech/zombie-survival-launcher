@@ -108,8 +108,10 @@ func playSelected(own bool) {
 						if e := prepareHostUI(ctx, s); e != nil {
 							return e
 						}
-						_, e := localAccount(ctx, s.HostDir, s.Name, false)
-						return e
+						if _, e := localAccount(ctx, s.HostDir, s.Name, false); e != nil {
+							return e
+						}
+						return grantLocalWorldEditor(ctx, s.HostDir, s.Name)
 					},
 					Start:    func(ctx context.Context) error { return hostManager.Start(ctx, s.HostDir) },
 					Verify:   func(ctx context.Context) error { return verifyManagedEndpoint(ctx, s.HostDir, s.Port) },

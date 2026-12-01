@@ -74,7 +74,7 @@ func runNativeWorker(root, session string) int {
 		emit("backup_error")
 		return 1
 	}
-	for _, flag := range []string{"selftest.flag", "restartcheck.flag", "crashcheck.flag", "migrationcheck.flag", "v2migrationcheck.flag", "v3migrationcheck.flag", "v4migrationcheck.flag", "campaignmid.flag", "campaignresume.flag"} {
+	for _, flag := range []string{"selftest.flag", "restartcheck.flag", "crashcheck.flag", "migrationcheck.flag", "v2migrationcheck.flag", "v3migrationcheck.flag", "v4migrationcheck.flag", "campaignmid.flag", "campaignresume.flag", "livingtest.flag", "livingrestart.flag"} {
 		if regular(filepath.Join(root, "scriptfiles", flag)) {
 			emit("test_flag")
 			return 1

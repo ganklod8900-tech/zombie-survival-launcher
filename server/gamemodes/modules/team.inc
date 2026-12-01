@@ -20,7 +20,7 @@ stock bool:AidApply(helper,target,kind,bool:checkRange=true) {
     if(helper<0 || helper>=MAX_PLAYERS || target<0 || target>=MAX_PLAYERS || helper==target || !Auth[helper] || !Auth[target] || Account[helper]==Account[target] || DownUntil[helper] || (kind!=0 && kind!=1) || (checkRange && !TeamNear(helper,target))) return false;
     if((kind==0 && DownUntil[target]<=gettime()) || (kind==1 && !Bleeding[target]) || !BeginPlayer(helper)) return false;
     if(!Snapshot(target) || !Spend(helper,kind==0 ? 2:10,1)) return Rollback();
-    new Float:health=kind==0 ? (Role[helper]==1 ? 50.0:30.0):HP[target]+5.0;if(health>100.0) health=100.0;
+    new Float:health=kind==0 ? (Role[helper]==1 ? 50.0:30.0):HP[target]+5.0;health+=3.0*float(LivingRank(helper,0));if(health>100.0) health=100.0;
     new q[300];format(q,sizeof q,"UPDATE characters SET health=%.3f WHERE account_id=%d;",health,Account[target]);if(!SQL(q)) return Rollback();
     format(q,sizeof q,"UPDATE character_wounds SET bleeding=0 WHERE account_id=%d;",Account[target]);if(!SQL(q)) return Rollback();
     if(kind==0) {format(q,sizeof q,"UPDATE character_coop SET down_until=0 WHERE account_id=%d;",Account[target]);if(!SQL(q)) return Rollback();}
@@ -68,5 +68,6 @@ stock bool:DeathConsequences(playerid,bool:record=false,Float:deathX=0.0,Float:d
     new q[256];format(q,sizeof q,"UPDATE characters SET cash=cash-%d WHERE account_id=%d;",loss,Account[playerid]);if(!SQL(q)) return Rollback();
     if(record) {if(!StageDeathTrace(playerid,deathX,deathY,deathZ)) return Rollback();}
     else if(DeathBag) {format(q,sizeof q,"DELETE FROM lockpick_tools WHERE account_id=%d;",Account[playerid]);if(!SQL(q)) return Rollback();format(q,sizeof q,"DELETE FROM inventory WHERE account_id=%d;",Account[playerid]);if(!SQL(q)) return Rollback();format(q,sizeof q,"DELETE FROM battery_packs WHERE account_id=%d;",Account[playerid]);if(!SQL(q)) return Rollback();}
+    format(q,sizeof q,"DELETE FROM lws_raid_members WHERE account_id=%d;",Account[playerid]);if(!SQL(q))return Rollback();
     new details[96];format(details,sizeof details,"cash_lost=%d;bag_lost=%d",loss,DeathBag);if(!CommitPlayer(playerid,"death",details)) return Rollback();Cash[playerid]-=loss;return true;
 }
