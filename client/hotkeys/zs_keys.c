@@ -52,10 +52,16 @@ static LRESULT CALLBACK window_proc(HWND window,UINT message,WPARAM w,LPARAM l) 
   int active=GetForegroundWindow()==window&&configured_server(pointer(samp+0x26EB94));
   uintptr_t input=pointer(samp+0x26EB84);
   int mods=(GetAsyncKeyState(VK_CONTROL)&0x8000)||(GetAsyncKeyState(VK_SHIFT)&0x8000)||(GetAsyncKeyState(VK_LWIN)&0x8000)||(GetAsyncKeyState(VK_RWIN)&0x8000)||(GetAsyncKeyState(VK_TAB)&0x8000);
-  if(w!=VK_MENU&&(GetAsyncKeyState(VK_MENU)&0x8000))mods=1;
+  int quick=interact_key==VK_MENU&&keys.alt_owned&&w>='1'&&w<='3';
+  if(w!=VK_MENU&&(GetAsyncKeyState(VK_MENU)&0x8000)&&!quick)mods=1;
   int owned=(w==menu_key&&keys.m_owned)||(w==interact_key&&keys.alt_owned);
   int action=zs_key_action_for(&keys,down?1:2,(int)w,(l&(1L<<30))!=0,active,blocked(input),mods,GetTickCount(),menu_key,interact_key);
-  if(action){typedef void(__attribute__((thiscall))*Send)(void*,const char*);((Send)(samp+0x69900))((void*)input,action==1?"/menu":"/interact");return 0;}
+  if(action){
+   static const char *commands[]={"/menu","/interact","/quickuse 1","/quickuse 2","/quickuse 3"};
+   typedef void(__attribute__((thiscall))*Send)(void*,const char*);
+   ((Send)(samp+0x69900))((void*)input,commands[action-1]);return 0;
+  }
+  if(quick&&active&&!mods&&!blocked(input))return 0;
   if(active&&!mods&&((w==menu_key&&(owned||keys.m_owned))||(w==interact_key&&(owned||keys.alt_owned))))return 0;
  }
  return CallWindowProcA(original_proc,window,message,w,l);
@@ -89,6 +95,19 @@ __declspec(dllexport) int WINAPI ZS_TestDecodeRussian(void) {
  const char sample[]="!ZST!\xD0\xA0\xD1\x8E\xD0\xBA";
  return decode_ui(sample,text,8)==3 && text[0]==0x0420 && text[1]==0x044E && text[2]==0x043A
      && !decode_ui("!ZSU!\xD0",text,8) && !decode_ui("ordinary text",text,8);
+}
+__declspec(dllexport) int WINAPI ZS_TestCyrillicFont(void) {
+ HDC dc=CreateCompatibleDC(NULL);
+ if(!dc)return 0;
+ HFONT font=CreateFontW(-20,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,
+                        OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,ANTIALIASED_QUALITY,DEFAULT_PITCH,L"Segoe UI");
+ if(!font){DeleteDC(dc);return 0;}
+ HGDIOBJ previous=SelectObject(dc,font);
+ WORD glyphs[3];
+ const wchar_t sample[]={0x0420,0x044E,0x043A};
+ DWORD count=GetGlyphIndicesW(dc,sample,3,glyphs,GGI_MARK_NONEXISTING_GLYPHS);
+ SelectObject(dc,previous);DeleteObject(font);DeleteDC(dc);
+ return count==3 && glyphs[0]!=0xFFFF && glyphs[1]!=0xFFFF && glyphs[2]!=0xFFFF;
 }
 BOOL WINAPI DllMain(HINSTANCE instance,DWORD reason,LPVOID reserved) {
  (void)reserved;if(reason!=DLL_PROCESS_ATTACH)return TRUE;DisableThreadLibraryCalls(instance);

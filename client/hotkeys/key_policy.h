@@ -6,6 +6,8 @@ typedef struct {int m_owned,alt_owned,alt_combo;uint32_t alt_since;} ZS_KeyState
 static int zs_key_action_for(ZS_KeyState *s,int event,int key,int repeat,int active,int blocked,int modifiers,uint32_t now,int menu_key,int interact_key) {
  if(event==3 || !active){*s=(ZS_KeyState){0};return 0;}
  if(event==1 && s->alt_owned && key!=interact_key && key!=87 && key!=65 && key!=83 && key!=68) s->alt_combo=1;
+ if(event==1 && s->alt_owned && interact_key==18 && key>='1' && key<='3' && !repeat && !blocked && !modifiers)
+  return key-'1'+3;
  if(key==menu_key) {
   if(event==1 && !repeat && !blocked && !modifiers) {s->m_owned=1;return 1;}
   if(event==2) s->m_owned=0;

@@ -37,6 +37,13 @@ forward bool:FieldStageCache(p,site);
 forward bool:FieldAidStage(helper,target);
 forward FieldJobsTick();
 forward FieldDiscoverNearby(p);
+forward bool:FieldWaypoint(p,Float:x,Float:y,Float:z,Float:radius,const name[]="Отмеченная точка");
+forward FieldObserve(p);
+forward FieldRouteCheck(p);
+forward FieldLocalWeather(p);
+forward FieldHudUpdate(p);
+forward FieldIncidentBonus(p,site,item);
+forward bool:FieldIncidentNear(Float:x,Float:y,Float:z);
 forward bool:NightCheckpoint(p);
 forward bool:NightVehicleCheckpoint(v);
 forward NightTrunkSpace(v);
@@ -87,6 +94,8 @@ forward HudUpdate(playerid);
 forward InteractionHint(playerid);
 forward InteractionOpen(playerid);
 forward InteractionCards(playerid);
+forward InteractionTargets(p);
+forward bool:InteractionTargetAction(p,const action[]);
 forward bool:InteractionValid(playerid);
 forward InteractionReset(playerid);
 forward bool:IsTerminalOpen(playerid);
@@ -116,6 +125,7 @@ new const ItemLabels[ITEMS][]={"еда","вода","аптечка","вакци�
 #include "modules/districts.inc"
 #include "modules/expeditions.inc"
 #include "modules/world_locations.inc"
+#include "modules/regional_data.inc"
 #include "modules/road_fleet.inc"
 #include "modules/road_caches.inc"
 #include "modules/field_intro.inc"
@@ -142,6 +152,7 @@ new const ItemLabels[ITEMS][]={"еда","вода","аптечка","вакци�
 #include "modules/living_editor.inc"
 #include "modules/field_jobs.inc"
 #include "modules/night_convoy.inc"
+#include "modules/regional_routes.inc"
 #include "modules/commands.inc"
 #include "modules/terminal.inc"
 #include "modules/interaction.inc"
@@ -160,7 +171,7 @@ main() {}
 public OnGameModeInit() {
     SetGameModeText("Zombie Survival Co-op / 10");
     SetServerRule("coop_humans", "0"); SetServerRule("coop_human_limit", "10");
-    SetServerRule("coop_npcs", "0"); SetServerRule("coop_version", "0.17.0"); SetServerRule("coop_state", "ready");
+    SetServerRule("coop_npcs", "0"); SetServerRule("coop_version", "0.18.0"); SetServerRule("coop_state", "ready");
     UsePlayerPedAnims(); ManualVehicleEngineAndLights(); DisableInteriorEnterExits(); EnableStuntBonusForAll(false);
     Database=DB_Open("survival.sqlite");
     if (!Database) { print("FATAL: cannot open survival.sqlite"); SendRconCommand("exit"); return 0; }
@@ -185,6 +196,7 @@ public OnGameModeInit() {
     LoadCampGates();
     if(!RoadFleet(true)) {FailClosed("Road vehicle initialization");return 0;}
     if(!LoadRoadCaches() || !FieldJobsTick()) {FailClosed("Roadside supplies");return 0;}
+    FieldRouteLoad();
     MarkExpeditions();LoadWastelandLandmarks();
     if(!LivingLoad()) {FailClosed("Living world initialization");return 0;}
     if(!NightLoad()) {FailClosed("Night convoy initialization");return 0;}
@@ -236,6 +248,7 @@ public OnPlayerDisconnect(playerid, reason) {
     CancelWorkshop(playerid);CarJob[playerid]=0;HackUntil[playerid]=0;SaleStable[playerid]=0;
     if (!IsPlayerNPC(playerid) && Auth[playerid] && Healthy) SavePlayer(playerid);
     NightLeave(playerid,false);
+    FieldWorldReset(playerid);
     if(Auth[playerid] && Healthy && LastVehicle[playerid]>0 && VehicleID[LastVehicle[playerid]]) SaveVehicle(LastVehicle[playerid]);
     ResetTeam(playerid);
     LastVehicle[playerid]=0; Auth[playerid]=false; Spawned[playerid]=false; Generation[playerid]++;
@@ -282,6 +295,7 @@ public OnPlayerSpawn(playerid) {
     if(DownUntil[playerid]) ApplyAnimation(playerid,"PED","KO_shot_front",4.1,false,false,false,true,0,SYNC_ALL);
     return 1;
 }
+public OnPlayerEnterCheckpoint(playerid) {return FieldAdvance(playerid);}
 public OnPlayerDeath(playerid,killerid,WEAPON:reason) {
     #pragma unused killerid,reason
     if(!Auth[playerid] || !Spawned[playerid] || IsPlayerNPC(playerid)) return 1;
@@ -289,6 +303,7 @@ public OnPlayerDeath(playerid,killerid,WEAPON:reason) {
     new Float:deathX=PX[playerid],Float:deathY=PY[playerid],Float:deathZ=PZ[playerid];
     LivingDeathPosition(playerid,deathX,deathY,deathZ);
     NightLeave(playerid,true);
+    FieldWaypointClear(playerid);FieldLight[playerid]=false;
     Spawned[playerid]=false; Search[playerid]=-1; RepairTarget[playerid]=0; Bleeding[playerid]=false; Fracture[playerid]=false;
     AssignRandomCamp(playerid); HP[playerid]=100.0; Armour[playerid]=0.0;
     Hunger[playerid]=100.0; Thirst[playerid]=100.0; Infection[playerid]=0.0; Inside[playerid]=0; World[playerid]=0;

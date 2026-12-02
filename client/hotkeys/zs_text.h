@@ -5,6 +5,7 @@
 #define COBJMACROS
 #include <d3d9.h>
 #include <d3dx9.h>
+#include "zs_font.h"
 
 typedef void (__attribute__((thiscall)) *SampDraw)(void *);
 static int text_bridge;
@@ -45,7 +46,7 @@ static void __attribute__((thiscall)) draw_textdraw(void *object) {
 
     IDirect3DDevice9 *device = (IDirect3DDevice9 *)pointer(samp + 0x26EB40);
     uintptr_t fonts = pointer(samp + 0x26EB9C);
-    if (!device || !fonts) return;
+    if (!device) return;
     float x, y, size;
     DWORD rgba;
     memcpy(&x, td + 0x98B, 4);
@@ -59,9 +60,6 @@ static void __attribute__((thiscall)) draw_textdraw(void *object) {
     wchar_t line[320];
     int count = decode_ui((const char *)td, line, 320);
     if (!count) return;
-    uintptr_t wrapper = pointer(fonts + (size < 0.175f ? 4 : 0));
-    ID3DXFont *font = wrapper ? (ID3DXFont *)pointer(wrapper + 4) : 0;
-    if (!font) return;
 
     LONG px = (LONG)(viewport.X + x * viewport.Width / 640.0f);
     LONG py = (LONG)(viewport.Y + y * viewport.Height / 448.0f);
@@ -78,9 +76,17 @@ static void __attribute__((thiscall)) draw_textdraw(void *object) {
             if (area.left + available < area.right) area.right = area.left + available;
         }
     }
-    // Render with the Windows Unicode font object that SA-MP already resets
-    // after a display-mode change. The game's fonts.txd is never used here.
     if (!(rgba & 0xFF000000u)) rgba |= 0xFF000000u;
+    int title = ui_prefix((const char *)td) == 2;
+    int pixels = (int)((8.0f + size * 27.0f + title * 2.0f) * viewport.Height / 448.0f);
+    if (pixels < 10) pixels = 10;
+    if (pixels > 60) pixels = 60;
+    if (draw_font_label(device, line, count, pixels, title, &area, td[0x986], rgba)) return;
+
+    // Use the client Unicode font if managed textures are unavailable.
+    uintptr_t wrapper = fonts ? pointer(fonts + (size < 0.175f ? 4 : 0)) : 0;
+    ID3DXFont *font = wrapper ? (ID3DXFont *)pointer(wrapper + 4) : 0;
+    if (!font) return;
     RECT shadow = area;
     OffsetRect(&shadow, 1, 1);
     font->lpVtbl->DrawTextW(font, NULL, line, count, &shadow, flags, 0xD0141C22u);

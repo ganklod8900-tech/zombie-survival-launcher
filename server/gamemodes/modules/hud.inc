@@ -1,4 +1,4 @@
-#define HUD_PARTS 18
+#define HUD_PARTS 22
 new PlayerText:SurvivalHUD[MAX_PLAYERS][HUD_PARTS];
 new bool:HUDReady[MAX_PLAYERS];
 new HudNoticeUntil[MAX_PLAYERS],HudNoticeText[MAX_PLAYERS][160];
@@ -37,18 +37,19 @@ stock HudDestroy(playerid) {
     HUDReady[playerid]=false;
     return 1;
 }
-new HudPreference[MAX_PLAYERS];
+new HudPreference[MAX_PLAYERS],HudPosition[MAX_PLAYERS],HudCondition[MAX_PLAYERS];
 new bool:HudRussian[MAX_PLAYERS];
 stock HudLoadPreference(p) {
-    new q[144];
+    new q[300];
     HudPreference[p]=0;
-    HudRussian[p]=false;
-    format(q,sizeof q,"SELECT hud_mode,russian FROM lws_ui_preferences WHERE account_id=%d;",Account[p]);
+    HudRussian[p]=false;HudPosition[p]=0;HudCondition[p]=0;
+    format(q,sizeof q,"SELECT COALESCE(u.hud_mode,0),COALESCE(u.russian,0),COALESCE(d.position,0) FROM accounts a LEFT JOIN lws_ui_preferences u ON u.account_id=a.id LEFT JOIN field_display d ON d.account=a.id WHERE a.id=%d;",Account[p]);
     new DBResult:r=DB_ExecuteQuery(Database,q);
     if(!r) {FailClosed("HUD preference");return 0;}
     if(DB_GetRowCount(r)) {
         HudPreference[p]=DB_GetFieldInt(r,0);
         HudRussian[p]=DB_GetFieldInt(r,1)!=0;
+        HudPosition[p]=DB_GetFieldInt(r,2);
     }
     DB_FreeResultSet(r);
     return 1;
@@ -71,13 +72,24 @@ stock HudSetRussian(p,bool:enabled) {
     HudRussian[p]=enabled;
     return 1;
 }
+stock bool:HudSetPosition(p,position) {
+    if(position<0 || position>2 || !Healthy || !Auth[p]) return false;
+    new q[220];
+    format(q,sizeof q,"INSERT INTO field_display VALUES(%d,%d) ON CONFLICT(account) DO UPDATE SET position=excluded.position;",Account[p],position);
+    if(!SQL(q)) return false;
+    HudPosition[p]=position;
+    HudDestroy(p);HudCreate(p);
+    return true;
+}
+stock Float:HudEdge(p) {return HudPosition[p]==2 ? 225.0:628.0;}
+stock Float:HudTop(p,Float:y) {return HudPosition[p]==0 ? y:y-124.0;}
 stock Float:HudScale(p) {
     return HudPreference[p]==1 ? 1.19 : 1.0;
 }
 stock PlayerText:HudStatusLabel(p,Float:x,Float:y,const text[],Float:size=0.19) {
     new Float:scale=HudScale(p);
     if(!RichInterface[p]) {
-        new PlayerText:digit=CreatePlayerTextDraw(p,628.0-x*scale,y," ");
+        new PlayerText:digit=CreatePlayerTextDraw(p,HudEdge(p)-x*scale,HudTop(p,y)," ");
         PlayerTextDrawFont(p,digit,TEXT_DRAW_FONT:2);
         PlayerTextDrawLetterSize(p,digit,0.21*scale,0.95*scale);
         PlayerTextDrawAlignment(p,digit,TEXT_DRAW_ALIGN:3);
@@ -85,27 +97,31 @@ stock PlayerText:HudStatusLabel(p,Float:x,Float:y,const text[],Float:size=0.19) 
         PlayerTextDrawSetOutline(p,digit,1);
         return digit;
     }
-    new PlayerText:t=HudLabel(p,628.0-x*scale,y,text,size*scale,true);
+    new PlayerText:t=HudLabel(p,HudEdge(p)-x*scale,HudTop(p,y),text,size*scale,true);
     PlayerTextDrawLetterSize(p,t,size*scale,0.95*scale);
     return t;
 }
 stock HudCreate(playerid) {
     if(HUDReady[playerid]) return 1;
     new Float:scale=HudScale(playerid);
-    SurvivalHUD[playerid][0]=HudSprite(playerid,628.0-182.0*scale,324.0,182.0*scale,23.0,0x111B25DD);
-    SurvivalHUD[playerid][1]=HudSprite(playerid,628.0-182.0*scale,324.0,2.0,23.0,0xE7B870FF);
+    SurvivalHUD[playerid][0]=HudSprite(playerid,HudEdge(playerid)-182.0*scale,HudTop(playerid,324.0),182.0*scale,23.0,0x111B25DD);
+    SurvivalHUD[playerid][1]=HudSprite(playerid,HudEdge(playerid)-182.0*scale,HudTop(playerid,324.0),2.0,23.0,0xE7B870FF);
     SurvivalHUD[playerid][2]=HudStatusLabel(playerid,9.0,328.0,"Выживший");
     for(new row;row<3;row++) {
         new i=3+row*4;
         new Float:y=352.0+float(row)*18.0;
         SurvivalHUD[playerid][i]=HudStatusLabel(playerid,104.0,y," ",0.16);
         SurvivalHUD[playerid][i+1]=HudStatusLabel(playerid,8.0,y,"100",0.18);
-        SurvivalHUD[playerid][i+2]=HudSprite(playerid,628.0-96.0*scale,y+12.0,88.0*scale,3.0,0x39444BFF);
-        SurvivalHUD[playerid][i+3]=HudSprite(playerid,628.0-96.0*scale,y+12.0,88.0*scale,3.0,0xE7B870FF);
+        SurvivalHUD[playerid][i+2]=HudSprite(playerid,HudEdge(playerid)-96.0*scale,HudTop(playerid,y+12.0),88.0*scale,3.0,0x39444BFF);
+        SurvivalHUD[playerid][i+3]=HudSprite(playerid,HudEdge(playerid)-96.0*scale,HudTop(playerid,y+12.0),88.0*scale,3.0,0xE7B870FF);
     }
     SurvivalHUD[playerid][15]=HudStatusLabel(playerid,8.0,408.0," ",0.18);
     SurvivalHUD[playerid][16]=HudStatusLabel(playerid,8.0,307.0," ",0.19);
     SurvivalHUD[playerid][17]=HudStatusLabel(playerid,8.0,289.0,"Действия рядом",0.19);
+    SurvivalHUD[playerid][18]=HudStatusLabel(playerid,8.0,268.0," ",0.19);
+    SurvivalHUD[playerid][19]=HudStatusLabel(playerid,8.0,247.0," ",0.20);
+    SurvivalHUD[playerid][20]=HudStatusLabel(playerid,8.0,226.0," ",0.18);
+    SurvivalHUD[playerid][21]=HudStatusLabel(playerid,8.0,209.0," ",0.18);
     HUDReady[playerid]=true;
     HudUpdate(playerid);
     return 1;
@@ -144,6 +160,7 @@ stock HudUpdateCompact(p) {
 }
 stock HudUpdate(playerid) {
     if(!HUDReady[playerid] || IsTerminalOpen(playerid)) return 0;
+    FieldHudUpdate(playerid);
     if(!RichInterface[playerid]) return HudUpdateCompact(playerid);
     InteractionHint(playerid);
     new title[224],camp=PlayerCamp(playerid),colour=0xE8EEEFFF;
@@ -186,9 +203,9 @@ stock HudUpdate(playerid) {
         HudSetText(playerid,SurvivalHUD[playerid][i],labels[row]);
         HudSetText(playerid,SurvivalHUD[playerid][i+1],value);
         new warning=(row==2 ? values[row]>=45 : values[row]<=15) ? 0xFF8D83FF : 0xE7B870FF;
-        PlayerTextDrawSetPos(playerid,SurvivalHUD[playerid][i],628.0-104.0*scale,y);
-        PlayerTextDrawSetPos(playerid,SurvivalHUD[playerid][i+1],628.0-8.0*scale,y);
-        for(new part=2;part<4;part++) PlayerTextDrawSetPos(playerid,SurvivalHUD[playerid][i+part],628.0-96.0*scale,y+12.0);
+        PlayerTextDrawSetPos(playerid,SurvivalHUD[playerid][i],HudEdge(playerid)-104.0*scale,HudTop(playerid,y));
+        PlayerTextDrawSetPos(playerid,SurvivalHUD[playerid][i+1],HudEdge(playerid)-8.0*scale,HudTop(playerid,y));
+        for(new part=2;part<4;part++) PlayerTextDrawSetPos(playerid,SurvivalHUD[playerid][i+part],HudEdge(playerid)-96.0*scale,HudTop(playerid,y+12.0));
         PlayerTextDrawColour(playerid,SurvivalHUD[playerid][i+3],warning);
         PlayerTextDrawTextSize(playerid,SurvivalHUD[playerid][i+3],88.0*scale*float(values[row])/100.0,3.0);
         for(new part;part<3;part++) PlayerTextDrawShow(playerid,SurvivalHUD[playerid][i+part]);

@@ -125,6 +125,7 @@ stock bool:LivingCollect(p,resident,bool:place=true) {
         if(!SQL(q))return Rollback();
     }
     else if(!LivingAddStock(c,job==1?6:job==2?0:10,job==1?2+LWTier[c]:job==2?3+LWTier[c]:1+LWTier[c]))return Rollback();
+    if(LWTier[c]>=2 && ((c==0 && job==4) || (c!=0 && job==1)) && !LivingAddStock(c,c==0?2:c==1?7:4,1)) return Rollback();
     if(!CommitPlayer(p,"resident_collect"))return Rollback();
     LivingRefresh();
     return true;

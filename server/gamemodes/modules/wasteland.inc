@@ -84,6 +84,29 @@ stock WasteSet(playerid,Float:x,Float:y,Float:angle,kind,bool:major=false) {
     return 1;
 }
 
+stock WasteRegional(p,site) {
+    new Float:x=WorldLocation[site][0],Float:y=WorldLocation[site][1],Float:angle=WorldLocation[site][2];
+    if(site>=48 && site<=53) {
+        // Port yards leave the road centre and both ends of the loading area clear.
+        new Float:dx=floatsin(angle,degrees),Float:dy=floatcos(angle,degrees);
+        new Float:sx=x+dy*22.0,Float:sy=y-dx*22.0;
+        new model=site==48?3577:site==49||site==53?937:site==51?3243:1459;
+        WasteProp(p,model,sx,sy,0.65,angle);
+        WasteProp(p,964,sx+dx*6.0,sy+dy*6.0,0.1,angle);
+        WasteProp(p,1238,x-dy*9.0+dx*8.0,y+dx*9.0+dy*8.0,0.4,angle);
+        WasteProp(p,1238,x-dy*9.0-dx*8.0,y+dx*9.0-dy*8.0,0.4,angle);
+        if(site==48 || site==49 || site==53) WasteProp(p,1294,sx-dx*9.0,sy-dy*9.0,0.0,angle);
+        return 1;
+    }
+    new kind=floatround(WorldLocation[site][3]),region=RegionAt(x,y);
+    WasteSet(p,x,y,angle,kind,kind==1 || kind==2 || kind==4);
+    if(site>=54) {
+        new model=region==REGION_LS?2146:region==REGION_LV?1370:region==REGION_DESERT?3265:1442;
+        WasteProp(p,model,x+25.0,y-14.0,0.1,angle);
+    }
+    return 1;
+}
+
 stock TickWasteland(playerid,bool:force=false) {
     if(!Auth[playerid] || !Spawned[playerid]) return 0;
     if(GetPlayerInterior(playerid)!=0 || GetPlayerVirtualWorld(playerid)!=0) {
@@ -96,10 +119,7 @@ stock TickWasteland(playerid,bool:force=false) {
     ClearWasteland(playerid);WasteCell[playerid]=cell;
     for(new s;s<sizeof WorldLocation;s++) {
         new Float:sx=WorldLocation[s][0],Float:sy=WorldLocation[s][1],Float:dx=sx-x,Float:dy=sy-y;
-        if(dx*dx+dy*dy<410.0*410.0) {
-            new kind=floatround(WorldLocation[s][3]);
-            WasteSet(playerid,sx,sy,WorldLocation[s][2],kind,kind==1 || kind==2 || kind==4);
-        }
+        if(dx*dx+dy*dy<410.0*410.0) WasteRegional(playerid,s);
     }
     // A centred neighbourhood continues between the authored sites, including on
     // both sides of a cell boundary. Reject water and severe slopes per prop.

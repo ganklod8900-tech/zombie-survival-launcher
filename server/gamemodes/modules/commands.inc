@@ -49,6 +49,10 @@ public OnPlayerCommandText(playerid,cmdtext[]) {
     Token(cmdtext,index,a,sizeof a);
     Token(cmdtext,index,b,sizeof b);
     Token(cmdtext,index,c,sizeof c);
+    if(!strcmp(cmd,"/quickuse",true)) {
+        HudNotice(playerid,FieldQuickUse(playerid,strval(a))?"Готово.":"Проверь здоровье, жажду и запасы.");
+        return 1;
+    }
     if(WVehicle[playerid] && strcmp(cmd,"/tune",true)) {
         RussianChat(playerid,COLOR,"Сначала закончи тюнинг или закрой мастерскую.");
         return 1;
@@ -128,9 +132,9 @@ public OnPlayerCommandText(playerid,cmdtext[]) {
             return 1;
         }
         new n=strval(b);
-        if(!strcmp(a,"evac",true)) SetPlayerCheckpoint(playerid,EvacPos[0],EvacPos[1],EvacPos[2],5.0);
-        else if(!strcmp(a,"site",true) && b[0] && n>=0 && n<10) SetPlayerCheckpoint(playerid,Sites[n][0],Sites[n][1],Sites[n][2],5.0);
-        else if(!strcmp(a,"shelter",true) && b[0] && n>=0 && n<3) SetPlayerCheckpoint(playerid,BasePos[n][0],BasePos[n][1],BasePos[n][2],5.0);
+        if(!strcmp(a,"evac",true)) FieldWaypoint(playerid,EvacPos[0],EvacPos[1],EvacPos[2],5.0);
+        else if(!strcmp(a,"site",true) && b[0] && n>=0 && n<10) FieldWaypoint(playerid,Sites[n][0],Sites[n][1],Sites[n][2],5.0);
+        else if(!strcmp(a,"shelter",true) && b[0] && n>=0 && n<3) FieldWaypoint(playerid,BasePos[n][0],BasePos[n][1],BasePos[n][2],5.0);
         else RussianChat(playerid,COLOR,"Выбери район, лагерь или эвакуацию на карте.");
         return 1;
     }

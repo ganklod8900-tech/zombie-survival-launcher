@@ -59,9 +59,10 @@ stock bool:LivingProtectedAt(Float:x,Float:y,Float:z) {
     new c=CampAt(x,y,z);
     return c>=0&&(!LivingReady||LWDefense[c]>0)||WorldRefugeAt(x,y,z)>=0;
 }
-stock HordeWarn(h,const text[]) {
-#pragma unused h
-    for(new p;p<MAX_PLAYERS;p++)if(Auth[p]&&Spawned[p]&&!IsPlayerNPC(p))HudNotice(p,text,8);
+stock HordeWarn(c,const text[]) {
+    new message[160];
+    format(message,sizeof message,"%s · %s",CampNames[c],text);
+    for(new p;p<MAX_PLAYERS;p++) if(Auth[p]&&Spawned[p]&&!IsPlayerNPC(p)) HudNotice(p,message,8);
 }
 stock HordeKilled(slot) {
     if(ZDomain[slot]!=1)return 0;
@@ -169,9 +170,7 @@ stock bool:HordeTick(seconds,bool:force=false) {
                 epoch++;
                 kills=0;
                 strength=Difficulty==0?6:Difficulty==2?12:8;
-                new text[320];
-                format(text,sizeof text,"Орда идёт к лагерю «%s». Готовь оборону",CampNames[c]);
-                HordeWarn(h,text);
+                HordeWarn(c,"Орда идёт к лагерю. Готовь оборону");
             }
         }
         else if(phaseState==1){
@@ -193,7 +192,7 @@ stock bool:HordeTick(seconds,bool:force=false) {
             else if(remaining<=0){
                 phaseState=2;
                 remaining=300;
-                HordeWarn(h,"Орда у периметра. Защищай лагерь");
+                HordeWarn(c,"Орда у периметра. Защищай лагерь");
             }
         }
         else if(phaseState==2){
@@ -202,7 +201,7 @@ stock bool:HordeTick(seconds,bool:force=false) {
                 remaining=420;
                 format(q,sizeof q,"UPDATE lws_camps SET defense=MIN(100,defense+20),morale=MIN(100,morale+10) WHERE id=%d;",c);
                 if(!SQL(q)||!LivingAddStock(c,7,2))return Rollback();
-                HordeWarn(h,"Орда отбита. Припасы возвращены");
+                HordeWarn(c,"Орда отбита. Припасы возвращены");
             }
             else {
                 new damage=Difficulty==0?1:Difficulty==2?4:2;
@@ -218,9 +217,9 @@ stock bool:HordeTick(seconds,bool:force=false) {
                         if(!SQL(q))return Rollback();
                         format(q,sizeof q,"UPDATE lws_camps SET defense=30,morale=MAX(0,morale-20) WHERE id=%d;",c);
                         if(!SQL(q))return Rollback();
-                        HordeWarn(h,"Орда прорвалась. Часть припасов потеряна");
+                        HordeWarn(c,"Орда прорвалась. Часть припасов потеряна");
                     }
-                    else HordeWarn(h,"Лагерь выдержал осаду");
+                    else HordeWarn(c,"Лагерь выдержал осаду");
                     phaseState=3;
                     remaining=420;
                 }

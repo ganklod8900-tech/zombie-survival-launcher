@@ -31,8 +31,7 @@ stock bool:RoadPlant(slot,bool:force=false) {
         if((vx-x)*(vx-x)+(vy-y)*(vy-y)+(vz-z)*(vz-z)<25.0) return false;
     }
     if(!force) for(new p;p<MAX_PLAYERS;p++) if(Auth[p] && Spawned[p] && GetPlayerVirtualWorld(p)==0 && IsPlayerInRangeOfPoint(p,180.0,x,y,z)) return false;
-    new const models[]={401,422,400,413,482,489,543,418,468,478,546,554,471,470,499,475};
-    new model=models[slot%sizeof models],v=CreateVehicle(model,x,y,z,angle,-1,-1,-1);
+    new model=RegionCarModel(slot/ROAD_CARS_PER_LOCATION,slot),v=CreateVehicle(model,x,y,z,angle,-1,-1,-1);
     if(v==INVALID_VEHICLE_ID) return false;
     new q[420],stable,bool:ok=SQL("BEGIN IMMEDIATE;");
     if(ok) {
@@ -119,7 +118,7 @@ stock MarkNearestRoadCar(p) {
     }
     if(chosen==INVALID_VEHICLE_ID) {HudNotice(p,"Сейчас не видно брошенных машин.");return 0;}
     GetVehiclePos(chosen,x,y,z);
-    SetPlayerCheckpoint(p,x,y,z,6.0);
+    FieldWaypoint(p,x,y,z,6.0,"Брошенная машина");
     new text[180],Float:distance=GetPlayerDistanceFromPoint(p,x,y,z);
     format(text,sizeof text,"Машина: %.0f м · %s · топливо %.0f%%.",distance,VLocked[chosen] ? "нужна отмычка":"дверь открыта",VFuel[chosen]);
     HudNotice(p,text);

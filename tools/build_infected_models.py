@@ -17,7 +17,7 @@ for sign,prefix,base in [(-1,'l',40),(1,'r',50)]:
  bones += [(prefix+'thigh',base+1,'pelvis',(sign*.105,0,-.12),(sign*.12,0,-.47)),(prefix+'calf',base+2,prefix+'thigh',(sign*.12,0,-.47),(sign*.12,0,-.84)),(prefix+'foot',base+3,prefix+'calf',(sign*.12,0,-.84),(sign*.12,-.15,-.88)),(prefix+'toe',base+4,prefix+'foot',(sign*.12,-.15,-.88),(sign*.12,-.23,-.88))]
 
 def material(name,color):
- m=bpy.data.materials.new(name);m.use_nodes=True;m.node_tree.nodes.get('Principled BSDF').inputs['Base Color'].default_value=(*color,1);m.dff.ambient=.65;m.dff.diffuse=.9;m.dff.specular=0
+ m=bpy.data.materials.new(name);m.diffuse_color=(*color,1);m.use_nodes=True;m.node_tree.nodes.get('Principled BSDF').inputs['Base Color'].default_value=(*color,1);m.dff.ambient=.65;m.dff.diffuse=.9;m.dff.specular=0
  return m
 
 def build(name,kind):
@@ -29,7 +29,7 @@ def build(name,kind):
   b['bone_id']=tag;b['type']=0
  bpy.ops.object.mode_set(mode='OBJECT')
  verts=[];faces=[];face_mats=[];weights=[]
- palette=[material('ashen_skin',(.35,.42,.31)),material('dead_eyes',(.78,.83,.58)),material('blood',(.25,.025,.025)),material('rags',[(.12,.17,.15),(.23,.14,.12),(.16,.20,.23),(.23,.23,.16)][kind]),material('dark',(.045,.05,.045)),material('bone',(.72,.66,.46)),material('metal',(.20,.23,.22))]
+ palette=[material('ashen_skin',(.35,.42,.31)),material('dead_eyes',(.78,.83,.58)),material('blood',(.25,.025,.025)),material('rags',[(.12,.17,.15),(.29,.13,.09),(.20,.26,.31),(.23,.23,.16)][kind]),material('dark',(.045,.05,.045)),material('bone',(.72,.66,.46)),material('metal',(.20,.23,.22)),material('worn_marking',(.43,.34,.16))]
  # Ellipsoid segments, triangulated and weighted. Local asymmetry gives torn silhouettes.
  def blob(center,scale,bone,mat,rings=5,segs=8,rag=False):
   start=len(verts)
@@ -98,8 +98,19 @@ def build(name,kind):
  if kind==3:
   blob((0,-.13,.22),(.22,.025,.24),'chest',6,5,10)
   for sign in [-1,1]:blob((sign*.24,0,.42),(.13,.16,.10),'rarm' if sign>0 else 'larm',6)
+  for z in (.08,.21,.34):blob((0,-.16,z),(.163,.018,.045),'chest',4,3,10)
+  blob((0,.014,.825),(.132,.119,.078),'head',6,4,10)
  elif kind==1:
   for sign in [-1,1]:blob((sign*.055,-.02,.55),(.018,.022,.045),'neck',2)
+  blob((-.01,-.108,.656),(.058,.026,.052),'head',4,4,10)
+  for z in (.627,.649,.671):blob((-.01,-.135,z),(.049,.018,.009),'head',5,2,8)
+  blob((-.192,.026,.473),(.062,.048,.092),'chest',7,3,8)
+ elif kind==2:
+  limb((.13,-.14,.429),(-.131,-.146,.105),.029,'chest',7)
+  limb((-.17,-.034,.415),(-.33,-.036,.364),.089,'larm',7)
+ else:
+  blob((0,.029,.773),(.129,.093,.113),'head',3,4,10)
+  blob((.022,.094,.25),(.132,.078,.168),'chest',4,4,10)
  mesh=bpy.data.meshes.new(name);mesh.from_pydata(verts,[],faces);mesh.update();obj=bpy.data.objects.new(name,mesh);bpy.context.collection.objects.link(obj)
  for m in palette:mesh.materials.append(m)
  for poly,mi in zip(mesh.polygons,face_mats):poly.material_index=mi;poly.use_smooth=False
@@ -113,6 +124,7 @@ def build(name,kind):
  return obj
 
 names=['swmotr3','wmoprea','swmotr5','wmoice']
+bpy.context.preferences.filepaths.save_version=0
 for kind,name in enumerate(names):build(name,kind)
 # A review render of the actual authored mesh, independent of GTA.
 bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)

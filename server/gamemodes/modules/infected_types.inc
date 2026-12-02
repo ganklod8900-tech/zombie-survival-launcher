@@ -97,7 +97,7 @@ stock bool:InfectedStep(slot,Float:x,Float:y,Float:z,Float:tx,Float:ty,NPC_MOVE_
         if(attempt==1) {mx=x+dx*0.65-dy*0.50;my=y+dy*0.65+dx*0.50;}
         if(attempt==2) {mx=x+dx*0.65+dy*0.50;my=y+dy*0.65-dx*0.50;}
         if(!TerrainWalkable(mx,my,ground) || floatabs(ground+0.9-z)>2.65 || LivingProtectedAt(mx,my,ground+0.9)) continue;
-        if(CampBlocksCrossing(x,y,mx,my,ground+0.9) || !InfectedGroundView(x,y,z,mx,my,ground+0.9)) continue;
+        if(!InfectedBarrierView(x,y,z,mx,my,ground+0.9) || !InfectedGroundView(x,y,z,mx,my,ground+0.9)) continue;
         NPC_Move(Zombie[slot],mx,my,ground+0.9,move,NPC_MOVE_SPEED_AUTO,0.45);
         return true;
     }

@@ -71,7 +71,7 @@ stock TabletRoute(p) {
         default:return HudNotice(p,"Кампания завершена");
     }
     TerminalClose(p);
-    SetPlayerCheckpoint(p,x,y,z,5.0);
+    FieldWaypoint(p,x,y,z,5.0);
     HudNotice(p,"Маршрут к цели отмечен");
     return 1;
 }
@@ -100,6 +100,7 @@ stock TabletMap(p) {
         TerminalCard(p,5,"Вылазки","Выбери здание и поставь метку","lwpage:31");
         TerminalCard(p,6,"Найти транспорт","Отметить ближайшую брошенную машину","road:near");
         TerminalCard(p,7,"Придорожные точки","Ближайшие завалы и тайники","page:43");
+        TerminalCard(p,8,"Регионы и маршруты","Проезды, обходы и разведка","page:48");
         return 1;
     }
     TerminalDraw[p][56]=HudSprite(p,53.0,122.0,258.0,218.0,0x16232EFF);
@@ -180,18 +181,27 @@ stock TabletRoadCacheList(p) {
         new Float:dx=RoadCachePos[slot][0]-x,Float:dy=RoadCachePos[slot][1]-y;
         new bool:known=RoadCacheKnown(p,slot);
         RoadRegion(slot,region,sizeof region);
-        format(text,sizeof text,"%s №%02d",known?RoadCacheNames[floatround(WorldLocation[slot][3])]:"Необследованная точка",slot+1);
+        if(!known || !RegionSiteName(slot,text,sizeof text))
+            format(text,sizeof text,"%s №%02d",known?RoadCacheNames[floatround(WorldLocation[slot][3])]:"Необследованная точка",slot+1);
         format(details,sizeof details,"%s · %.0f м · %s",region,floatsqroot(dx*dx+dy*dy),known?"на разведкарте":"ориентир");
         format(action,sizeof action,"road:cache:%d",slot);
         TerminalCard(p,row,text,details,action);
     }
 }
 stock bool:TabletAction(p,const action[]) {
+    if(!strcmp(action,"interface-preview")) {SetInterfaceMode(p,true);return true;}
+    if(!strfind(action,"hud-position:")) {
+        TerminalClose(p);
+        if(HudSetPosition(p,strval(action[13]))) HudNotice(p,"Положение индикаторов сохранено.");
+        return true;
+    }
     if(!strfind(action,"road:cache:")) {
         new slot=strval(action[11]);
         if(slot>=0 && slot<sizeof WorldLocation && RoadCacheActive[slot] && GetPlayerVirtualWorld(p)==0) {
             TerminalClose(p);
-            SetPlayerCheckpoint(p,RoadCachePos[slot][0],RoadCachePos[slot][1],RoadCachePos[slot][2],5.0);
+            new title[105];
+            if(!RoadCacheKnown(p,slot) || !RegionSiteName(slot,title,sizeof title)) format(title,sizeof title,"Придорожная точка №%02d",slot+1);
+            FieldWaypoint(p,RoadCachePos[slot][0],RoadCachePos[slot][1],RoadCachePos[slot][2],5.0,title);
             HudNotice(p,"Придорожная точка отмечена.");
         }
         return true;
@@ -204,7 +214,7 @@ stock bool:TabletAction(p,const action[]) {
         new h=strval(action[10]);
         if(h>=0 && h<3) {
             TerminalClose(p);
-            SetPlayerCheckpoint(p,LWHordePos[h][0],LWHordePos[h][1],LWHordePos[h][2],10.0);
+            FieldWaypoint(p,LWHordePos[h][0],LWHordePos[h][1],LWHordePos[h][2],10.0);
             HudNotice(p,"Последняя позиция орды отмечена");
         }
         return true;
@@ -217,7 +227,7 @@ stock bool:TabletAction(p,const action[]) {
                 new Float:x,Float:y,Float:z;
                 GetVehiclePos(v,x,y,z);
                 TerminalClose(p);
-                SetPlayerCheckpoint(p,x,y,z,7.0);
+                FieldWaypoint(p,x,y,z,7.0);
                 HudNotice(p,"Твоя машина отмечена на радаре");
                 return true;
             }
@@ -230,7 +240,7 @@ stock bool:TabletAction(p,const action[]) {
         new stable=strval(action[7]);
         for(new i;i<LWEditCount;i++) if(LWEditID[i]==stable && LWEditKind[i]==2) {
             TerminalClose(p);
-            SetPlayerCheckpoint(p,LWEditPos[i][0],LWEditPos[i][1],LWEditPos[i][2]+0.9,5.0);
+            FieldWaypoint(p,LWEditPos[i][0],LWEditPos[i][1],LWEditPos[i][2]+0.9,5.0);
             HudNotice(p,"Убежище отмечено");
             break;
         }

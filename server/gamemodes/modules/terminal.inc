@@ -4,6 +4,8 @@
 #define TERMINAL_LIST 6201
 new PlayerText:TerminalDraw[MAX_PLAYERS][TERMINAL_PARTS];
 new bool:TerminalOpen[MAX_PLAYERS];
+new TerminalDepth[MAX_PLAYERS],TerminalHistory[MAX_PLAYERS][8];
+new bool:TerminalReturning[MAX_PLAYERS];
 new TerminalPage[MAX_PLAYERS],TerminalItem[MAX_PLAYERS],TerminalRows[MAX_PLAYERS];
 new TerminalAction[MAX_PLAYERS][12][80],TerminalPrompt[MAX_PLAYERS][80];
 new TerminalInputKind[MAX_PLAYERS],TerminalPeerAction[MAX_PLAYERS][24];
@@ -14,6 +16,7 @@ new TerminalPeerID[MAX_PLAYERS][12],TerminalPeerGen[MAX_PLAYERS][12];
 #include "tablet.inc"
 #include "field_menu.inc"
 #include "night_menu.inc"
+#include "regional_menu.inc"
 stock bool:IsTerminalOpen(playerid) {return TerminalOpen[playerid];}
 stock TerminalClose(playerid,bool:cursor=true) {
     if(TerminalOpen[playerid]) {
@@ -45,13 +48,14 @@ stock TerminalCard(playerid,row,const title[],const subtitle[],const action[]) {
     }
     if(TerminalPage[playerid]==22) {
         x=159.0+float(row%2)*165.0;
-        y=127.0+float(row/2)*52.0;
+        y=124.0+float(row/2)*40.0;
         width=158.0;
+        height=37.0;
     }
     TerminalDraw[playerid][i]=HudSprite(playerid,x,y,width,height,0x253644FF);
     PlayerTextDrawSetSelectable(playerid,TerminalDraw[playerid][i],true);
     TerminalDraw[playerid][i+1]=HudLabel(playerid,x+9.0,y+7.0,title,0.22);
-    TerminalDraw[playerid][i+2]=HudLabel(playerid,x+9.0,y+28.0,subtitle,0.15);
+    TerminalDraw[playerid][i+2]=HudLabel(playerid,x+9.0,y+(TerminalPage[playerid]==22 ? 20.0:28.0),subtitle,0.15);
     PlayerTextDrawColour(playerid,TerminalDraw[playerid][i+2],0x9CB1BFFF);
     return 1;
 }
@@ -96,7 +100,7 @@ stock TerminalHeader(playerid,const title[]) {
     TerminalDraw[playerid][5]=HudLabel(playerid,indent,366.0,"Esc — закрыть",0.17);
     TerminalDraw[playerid][42]=HudSprite(playerid,context?296.0:418.0,362.0,80.0,23.0,0x35505BFF);
     PlayerTextDrawSetSelectable(playerid,TerminalDraw[playerid][42],true);
-    TerminalDraw[playerid][43]=HudLabel(playerid,context?308.0:430.0,367.0,"Главная",0.23);
+    TerminalDraw[playerid][43]=HudLabel(playerid,context?308.0:430.0,367.0,TerminalDepth[playerid]?"Назад":"Главная",0.23);
     new Float:closeX=context?380.0:508.0;
     TerminalDraw[playerid][44]=HudSprite(playerid,closeX,362.0,80.0,23.0,0x35505BFF);
     PlayerTextDrawSetSelectable(playerid,TerminalDraw[playerid][44],true);
@@ -125,8 +129,9 @@ stock ShowTerminalList(p) {
         TerminalListRow[p][count++]=row;
     }
     if(TerminalPage[p]!=0) {
-        strcat(body,"\nГлавная\tВернуться к разделам планшета",sizeof body);
-        TerminalListRow[p][count++]=-1;
+        if(TerminalDepth[p]) strcat(body,"\nНазад\tВернуться на предыдущий экран",sizeof body);
+        else strcat(body,"\nГлавная\tВернуться к разделам планшета",sizeof body);
+        TerminalListRow[p][count++]=TerminalDepth[p]?-91:-1;
     }
     TerminalListCount[p]=count;
     if(RussianDialog(p,TERMINAL_LIST,DIALOG_STYLE_TABLIST_HEADERS,title,body,"Выбрать","Закрыть")) return 1;
@@ -134,11 +139,20 @@ stock ShowTerminalList(p) {
     RussianChat(p,BAD,"Не удалось открыть планшет. Нажми M ещё раз.");
     return 0;
 }
+stock TerminalBack(p) {
+    if(!TerminalDepth[p]) return TerminalShow(p);
+    new page=TerminalHistory[p][--TerminalDepth[p]];
+    TerminalReturning[p]=true;
+    new shown=TerminalShow(p,page);
+    TerminalReturning[p]=false;
+    return shown;
+}
 stock TerminalListResponse(p,dialogid,response,listitem) {
     if(dialogid!=TERMINAL_LIST) return 0;
     if(!TerminalOpen[p] || RichInterface[p] || !Auth[p] || !Spawned[p] || !Healthy) return 1;
     if(!response || listitem<0 || listitem>=TerminalListCount[p]) return TerminalClose(p);
     new row=TerminalListRow[p][listitem];
+    if(row==-91) return TerminalBack(p);
     if(row<0) {
         InteractionReset(p);
         return TerminalShow(p,-row-1);
@@ -154,6 +168,10 @@ stock TerminalShow(playerid,page=0) {
     EditorCancel(playerid);LWInputKind[playerid]=0;
     TerminalInputKind[playerid]=0;
     if(page==0 || (page>=FIELD_INTRO_PAGE && page<=NIGHT_PAGE)) InteractionReset(playerid);
+    if(page==0 || !TerminalOpen[playerid]) TerminalDepth[playerid]=0;
+    else if(!TerminalReturning[playerid] && TerminalPage[playerid]!=page && TerminalDepth[playerid]<sizeof TerminalHistory[]) {
+        TerminalHistory[playerid][TerminalDepth[playerid]++]=TerminalPage[playerid];
+    }
     TerminalPage[playerid]=page;
     switch(page) {
         case 0: {
@@ -161,7 +179,8 @@ stock TerminalShow(playerid,page=0) {
             new objective[160];TabletObjective(playerid,objective,sizeof objective);
             TerminalCard(playerid,0,"Отметить цель",objective,"track:objective");
             TerminalCard(playerid,1,"Журнал кампании","Прогресс команды","page:30");
-            TerminalCard(playerid,2,"Тактическая карта","Лагеря, вылазки, машины, орды","page:41");
+            format(objective,sizeof objective,"Ближайшее укрытие · %s",CampNames[TabletNearestCamp(playerid)]);
+            TerminalCard(playerid,2,"Тактическая карта",objective,"page:41");
             TerminalCard(playerid,3,"Живой мир","Поселения, редактор, таланты","lwpage:23");
             TerminalCard(playerid,4,"Услуги лагеря","Припасы, медик, склад","page:14");
             TerminalCard(playerid,5,"Изготовление","Инструменты, ключи, рецепты","page:2");
@@ -241,6 +260,7 @@ stock TerminalShow(playerid,page=0) {
             TerminalCard(playerid,7,"Медик","Сменить роль в лагере","/role medic");
             TerminalCard(playerid,8,"Механик","Сменить роль в лагере","/role mechanic");
             TerminalCard(playerid,9,"Разведчик","Сменить роль в лагере","/role scout");
+            TerminalCard(playerid,10,"Метки отряда","Карта, предупреждения и просьба о помощи","page:51");
         }
         case 7: {
             TerminalHeader(playerid,"Строительство в лагере");
@@ -346,10 +366,12 @@ stock TerminalShow(playerid,page=0) {
             TerminalCard(playerid,0,"Багажная полка","Увеличить вместимость","/upgrade rack");TerminalCard(playerid,1,"Радиатор","Улучшить охлаждение","/upgrade radiator");TerminalCard(playerid,2,"Глушитель","Снизить шум мотора","/upgrade muffler");TerminalCard(playerid,3,"Сделать аккумулятор","В мастерской с питанием","/battery craft");TerminalCard(playerid,4,"Зарядить аккумулятор","В мастерской с питанием","/battery charge");TerminalCard(playerid,5,"Установить аккумулятор","Нужен ключ от машины","/battery install");TerminalCard(playerid,6,"Снять аккумулятор","Снять с машины","/battery remove");TerminalCard(playerid,7,"Состояние аккумуляторов","Проверить заряд","/battery");
         }
         case 22:InteractionCards(playerid);
+        case TARGETS_PAGE:InteractionTargets(playerid);
         case FIELD_INTRO_PAGE:FieldIntroCards(playerid);
         case FIELD_BOARD_PAGE:FieldBoardCards(playerid);
         case FIELD_JOB_PAGE:FieldJobCards(playerid);
         case NIGHT_PAGE:NightCards(playerid);
+        case REGION_PAGE, ROUTES_PAGE, INTEL_PAGE, SIGNALS_PAGE, QUICK_PAGE, REGION_HELP_PAGE:RegionalCards(playerid,page);
         case TABLET_MAP_PAGE:TabletMap(playerid);
         case TABLET_ROAD_PAGE:TabletRoadCacheList(playerid);
         case TABLET_PREF_PAGE: {
@@ -358,7 +380,12 @@ stock TerminalShow(playerid,page=0) {
             TerminalCard(playerid,1,"Крупные индикаторы","Крупный текст предупреждений","hud-pref:1");
             TerminalCard(playerid,2,"Постоянные индикаторы","Всегда видны сытость и жажда","hud-pref:2");
             TerminalCard(playerid,4,"Справочник выжившего","Управление, вылазки, машины","/help");
+            TerminalCard(playerid,5,"Быстрые действия","Вода, бинт и фонарь","page:52");
+            TerminalCard(playerid,6,"Индикаторы справа внизу","Настройка положения","hud-position:0");
+            TerminalCard(playerid,7,"Индикаторы справа по центру","Настройка положения","hud-position:1");
+            TerminalCard(playerid,8,"Индикаторы слева по центру","Настройка положения","hud-position:2");
             if(RichInterface[playerid]) TerminalCard(playerid,3,"Меню списком","Переключить на окна SA-MP","interface-list");
+            else TerminalCard(playerid,9,"Проверить графический HUD","Кириллица через клиентский модуль · /uimenu вернёт список","interface-preview");
         }
         default:if(page>=23 && page<=40) LivingMenuCards(playerid,page);else return TerminalShow(playerid,0);
     }
@@ -402,7 +429,8 @@ stock TerminalDispatch(playerid,const action[]) {
         TerminalClose(playerid);
         return MarkNearestRoadCar(playerid);
     }
-    if(NightMenuAction(playerid,action) || FieldMenuAction(playerid,action) || TabletAction(playerid,action) || LivingMenuAction(playerid,action)) return 1;
+    if(InteractionTargetAction(playerid,action) || RegionalAction(playerid,action) || NightMenuAction(playerid,action) || FieldMenuAction(playerid,action) ||
+       TabletAction(playerid,action) || LivingMenuAction(playerid,action)) return 1;
     if(!strfind(action,"page:")) return TerminalShow(playerid,strval(action[5]));
     if(!strfind(action,"item:")) {TerminalItem[playerid]=strval(action[5]);return TerminalShow(playerid,10);}
     if(!strfind(action,"garage:")) {TerminalItem[playerid]=strval(action[7]);return TerminalShow(playerid,11);}
@@ -415,7 +443,7 @@ stock TerminalDispatch(playerid,const action[]) {
     }
     if(!strfind(action,"site:")) {
         new s=strval(action[5]);TerminalClose(playerid);if(s<0 || s>=10) return 0;
-        SetPlayerCheckpoint(playerid,Sites[s][0],Sites[s][1],Sites[s][2],5.0);HudNotice(playerid,"Вылазка отмечена на радаре");return 1;
+        FieldWaypoint(playerid,Sites[s][0],Sites[s][1],Sites[s][2],5.0);HudNotice(playerid,"Вылазка отмечена на радаре");return 1;
     }
     if(!strfind(action,"quantity:")) {
         format(TerminalPrompt[playerid],80,"/%s %s",action[9],ItemNames[TerminalItem[playerid]]);
@@ -453,7 +481,7 @@ stock TerminalResponse(playerid,dialogid,response,const inputtext[]) {
 }
 public OnPlayerClickPlayerTextDraw(playerid,PlayerText:playertextid) {
     if(!TerminalOpen[playerid] || !RichInterface[playerid]) return 1;
-    if(playertextid==TerminalDraw[playerid][42]) return TerminalShow(playerid);
+    if(playertextid==TerminalDraw[playerid][42]) return TerminalBack(playerid);
     if(playertextid==TerminalDraw[playerid][44]) return TerminalClose(playerid);
     new const pages[]={1,TABLET_MAP_PAGE,6,3,30};
     if(TerminalPage[playerid]!=22) for(new i;i<sizeof pages;i++) if(playertextid==TerminalDraw[playerid][45+2*i]) {InteractionReset(playerid);return TerminalShow(playerid,pages[i]);}

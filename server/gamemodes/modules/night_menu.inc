@@ -20,10 +20,12 @@ stock NightCards(p) {
         case NIGHT_HAND: {
             TerminalCard(p,1,"Отметить Энджел-Пайн","Через южный шлюз · разгрузка внутри лагеря","nc:camp");
             if(NightCarrier==Account[p]) TerminalCard(p,2,"Положить ящик на землю","Снаружи, пешком. У машины нажми Alt для погрузки","nc:drop");
+            TerminalCard(p,3,"Дороги и обходы из доков","Два автомобильных маршрута и пеший переход","region:pick:1");
         }
         case NIGHT_TRUNK: {
             TerminalCard(p,1,"Отметить машину с грузом","У остановленной машины нажми Alt → Выгрузить ящик","nc:car");
             TerminalCard(p,2,"Отметить Энджел-Пайн","Через южный шлюз · разгрузка внутри лагеря","nc:camp");
+            TerminalCard(p,3,"Дороги и обходы из доков","Проверь проезды и скопления заражённых","region:pick:1");
         }
         case NIGHT_GROUND: TerminalCard(p,1,"Отметить ящик","Подойди и нажми Alt → Поднять ящик","nc:ground");
     }
@@ -59,7 +61,7 @@ stock bool:NightMenuAction(p,const action[]) {
         if(NightStart(p)) {TerminalShow(p,NIGHT_PAGE);return true;}
     } else if(!strcmp(action,"nc:camp")) {
         if(PlayerCamp(p)!=NIGHT_CAMP) MarkCampEntrance(p,NIGHT_CAMP);
-        else SetPlayerCheckpoint(p,CampPos[NIGHT_CAMP][0]+10.0,CampPos[NIGHT_CAMP][1]+5.0,CampPos[NIGHT_CAMP][2],5.0);
+        else FieldWaypoint(p,CampPos[NIGHT_CAMP][0]+10.0,CampPos[NIGHT_CAMP][1]+5.0,CampPos[NIGHT_CAMP][2],5.0);
         return true;
     } else if(!strcmp(action,"nc:drop")) {
         done=World[p]==0 && Inside[p]==0 && !DownUntil[p] && GetPlayerState(p)==PLAYER_STATE_ONFOOT && NightGroundFromPlayer(p,true);
@@ -72,7 +74,7 @@ stock bool:NightMenuAction(p,const action[]) {
             } else if(!strcmp(action,"nc:front")) done=NightPoint(NIGHT_FRONT,x,y,z);
             else if(!strcmp(action,"nc:side")) done=NightPoint(NIGHT_SIDE,x,y,z);
             else if(!strcmp(action,"nc:ground") && NightPhase==NIGHT_GROUND) done=NightPoint(NIGHT_PICKUP,x,y,z);
-            if(done) {SetPlayerCheckpoint(p,x,y,z,4.0);HudNotice(p,"Точка конвоя отмечена.");return true;}
+            if(done) {FieldWaypoint(p,x,y,z,4.0);HudNotice(p,"Точка конвоя отмечена.");return true;}
         }
     }
     if(done) HudNotice(p,"Действие сохранено. Открой «Ночной конвой», чтобы проверить груз.");

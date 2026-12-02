@@ -81,7 +81,7 @@ stock bool:FieldMenuAction(p,const action[]) {
         new site=strval(action[9]);
         if(FieldIntroStart(p,site)) {
             TerminalClose(p);
-            SetPlayerCheckpoint(p,RoadCachePos[site][0],RoadCachePos[site][1],RoadCachePos[site][2],5.0);
+            FieldWaypoint(p,RoadCachePos[site][0],RoadCachePos[site][1],RoadCachePos[site][2],5.0);
             HudNotice(p,"Точка отмечена. Обыщи ящик через Alt и вернись в лагерь.");
         } else {TerminalClose(p);HudNotice(p,"Начни вылазку из любого основного лагеря.");}
         return true;
@@ -92,7 +92,7 @@ stock bool:FieldMenuAction(p,const action[]) {
         TerminalClose(p);
         if(!strcmp(action,"fi:return") && stage==2) MarkCampEntrance(p,TabletNearestCamp(p));
         else if(!strcmp(action,"fi:route") && stage==1 && site>=0 && site<sizeof WorldLocation && RoadCacheActive[site]) {
-            SetPlayerCheckpoint(p,RoadCachePos[site][0],RoadCachePos[site][1],RoadCachePos[site][2],5.0);
+            FieldWaypoint(p,RoadCachePos[site][0],RoadCachePos[site][1],RoadCachePos[site][2],5.0);
             HudNotice(p,"Цель: обыскать отмеченный ящик.");
         } else if(!strcmp(action,"fi:finish")) {
             if(FieldIntroFinish(p)) HudNotice(p,"Вылазка завершена. Ты получил отмычку и бинт.");
@@ -115,7 +115,7 @@ stock bool:FieldMenuAction(p,const action[]) {
             else {
                 new next=FieldJobWaypoint(job,cycle,camp,site,progress);
                 if(next>=0) {
-                    SetPlayerCheckpoint(p,RoadCachePos[next][0],RoadCachePos[next][1],RoadCachePos[next][2],5.0);
+                    FieldWaypoint(p,RoadCachePos[next][0],RoadCachePos[next][1],RoadCachePos[next][2],5.0);
                     HudNotice(p,"Место задания отмечено.");
                 }
             }

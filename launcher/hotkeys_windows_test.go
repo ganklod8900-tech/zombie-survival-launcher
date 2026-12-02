@@ -44,6 +44,14 @@ func TestWindowsActualKeyBridgePolicy(t *testing.T) {
 	if call(1, 18, 0, 1, 0, 0, 200) != 0 || call(2, 18, 0, 1, 0, 0, 300) != 2 {
 		t.Fatal("Alt tap")
 	}
+	for i := uintptr(0); i < 3; i++ {
+		reset.Call()
+		call(1, 18, 0, 1, 0, 0, 301)
+		if call(1, '1'+i, 0, 1, 0, 0, 302) != 3+i || call(1, '1'+i, 1, 1, 0, 0, 303) != 0 ||
+			call(2, 18, 0, 1, 0, 0, 304) != 0 {
+			t.Fatal("Alt shortcut repeats or also opens the interaction menu")
+		}
+	}
 	reset.Call()
 	call(1, 18, 0, 1, 0, 0, 310)
 	call(1, 87, 1, 1, 0, 0, 320)
@@ -96,5 +104,13 @@ func TestWindowsActualKeyBridgePolicy(t *testing.T) {
 	ok, _, _ := decode.Call()
 	if ok != 1 {
 		t.Fatal("the actual game module does not decode Cyrillic text")
+	}
+	font, err := dll.FindProc("ZS_TestCyrillicFont@0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ok, _, _ = font.Call()
+	if ok != 1 {
+		t.Fatal("Windows HUD font is missing Cyrillic glyphs")
 	}
 }

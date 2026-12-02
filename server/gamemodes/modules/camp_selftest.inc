@@ -1,3 +1,47 @@
+stock RegionalSelfTest(p) {
+    new usable,points;
+    for(new i;i<sizeof FieldRouteSites;i++) {
+        new count;
+        for(new a;a<sizeof FieldRouteSites[];a++) {
+            new s=FieldRouteSites[i][a];
+            if(s<0) break;
+            if(FieldRouteFoot[i]?FieldPointValid[s]:FieldRoadValid[s]) count++;
+        }
+        if(count>=3) usable++;
+        points+=count;
+    }
+    printf("REGIONAL MAP: %d routes, %d usable route points",usable,points);
+    Test(usable==sizeof FieldRouteSites,"each regional route has at least three ground-validated nodes");
+    Test(TerminalShow(p,REGION_PAGE) && TerminalChoose(p,REGION_SF) && TerminalPage[p]==ROUTES_PAGE &&
+        TerminalChoose(p,0) && FieldRoute[p]==3 && IsPlayerCheckpointActive(p),"native map selects a port route and places its first checkpoint");
+    new step=FieldRouteStep[p];
+    NPC_SetPos(p,FieldWaypointPos[p][0],FieldWaypointPos[p][1],FieldWaypointPos[p][2]);
+    if(FieldRouteStep[p]==step) FieldAdvance(p);
+    Test(FieldRouteStep[p]>step && FieldWaypointActive[p],"arriving in a regional checkpoint advances the route");
+    Test(FieldSaveSignal(p,1) && !FieldSaveSignal(p,2) && FieldSelectSignal(p,Account[p],1,gettime()) &&
+        FieldRoute[p]==0,"a rate-limited team mark becomes the new active waypoint");
+    Test(!FieldSelectSignal(p,Account[p],1,gettime()-900),"an old team mark cannot redirect a route");
+    FieldWaypointClear(p);
+    new site=Scalar("SELECT min(id) FROM roadside_caches;");
+    PX[p]=RoadCachePos[site][0];PY[p]=RoadCachePos[site][1];PZ[p]=RoadCachePos[site][2];
+    NPC_SetPos(p,PX[p],PY[p],PZ[p]);
+    Test(FieldObserve(p)!=0 && Scalar("SELECT count(*) FROM field_observations;")>0,
+        "approaching a cache records durable reconnaissance");
+    Test(HudSetPosition(p,2) && HudLoadPreference(p) && HudPosition[p]==2,"HUD position reloads independently from display mode");
+    Test(HudSetPosition(p,0),"default HUD position can be restored");
+    Test(FieldToggleLight(p) && IsPlayerAttachedObjectSlotUsed(p,FIELD_FLASH_SLOT) &&
+        FieldToggleLight(p) && !IsPlayerAttachedObjectSlotUsed(p,FIELD_FLASH_SLOT),"flashlight uses an actual attached object and turns off");
+    new incident=-1;
+    for(new region;region<FIELD_REGIONS;region++) if(FieldIncidentKind(region)!=1 && FieldIncidentSite(region)>=0) {
+        incident=FieldIncidentSite(region);break;
+    }
+    new now=gettime();
+    if(now%1800<1795) {
+        Test(incident>=0 && BagSize(p)<19 && BeginPlayer(p) && FieldIncidentBonus(p,incident,1)==1 &&
+            FieldIncidentBonus(p,incident,1)==0 && CommitPlayer(p,"regional_incident_fixture"),
+            "regional incident reward is transactional and available only once in a cycle");
+    }
+}
 stock CampSelfTest() {
     new actors,objects;
     for(new c;c<CAMP_COUNT;c++) {
@@ -20,7 +64,7 @@ stock CampSelfTest() {
             }
         }
     }
-    Test(actors==12 && objects==84,"all three camp scenes load exactly once");
+    Test(actors==12 && objects==96,"all three camp scenes load exactly once");
     Test(CampAt(0.0,0.0,20.0)<0 && CampAt(CampPos[0][0],CampPos[0][1],CampPos[0][2]+20.0)<0,"camp protection has spatial and height limits");
     new bool:spawnSafe=true;
     for(new c;c<CAMP_COUNT;c++) for(new attempt;attempt<100;attempt++) {
@@ -229,6 +273,7 @@ stock CampSelfTest() {
     TickWasteland(p,true);new sceneCount=WasteCount[p];Test(sceneCount>0 && sceneCount<=WASTE_OBJECTS,"wasteland streams a bounded scene on actual player-object natives");
     TickWasteland(p);Test(WasteCount[p]==sceneCount,"unchanged world cell does not duplicate objects");ClearWasteland(p);Test(WasteCount[p]==0,"world stream-out cleans its owned objects");
     InteractionSelfTest(p);
+    RegionalSelfTest(p);
     new PlayerText:old=SurvivalHUD[p][0];
     HudDestroy(p);
     Test(!IsValidPlayerTextDraw(p,old),"HUD resources are destroyed on disconnect");

@@ -288,7 +288,7 @@ stock LivingMenuAction(p,const action[]) {
         new site=LWChoice[p];
         if(site>=0&&site<4){
             TerminalClose(p);
-            SetPlayerCheckpoint(p,LWRaidEntry[site][0],LWRaidEntry[site][1],LWRaidEntry[site][2],4.0);
+            FieldWaypoint(p,LWRaidEntry[site][0],LWRaidEntry[site][1],LWRaidEntry[site][2],4.0);
         }
         return 1;
     }
@@ -325,15 +325,15 @@ stock LivingMenuAction(p,const action[]) {
     if(!strcmp(action,"lwconvoyroute")){
         new route=Scalar("SELECT route FROM lws_convoy WHERE id=1;");
         TerminalClose(p);
-        if(LWConvoyVehicle==INVALID_VEHICLE_ID)SetPlayerCheckpoint(p,1370.0,-1640.0,13.5,8.0);
-        else if(route<3)SetPlayerCheckpoint(p,LWConvoyRoute[route][0],LWConvoyRoute[route][1],LWConvoyRoute[route][2],12.0);
+        if(LWConvoyVehicle==INVALID_VEHICLE_ID)FieldWaypoint(p,1370.0,-1640.0,13.5,8.0);
+        else if(route<3)FieldWaypoint(p,LWConvoyRoute[route][0],LWConvoyRoute[route][1],LWConvoyRoute[route][2],12.0);
         return 1;
     }
     if(!strfind(action,"lwhorde:")){
         new h=strval(action[8]);
         if(h>=0&&h<3){
             TerminalClose(p);
-            SetPlayerCheckpoint(p,LWHordePos[h][0],LWHordePos[h][1],LWHordePos[h][2],20.0);
+            FieldWaypoint(p,LWHordePos[h][0],LWHordePos[h][1],LWHordePos[h][2],20.0);
         }
         return 1;
     }

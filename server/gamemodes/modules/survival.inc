@@ -83,7 +83,10 @@ public Tick() {
         if(Infection[p]>0.0) { Infection[p]+=100.0/900.0; if(Infection[p]>100.0) Infection[p]=100.0; if(Infection[p]>=100.0) Hurt(p,2.0); }
         if(Bleeding[p] && Seconds%5==0) Hurt(p,1.0);
         HudUpdate(p);
-        if(Seconds%3==0) {TickWasteland(p);FieldDiscoverNearby(p);}
+        if(Seconds%3==0) {
+            TickWasteland(p);FieldDiscoverNearby(p);FieldObserve(p);FieldRouteCheck(p);FieldLocalWeather(p);
+            if(!RichInterface[p] && !IsPlayerNPC(p) && !IsTerminalOpen(p)) InteractionHint(p);
+        }
         if(Search[p]>=0) {
             new site=Search[p];
             if(GetPlayerState(p)!=PLAYER_STATE_ONFOOT || GetPlayerInterior(p)!=0 || GetPlayerVirtualWorld(p)!=0 || !IsPlayerInRangeOfPoint(p,6.0,Sites[site][0],Sites[site][1],Sites[site][2])) { Search[p]=-1; continue; }

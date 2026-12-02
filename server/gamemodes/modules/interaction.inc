@@ -1,6 +1,62 @@
 // Context menus only: Alt never spends resources by itself.
+new ContextKind[MAX_PLAYERS],ContextID[MAX_PLAYERS],ContextStamp[MAX_PLAYERS];
+new LastNearbyKind[MAX_PLAYERS],LastNearbyID[MAX_PLAYERS],NearbyNoticeAt[MAX_PLAYERS];
+
+stock bool:InteractionChosen(p,kind,id,stamp) {
+    if(!Auth[p] || !Spawned[p] || DownUntil[p] || World[p]!=0 || Inside[p]!=0 ||
+        GetPlayerVirtualWorld(p)!=0 || GetPlayerInterior(p)!=0 ||
+        (GetPlayerState(p)!=PLAYER_STATE_ONFOOT && !IsPlayerNPC(p))) return false;
+    new Float:x,Float:y,Float:z;
+    switch(kind) {
+        case 1:return id>=0 && id<MAX_PLAYERS && Generation[id]==stamp && DownUntil[id]>gettime() && TeamNear(p,id);
+        case 3:return id>0 && id<MAX_VEHICLES && VehicleID[id]==stamp && !VDead[id] && IsValidVehicle(id) &&
+            GetVehicleVirtualWorld(id)==0 && GetVehiclePos(id,x,y,z) && IsPlayerInRangeOfPoint(p,4.0,x,y,z);
+        case 12:return id>=0 && id<sizeof WorldLocation && RoadCacheActive[id] &&
+            IsPlayerInRangeOfPoint(p,3.5,RoadCachePos[id][0],RoadCachePos[id][1],RoadCachePos[id][2]);
+    }
+    return false;
+}
+stock InteractionAlternatives(p,bool:show) {
+    new row,action[80],name[MAX_PLAYER_NAME],oldKind=InteractionKind[p],oldID=InteractionID[p];
+    for(new peer;peer<MAX_PLAYERS && row<8;peer++) if(peer!=p && (oldKind!=1 || oldID!=peer) && InteractionChosen(p,1,peer,Generation[peer])) {
+        if(!show) return 1;
+        GetPlayerName(peer,name,sizeof name);
+        format(action,sizeof action,"near-select:1:%d:%d",peer,Generation[peer]);
+        TerminalCard(p,row++,name,"Раненый напарник",action);
+    }
+    new v=NearestVehicle(p);
+    if(v!=INVALID_VEHICLE_ID && (oldKind!=3 || oldID!=v) && InteractionChosen(p,3,v,VehicleID[v])) {
+        if(!show) return 1;
+        format(action,sizeof action,"near-select:3:%d:%d",v,VehicleID[v]);
+        TerminalCard(p,row++,"Машина","Замок, зажигание и багажник",action);
+    }
+    for(new i;i<sizeof WorldLocation && row<11;i++) if((oldKind!=12 || oldID!=i) && InteractionChosen(p,12,i,0)) {
+        if(!show) return 1;
+        format(action,sizeof action,"near-select:12:%d:0",i);
+        TerminalCard(p,row++,"Ящик припасов","Общий запас для всех игроков",action);
+    }
+    return row;
+}
+stock InteractionTargets(p) {
+    TerminalHeader(p,"Цели рядом");
+    if(!InteractionAlternatives(p,true)) TerminalCard(p,0,"Проверить место снова","Цели могли отойти или переместиться","near-default");
+    return 1;
+}
+stock bool:InteractionTargetAction(p,const action[]) {
+    if(!strcmp(action,"near-default")) {InteractionOpen(p);return true;}
+    if(strfind(action,"near-select:")!=0) return false;
+    new i=strfind(action,":",false,12),j=i<0?-1:strfind(action,":",false,i+1);
+    if(j<0 || TerminalPage[p]!=TARGETS_PAGE) return true;
+    new kind=strval(action[12]),id=strval(action[i+1]),stamp=strval(action[j+1]);
+    if(!InteractionChosen(p,kind,id,stamp)) {TerminalClose(p);HudNotice(p,"Цель больше не рядом.");return true;}
+    ContextKind[p]=kind;ContextID[p]=id;ContextStamp[p]=stamp;
+    InteractionKind[p]=kind;InteractionID[p]=id;InteractionStamp[p]=stamp;
+    TerminalShow(p,22);
+    return true;
+}
+
 stock InteractionReset(playerid) {
-    InteractionKind[playerid]=0;
+    InteractionKind[playerid]=0;ContextKind[playerid]=0;
     InteractionID[playerid]=-1;
     InteractionStamp[playerid]=0;
 }
@@ -119,6 +175,7 @@ stock bool:InteractionPick(playerid,&kind,&id,&stamp) {
     return kind!=0;
 }
 stock bool:InteractionValid(playerid) {
+    if(ContextKind[playerid]) return InteractionKind[playerid]==ContextKind[playerid] && InteractionID[playerid]==ContextID[playerid] && InteractionStamp[playerid]==ContextStamp[playerid] && InteractionChosen(playerid,ContextKind[playerid],ContextID[playerid],ContextStamp[playerid]);
     new kind,id,stamp;
     return InteractionKind[playerid]!=0 && InteractionPick(playerid,kind,id,stamp) && kind==InteractionKind[playerid] && id==InteractionID[playerid] && stamp==InteractionStamp[playerid];
 }
@@ -126,6 +183,7 @@ stock InteractionHint(playerid) {
     if(!HUDReady[playerid]) return 0;
     new kind,id,stamp,text[320];
     if(!InteractionPick(playerid,kind,id,stamp)) {
+        LastNearbyKind[playerid]=0;
         PlayerTextDrawHide(playerid,SurvivalHUD[playerid][17]);
         return 0;
     }
@@ -152,7 +210,16 @@ stock InteractionHint(playerid) {
         }
         case 8:format(text,sizeof text,"Рядом: %s",id%3==0 ? "Водосборник":id%3==1 ? "Огород лагеря":"Верстак");
     }
-    HudSetText(playerid,SurvivalHUD[playerid][17],text);
+    if(!RichInterface[playerid]) {
+        if(!IsPlayerNPC(playerid) && (LastNearbyKind[playerid]!=kind || LastNearbyID[playerid]!=id) && NearbyNoticeAt[playerid]<=gettime()) {
+            new line[350];format(line,sizeof line,"Alt · %s",text);
+            RussianChat(playerid,COLOR,line);
+            LastNearbyKind[playerid]=kind;LastNearbyID[playerid]=id;NearbyNoticeAt[playerid]=gettime()+12;
+        }
+        return 1;
+    }
+    new label[350];format(label,sizeof label,"Alt · %s",text);
+    HudSetText(playerid,SurvivalHUD[playerid][17],label);
     PlayerTextDrawShow(playerid,SurvivalHUD[playerid][17]);
     return 1;
 }
@@ -161,6 +228,7 @@ stock InteractionOpen(playerid) {
         ShowWorkshop(playerid);
         return 1;
     }
+    ContextKind[playerid]=0;
     new kind,id,stamp;
     if(!InteractionPick(playerid,kind,id,stamp)) {
         HudNotice(playerid,"Рядом нет доступных действий");
@@ -285,5 +353,7 @@ stock InteractionCards(playerid) {
             }
         }
     }
+    if(TerminalRows[playerid]<10 && InteractionAlternatives(playerid,false))
+        TerminalCard(playerid,TerminalRows[playerid],"Другая цель рядом","Выбрать машину, напарника или ящик","page:53");
     return 1;
 }

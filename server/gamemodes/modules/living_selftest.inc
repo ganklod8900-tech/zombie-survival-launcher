@@ -25,7 +25,8 @@ stock NightTransportTest(p,peer) {
         PY[peer]==992.0,"main route enters the loading hall ahead of the locked partition");
     NPC_SetPos(p,1000.0,1012.0,300.9);
     NPC_SetPos(peer,1000.0,1012.0,300.9);
-    new crew[8],name[24],bool:crewReady=true;
+    new crew[8],name[24],bool:crewReady=true,scenes;
+    new const sceneSites[]={2,48,57,60,65};
     for(new i;i<sizeof crew;i++) {
         format(name,sizeof name,"ZS_ConvoyCrew_%d",i);
         crew[i]=NPC_Create(name);
@@ -33,9 +34,13 @@ stock NightTransportTest(p,peer) {
         NPC_Spawn(crew[i]);
         format(name,sizeof name,"__convoy_%d",i);
         TestCharacter(crew[i],name);Spawned[crew[i]]=true;
+        new site=sceneSites[i%sizeof sceneSites];
+        NPC_SetPos(crew[i],WorldLocation[site][0],WorldLocation[site][1],13.5);
+        if(TickWasteland(crew[i],true) && WasteCount[crew[i]]>0 && WasteCount[crew[i]]<=WASTE_OBJECTS) scenes++;
         if(!RaidEnter(crew[i],NIGHT_DOCK,false,true)) crewReady=false;
         NPC_SetPos(crew[i],1000.0,1012.0,300.9);
     }
+    Test(scenes==sizeof crew,"simultaneous clients in five regions receive independently bounded scenery");
     Test(crewReady && NightAlt(p,target) && target==NIGHT_PICKUP && InteractionOpen(p) &&
         TerminalChoose(p,0) && NightPhase==NIGHT_HAND && !NightRoomShown[p],"native Alt action picks up the crate for a ten-account crew");
     new duplicates=_:NightTake(peer,false);

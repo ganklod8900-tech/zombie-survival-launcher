@@ -7,12 +7,24 @@ stock InfectedNear(Float:x,Float:y,Float:z,Float:radius,skip=-1) {
     }
     return count;
 }
+stock bool:InfectedSpawnVisible(Float:x,Float:y,Float:z) {
+    for(new p;p<MAX_PLAYERS;p++) if(Auth[p] && Spawned[p] && !DownUntil[p] && World[p]==0 && Inside[p]==0 &&
+        IsPlayerInRangeOfPoint(p,108.0,x,y,z)) {
+        new Float:px,Float:py,Float:pz,Float:yaw;
+        GetPlayerPos(p,px,py,pz);GetPlayerFacingAngle(p,yaw);
+        if(IsPlayerInRangeOfPoint(p,35.0,x,y,z) ||
+            (InfectedCone(yaw,x-px,y-py,108.0) && InfectedGroundView(px,py,pz,x,y,z))) return true;
+    }
+    return false;
+}
 stock bool:InfectedSpawnPoint(Float:x,Float:y,Float:z,&Float:sx,&Float:sy,&Float:sz) {
     for(new attempt;attempt<16;attempt++) {
-        new Float:angle=float(random(360)),Float:distance=46.0+float(random(37));
+        new Float:angle=float(random(360)),Float:distance=68.0+float(random(41));
         sx=x+floatsin(angle,degrees)*distance;
         sy=y+floatcos(angle,degrees)*distance;
-        if(sx>-2950.0 && sx<2950.0 && sy>-2950.0 && sy<2950.0 && TerrainWalkable(sx,sy,sz) && floatabs(sz+0.9-z)<12.0 && CampPerimeter(sx,sy)<0 && WorldRefugeAt(sx,sy,sz+0.9,75.0)<0) return true;
+        if(sx>-2950.0 && sx<2950.0 && sy>-2950.0 && sy<2950.0 && TerrainWalkable(sx,sy,sz) &&
+            floatabs(sz+0.9-z)<9.0 && CampPerimeter(sx,sy)<0 && WorldRefugeAt(sx,sy,sz+0.9,75.0)<0 &&
+            !InfectedSpawnVisible(sx,sy,sz+0.9)) return true;
     }
     return false;
 }
@@ -35,7 +47,7 @@ stock TickHordes() {
             for(new s;s<10;s++) if(SiteRisk[s]==3 && Difficulty>0 && IsPlayerInRangeOfPoint(target,100.0,Sites[s][0],Sites[s][1],Sites[s][2])) burst=3;
             if(EventKind>=0 && EventEnd>gettime() && !EventClaim && IsPlayerInRangeOfPoint(target,100.0,Sites[EventSite][0],Sites[EventSite][1],Sites[EventSite][2])) burst=3;
             new localLimit=Difficulty==0 ? 4:Difficulty==2 ? 8:6;
-            if(WorldZoneAt(x,y,z)>=0) {burst=3;localLimit+=2;}
+            if(WorldZoneAt(x,y,z)>=0 || FieldIncidentNear(x,y,z)) {burst=3;localLimit+=2;}
             new nearby=InfectedNear(x,y,z,110.0);
             for(new i;i<ZCOUNT && burst>0 && alive<ZombieLimit && nearby<localLimit;i++) if(!NPC_IsValid(Zombie[i])) {
                 new Float:sx,Float:sy,Float:sz;
@@ -95,11 +107,14 @@ stock TickHordes() {
             ZMemoryUntil[i]=now+6;
         }
         if(ZKind[i]==1) {
+            new previousWindup=ZScreamWindup[i];
             ScreamInfected(i,target,x,y,z);
             if(ZScreamWindup[i]>now) {
                 NPC_StopMove(n);
+                if(!previousWindup) NPC_ApplyAnimation(n,"ON_LOOKERS","shout_01",3.0,false,false,false,false,1900);
                 continue;
             }
+            if(previousWindup) NPC_ClearAnimations(n);
         }
         new blocked=-1;
         for(new s;s<STRUCTURES;s++) if(StructureDB[s] && StructureHP[s]>0.0 && floatsqroot((x-StructurePos[s][0])*(x-StructurePos[s][0])+(y-StructurePos[s][1])*(y-StructurePos[s][1])+(z-StructurePos[s][2])*(z-StructurePos[s][2]))<3.0) {

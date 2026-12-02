@@ -4,17 +4,14 @@ new bool:RoadCacheActive[sizeof WorldLocation];
 new Float:RoadCachePos[sizeof WorldLocation][3];
 
 stock RoadRegion(site,name[],size) {
-    new Float:x=WorldLocation[site][0],Float:y=WorldLocation[site][1];
-    if(x<-1500.0 && y>-1250.0 && y<1250.0) format(name,size,"Сан-Фиерро");
-    else if(x>1100.0 && y>690.0) format(name,size,"Лас-Вентурас");
-    else if(x>320.0 && y< -650.0) format(name,size,"Лос-Сантос");
-    else if(y>1300.0) format(name,size,"Пустыня и север");
-    else format(name,size,"Округа");
+    return format(name,size,"%s",RegionNames[RegionAt(WorldLocation[site][0],WorldLocation[site][1])]);
 }
 stock RoadCacheLoot(site) {
     new const loot[][5]={
         {1,6,10,9,0},{10,2,1,0,2},{6,7,8,6,4},{0,1,5,0,4},{7,6,4,10,8}
     };
+    new const regional[][4]={{2,10,9,1},{7,8,6,4},{2,7,3,10},{4,4,7,1},{0,1,5,9}};
+    if(!random(3)) return regional[RegionAt(WorldLocation[site][0],WorldLocation[site][1])][random(4)];
     return loot[floatround(WorldLocation[site][3])][random(5)];
 }
 stock RoadCacheDelay(site) {
@@ -37,7 +34,9 @@ stock bool:LoadRoadCaches() {
         RoadCacheActive[i]=true;
         RoadCachePos[i][0]=x;RoadCachePos[i][1]=y;RoadCachePos[i][2]=z+0.7;
         CreateObject(964,x,y,z+0.12,0.0,0.0,a,185.0);
-        new label[125];format(label,sizeof label,"%s\nПрипасы · Alt",RoadCacheNames[floatround(WorldLocation[i][3])]);
+        new label[150],name[105];
+        if(!RegionSiteName(i,name,sizeof name)) format(name,sizeof name,"%s",RoadCacheNames[floatround(WorldLocation[i][3])]);
+        format(label,sizeof label,"%s\nПрипасы · Alt",name);
         RussianLabel(label,0xD3BD92FF,x,y,z+1.2,33.0,0);
     }
     return true;
@@ -50,9 +49,11 @@ stock bool:TakeRoadCache(p,i) {
     format(q,sizeof q,"UPDATE roadside_caches SET ready=%d WHERE id=%d AND ready<=%d;",now+360,i,now);
     if(!SQL(q) || Scalar("SELECT changes();")!=1) return Rollback();
     new item=RoadCacheLoot(i);
-    if(!Grant(p,item,1) || !StageXP(p,0,3) || !FieldStageCache(p,i) || !CommitPlayer(p,"roadside_search")) return Rollback();
+    if(!Grant(p,item,1)) return Rollback();
+    new bonus=FieldIncidentBonus(p,i,item);
+    if(bonus<0 || !StageXP(p,0,3) || !FieldStageCache(p,i) || !CommitPlayer(p,"roadside_search")) return Rollback();
     AcceptXP(p,0,3);
-    new text[120];format(text,sizeof text,"В ящике найдено: %s.",ItemLabels[item]);
+    new text[120];format(text,sizeof text,bonus?"В ящике найдено: %s и припасы с места события.":"В ящике найдено: %s.",ItemLabels[item]);
     HudNotice(p,text);
     return true;
 }

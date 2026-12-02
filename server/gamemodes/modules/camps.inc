@@ -75,6 +75,10 @@ stock LoadCamps() {
         AddCampObject(c,1459,8.0,-13.0,0.5);
         AddCampObject(c,1459,-8.0,14.0,0.5);
         AddCampObject(c,1459,8.0,14.0,0.5);
+        AddCampObject(c,1238,19.0,-12.0,0.5);
+        AddCampObject(c,1238,19.0,-3.0,0.5);
+        AddCampObject(c,1238,24.0,-12.0,0.5);
+        AddCampObject(c,c==0?2146:c==1?937:1370,-19.0,5.0,0.0);
         new skins[4]={
             73,274,50,287
         }
@@ -108,6 +112,9 @@ stock LoadCamps() {
         new label[320];
         format(label,sizeof label,"%s\nБезопасный лагерь· магазин, медик, склад",CampNames[c]);
         RussianLabel(label,0xB5E6ACFF,CampPos[c][0],CampPos[c][1]-10.0,CampPos[c][2]+1.6,35.0,0);
+        RussianLabel(c==0?"Медицинский запас":c==1?"Ремонтный участок":"Топливо и связь",
+            0xB5E6ACFF,CampPos[c][0]-19.0,CampPos[c][1]+5.0,CampPos[c][2]+1.6,24.0,0);
+        RussianLabel("Стоянка · проезд вдоль конусов",0xB5E6ACFF,CampPos[c][0]+23.0,CampPos[c][1]-12.0,CampPos[c][2]+1.6,24.0,0);
     }
     SetServerRule("coop_camps","%d",CAMP_COUNT);
     return 1;

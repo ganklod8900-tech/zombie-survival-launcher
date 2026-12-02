@@ -24,6 +24,15 @@ stock InteractionSelfTest(p) {
         NPC_Spawn(peer);Auth[peer]=true;Spawned[peer]=true;Generation[peer]++;DownUntil[peer]=gettime()+60;
         NPC_SetPos(p,CampPos[0][0]+7.0,CampPos[0][1]-6.0,CampPos[0][2]);NPC_SetPos(peer,CampPos[0][0]+7.5,CampPos[0][1]-6.0,CampPos[0][2]);
         Test(InteractionPick(p,kind,id,stamp) && kind==1 && id==peer,"fallen teammate takes priority over a camp service");
+        new alternate=CreateVehicle(400,CampPos[0][0]+8.0,CampPos[0][1]-6.0,CampPos[0][2],0.0,1,1,-1);
+        if(alternate!=INVALID_VEHICLE_ID) {
+            VehicleID[alternate]=900003;VDead[alternate]=false;
+            Test(InteractionOpen(p) && TerminalChoose(p,TerminalRows[p]-1) && TerminalPage[p]==TARGETS_PAGE &&
+                TerminalChoose(p,0) && InteractionValid(p) && InteractionID[p]==alternate,
+                "Alt chooses a nearby trunk even when a teammate has priority");
+            VehicleID[alternate]++;Test(!InteractionValid(p),"alternate target selection validates stable native identity");
+            VehicleID[alternate]=0;DestroyVehicle(alternate);TerminalClose(p);InteractionReset(p);
+        } else Test(false,"alternate native vehicle fixture");
         InteractionOpen(p);Generation[peer]++;
         Test(!InteractionValid(p) && !TerminalChoose(p,0),"player generation prevents rescue of a replacement connection");
         Auth[peer]=false;Spawned[peer]=false;DownUntil[peer]=0;NPC_Destroy(peer);

@@ -82,7 +82,7 @@ stock CampGateNear(p,Float:range=9.5) {
 stock MarkCampEntrance(p,c) {
     if(c<0 || c>=CAMP_COUNT || GetPlayerVirtualWorld(p)!=0) return 0;
     new Float:x=CampGateX[c],Float:y=CampGateY[c]-5.0,Float:z=CampWallGround(c,x,y);
-    SetPlayerCheckpoint(p,x,y,z+0.9,5.0);
+    FieldWaypoint(p,x,y,z+0.9,5.0,CampNames[c]);
     HudNotice(p,"Лагерь отмечен на радаре");
     return 1;
 }

@@ -141,7 +141,7 @@ stock bool:EditorCommit(p,kind,model,Float:x,Float:y,Float:z,Float:rx,Float:ry,F
     new q[650],vehicleStable;
     if(!id){
         if(Scalar("SELECT count(*) FROM lws_edits WHERE deleted=0;")>=128)return Rollback();
-        if(kind==1&&Scalar("SELECT count(*) FROM vehicles WHERE destroyed=0 AND id NOT IN(SELECT vehicle_id FROM vehicle_garage WHERE parked=1);")>=120)return Rollback();
+        if(kind==1&&Scalar("SELECT count(*) FROM vehicles WHERE destroyed=0 AND id NOT IN(SELECT vehicle_id FROM vehicle_garage WHERE parked=1);")>=ROAD_FLEET_LIMIT)return Rollback();
         if(kind==2&&Scalar("SELECT count(*) FROM lws_edits WHERE kind=2 AND deleted=0;")>=8)return Rollback();
         if(kind==3&&Scalar("SELECT count(*) FROM lws_edits WHERE kind=3 AND deleted=0;")>=16)return Rollback();
         if(kind==1){
