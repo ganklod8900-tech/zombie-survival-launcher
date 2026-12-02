@@ -7,6 +7,7 @@
 #include <d3dx9.h>
 #include "zs_font.h"
 #include "../graphics/zs_atmosphere.h"
+#include "../graphics/zs_world.h"
 
 typedef void (__attribute__((thiscall)) *SampDraw)(void *);
 static int text_bridge;
@@ -39,13 +40,14 @@ static int ui_server(void) {
 
 static void __attribute__((thiscall)) draw_textdraw_pool(void *object) {
     if (ui_server()) draw_atmosphere((IDirect3DDevice9 *)pointer(samp+0x26EB40));
-    else graphics_signal_at=0;
+    else {graphics_signal_at=0;clear_visual();}
     ((SampDraw)(samp+0x1E830))(object);
 }
 
 static void __attribute__((thiscall)) draw_textdraw(void *object) {
     SampDraw original = (SampDraw)(samp + 0xB3480);
     const unsigned char *td = object;
+    if (td && !memcmp(td,"!ZSV!",5) && ui_server()) {read_world_signal((const char *)td);return;}
     if (td && !memcmp(td,"!ZSG!",5) && ui_server()) {read_graphics_signal((const char *)td);return;}
     if (!td || !ui_prefix((const char *)td) || !ui_server()) {
         original(object);
@@ -136,6 +138,27 @@ static int redirect_call(uintptr_t address, const unsigned char expected[5], uin
     return 1;
 }
 
+// R5 calls the game's Render2dStuff immediately after the world passes.
+// Preserve the original game draw even when no compatible depth is available.
+static void __cdecl draw_world_before_gta_hud(void) {
+    if (ui_server()) draw_world_graphics((IDirect3DDevice9 *)pointer(samp+0x26EB40));
+    ((void (__cdecl *)(void))0x53E230)();
+}
+
+static int redirect_world_draw(void) {
+    const unsigned char expected[]={0xBA,0x30,0xE2,0x53,0x00,0xFF,0xD2};
+    unsigned char actual[sizeof expected];
+    uintptr_t address=samp+0xC5005;
+    DWORD old;
+    if (!memory(address,actual,sizeof actual) || memcmp(actual,expected,sizeof expected) ||
+        !VirtualProtect((void *)address,sizeof actual,PAGE_EXECUTE_READWRITE,&old)) return 0;
+    uint32_t destination=(uint32_t)(uintptr_t)draw_world_before_gta_hud;
+    memcpy((void *)(address+1),&destination,sizeof destination);
+    FlushInstructionCache(GetCurrentProcess(),(void *)address,sizeof actual);
+    VirtualProtect((void *)address,sizeof actual,old,&old);
+    return 1;
+}
+
 // The window message is posted after subclassing. Both patches therefore
 // execute on the render/window thread, between frames.
 static void install_text_bridge(void) {
@@ -145,7 +168,10 @@ static void install_text_bridge(void) {
     if (text_bridge) {
         redirect_call(samp+0x75A81,chat_call,(uintptr_t)draw_chat);
         const unsigned char pool_call[5]={0xE8,0xE7,0x97,0xF5,0xFF};
-        if (graphics_profile==1 || graphics_profile==2) redirect_call(samp+0xC5044,pool_call,(uintptr_t)draw_textdraw_pool);
+        if (graphics_profile==1 || graphics_profile==2) {
+            redirect_call(samp+0xC5044,pool_call,(uintptr_t)draw_textdraw_pool);
+            if (graphics_world) redirect_world_draw();
+        }
     }
 }
 #endif

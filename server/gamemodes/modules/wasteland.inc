@@ -8,12 +8,12 @@ stock ClearWasteland(playerid) {
     WasteCount[playerid]=0;WasteCell[playerid]=-1;
 }
 
-stock WasteProp(playerid,model,Float:x,Float:y,Float:offset,Float:angle) {
+stock WasteProp(playerid,model,Float:x,Float:y,Float:offset,Float:angle,Float:draw=260.0) {
     if(WasteCount[playerid]>=WASTE_OBJECTS) return 0;
     new Float:z;
     if(!TerrainWalkable(x,y,z) || CampPerimeter(x,y,73.0)>=0 || WorldRefugeAt(x,y,z+0.9,50.0)>=0 ||
        !RoadSceneryClear(x,y,z,model==1238 ? 3.0:5.5)) return 0;
-    new object=CreatePlayerObject(playerid,model,x,y,z+offset,0.0,0.0,angle,260.0);
+    new object=CreatePlayerObject(playerid,model,x,y,z+offset,0.0,0.0,angle,draw);
     if(!IsValidPlayerObject(playerid,object)) return 0;
     WasteObjects[playerid][WasteCount[playerid]++]=object;
     return 1;
@@ -117,6 +117,17 @@ stock TickWasteland(playerid,bool:force=false) {
     new cx=floatround((x+3000.0)/144.0,floatround_floor),cy=floatround((y+3000.0)/144.0,floatround_floor),cell=cx+cy*43;
     if(!force && WasteCell[playerid]==cell) return 1;
     ClearWasteland(playerid);WasteCell[playerid]=cell;
+    // Forest detail appears close to the route. Simple distant fir groups
+    // provide a skyline around the same authored clearings.
+    if(RegionAt(x,y)==REGION_RURAL && x< -1200.0) {
+        for(new dy=-1;dy<=1;dy++) for(new dx=-1;dx<=1;dx++) {
+            new Float:tx=float((cx+dx)*144-2928+((cx+dy)*19)%28);
+            new Float:ty=float((cy+dy)*144-2928+((cy+dx)*31)%32);
+            new model=dx==0&&dy==0 ? 654:779;
+            WasteProp(playerid,model,tx,ty,0.0,0.0,dx==0&&dy==0 ? 115.0:315.0);
+            if(dx==0 || dy==0) WasteProp(playerid,685,tx+11.0,ty-8.0,0.0,36.0,125.0);
+        }
+    }
     for(new s;s<sizeof WorldLocation;s++) {
         new Float:sx=WorldLocation[s][0],Float:sy=WorldLocation[s][1],Float:dx=sx-x,Float:dy=sy-y;
         if(dx*dx+dy*dy<410.0*410.0) WasteRegional(playerid,s);

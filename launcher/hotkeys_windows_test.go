@@ -114,6 +114,29 @@ func TestWindowsActualKeyBridgePolicy(t *testing.T) {
 		t.Fatal("Windows HUD font is missing Cyrillic glyphs")
 	}
 
+	world, err := dll.FindProc("ZS_TestWorldGraphics@0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ok, _, _ := world.Call(); ok != 1 {
+		t.Fatal("the actual game module rejected valid world effect records or accepted invalid coordinates")
+	}
+
+	depth, err := dll.FindProc("ZS_TestWorldDepth@0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	switch value, _, _ := depth.Call(); value {
+	case 0:
+		t.Fatal("world graphics did not darken the expected pixel in the D3D9 depth fixture")
+	case 1:
+		t.Log("D3D9 depth-tested ground effect rendered and read back")
+	case 2:
+		t.Log("D3D9 device unavailable on this Windows runner; protocol and shader tests continued")
+	default:
+		t.Fatalf("unexpected graphics test result %d", value)
+	}
+
 	shader, err := dll.FindProc("ZS_TestAtmosphere@4")
 	if err != nil {
 		t.Fatal(err)

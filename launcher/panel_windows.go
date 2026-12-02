@@ -15,7 +15,7 @@ var panel, installField, cacheField, speedField, serverField, autoField, newsFie
 var accountField, friendsField, credentialsField uintptr
 var toolField, portSettingsField, menuKeyField, interactKeyField uintptr
 var panelButtonsStart int
-var graphicsField, effectsField, brightnessField uintptr
+var graphicsField, effectsField, brightnessField, stockMaterialsField uintptr
 var preferences Settings
 var hostManager HostController
 var lastCode = "idle"
@@ -130,7 +130,11 @@ func openPanel() {
 	effectsField = ctl("EDIT", strconv.Itoa(graphics.Effects), 0x00812080, 398, 681, 45, 28, 0)
 	ctl("STATIC", "Яркость", 0, 458, 684, 73, 24, 0)
 	brightnessField = ctl("EDIT", strconv.Itoa(graphics.Brightness), 0x00812080, 533, 681, 45, 28, 0)
-	ctl("STATIC", "Эффекты 0–100 · яркость 90–115. Изменения при запуске игры.", 0, 20, 717, 570, 23, 0)
+	stockMaterialsField = ctl("BUTTON", "Материалы и эффекты мира «Пустошь»", 0x10003, 20, 716, 530, 23, 0)
+	if !graphics.StockMaterials {
+		sendMessage.Call(stockMaterialsField, 0xF1, 1, 0)
+	}
+	ctl("STATIC", "При следующем запуске GTA", 0, 588, 718, 270, 22, 0)
 	modelLabel := "Вернуть вид GTA"
 	if preferences.ClassicModels {
 		modelLabel = "Включить вид зомби"
@@ -190,7 +194,8 @@ func panelSettings() error {
 	if effectsErr != nil || effects < 0 || effects > 100 || brightnessErr != nil || brightness < 90 || brightness > 115 {
 		return fmt.Errorf("Сила эффектов должна быть от 0 до 100, яркость от 90 до 115")
 	}
-	s.Graphics = GraphicsSettings{Preset: int(preset), Effects: effects, Brightness: brightness}
+	checkedWorld, _, _ := sendMessage.Call(stockMaterialsField, 0xF0, 0, 0)
+	s.Graphics = GraphicsSettings{Preset: int(preset), Effects: effects, Brightness: brightness, StockMaterials: checkedWorld != 1}
 	checked, _, _ := sendMessage.Call(autoField, 0xF0, 0, 0)
 	s.AutoStatus = checked == 1
 	if e = prepareCache(cacheRoot(s, appDir), appDir); e != nil {

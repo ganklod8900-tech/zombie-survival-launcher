@@ -56,6 +56,18 @@ stock bool:RaidServiceLanding(site,&Float:x,&Float:y,&Float:z) {
     }
     return false;
 }
+stock RaidRoomFurnish(p,site) {
+    new const props[4][4]={{1799,2084,2146,1215},{1767,1771,1742,1215},{937,964,2040,1294},{1771,2040,929,1215}};
+    for(new i;i<4;i++) {
+        new Float:x=site==2?1012.8:987.0;
+        new Float:y=1004.0+float(i)*4.1;
+        new object=RaidRoomObject(p,props[site][i],x,y,300.05,0.0,0.0,i%2?0.0:90.0);
+        if(IsValidPlayerObject(p,object) && i<3) {
+            new const tint[]={0xFFD1D7C4,0xFFCFB5A1,0xFFB8CAC8,0xFFB1B6A1};
+            SetPlayerObjectMaterial(p,object,0,-1,"none","none",tint[site]);
+        }
+    }
+}
 stock RaidShow(p) {
     RaidHide(p);
     new site=RaidCurrent(p);
@@ -88,6 +100,7 @@ stock RaidShow(p) {
     RaidRoomObject(p,1294,1000.0,1010.0,301.0);
     new Float:x,Float:y,Float:z;
     if(RaidServiceLanding(site,x,y,z)) RaidRoomObject(p,1491,999.2,1020.0,300.0);
+    RaidRoomFurnish(p,site);
     NightShowRoom(p);
     return 1;
 }
@@ -376,7 +389,7 @@ stock RaidSpawnGuards(site) {
                 ZCredited[s]=false;
                 NPC_Spawn(npc);
                 NPC_SetVirtualWorld(npc,LW_RAID_WORLD+site);
-                NPC_SetSkin(npc,ZKind[s]==3?264:ZKind[s]==2?230:ZKind[s]==1?68:137);
+                NPC_SetSkin(npc,InfectedSkin(ZKind[s],RegionAt(LWRaidEntry[site][0],LWRaidEntry[site][1]),guard));
                 NPC_SetPos(npc,990.0+float(guard%4)*6.0,1003.0+float(guard/4)*10.0,300.9);
                 NPC_SetHealth(npc,DB_GetFieldFloat(r,1));
             }

@@ -59,7 +59,7 @@ with tempfile.TemporaryDirectory(prefix='zs-integration-',dir=a.temp_parent) as 
         log.append(out)
         assert result.returncode==0 and expected in out and 'SELFTEST FAIL' not in out and 'STORAGE FAILURE' not in out,out
         marker.unlink()
-    print('PASS actual server: scoped car keys, modular workshop, towing trial, blackout generator cargo and persisted circuits')
+    print('PASS actual server: scoped car keys, modular workshop, towing trial, blackout generator cargo, persisted circuits and native graphics fixtures')
     run('selftest.flag','SELFTEST COMPLETE healthy=1')
     print('PASS actual server: permanent keys, break-in/claim separation, tuning natives, garage, wreck recovery and atomic sale')
     with closing(sqlite3.connect(server/'scriptfiles/survival.sqlite')) as saved:
@@ -206,7 +206,7 @@ with tempfile.TemporaryDirectory(prefix='zs-integration-',dir=a.temp_parent) as 
                 n=rules[offset];offset+=1;value=rules[offset:offset+n].decode();offset+=n;values[key]=value
             assert values['coop_human_limit']=='10' and values['coop_humans']=='0',values
             assert '0.3.7' in values['allowed_clients'],values
-            assert values['coop_version']=='0.21.0' and values['coop_state']=='ready',values
+            assert values['coop_version']=='0.22.0' and values['coop_state']=='ready',values
             if not use_eof:proc.stdin.write('stop\n');proc.stdin.flush()
             proc.stdin.close();proc.wait(timeout=30)
             assert proc.returncode==0,proc.returncode

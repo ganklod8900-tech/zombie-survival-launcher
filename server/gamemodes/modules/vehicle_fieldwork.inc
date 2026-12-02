@@ -19,7 +19,7 @@ new const CarBuildNoise[]={62,41,72,64,55,64};
 new VNavAfter[MAX_PLAYERS],VTowTarget[MAX_VEHICLES],VTowStamp[MAX_VEHICLES],VTowSource[MAX_VEHICLES];
 
 stock bool:LoadFieldVehicle(v) {
-    BlackoutVehicleReset(v);
+    BlackoutVehicleReset(v);VisualCarClear(v);
     new q[420];
     format(q,sizeof q,"SELECT build,salvage,sighted,seen_x,seen_y,seen_z,tyre_mask FROM vehicle_fieldwork WHERE vehicle_id=%d;",VehicleID[v]);
     new DBResult:r=DB_ExecuteQuery(Database,q);
@@ -195,6 +195,7 @@ stock bool:FieldStageTyres(v) {
 stock FieldDriveWear(v,Float:x,Float:y,Float:distance) {
     if(distance<0.1) return 0;
     new region=RegionAt(x,y),payload=VPayloadWeight[v]+WorldCargoSpace(v);
+    VisualTravel(v,region,distance);
     ModTravel(v,distance,region==REGION_RURAL || region==REGION_DESERT,VTowTarget[v]>0,payload);
     new Float:load=VTowTarget[v] ? 1.9: 1.0+float(VPayloadWeight[v]+WorldCargoSpace(v))*0.8/float(VehicleCapacity(v));
     if(region==REGION_RURAL || region==REGION_DESERT) {

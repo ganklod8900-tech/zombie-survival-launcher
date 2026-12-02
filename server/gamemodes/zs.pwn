@@ -92,6 +92,10 @@ forward FieldObserve(p);
 forward FieldRouteCheck(p);
 forward FieldLocalWeather(p);
 forward BlackoutRefresh();
+forward VisualTick();
+forward VisualTravel(v,region,Float:distance);
+forward VisualCarClear(v);
+forward ResetVisualPlayer(p);
 forward BlackoutCargoSpace(v);
 forward WorldCargoSpace(v);
 forward BlackoutFuelTick();
@@ -227,6 +231,7 @@ new const ItemLabels[ITEMS][]={"еда","вода","аптечка","вакци�
 #include "modules/vehicle_operations.inc"
 #include "modules/workshop_trials.inc"
 #include "modules/blackout.inc"
+#include "modules/world_graphics.inc"
 #include "modules/commands.inc"
 #include "modules/terminal.inc"
 #include "modules/interaction.inc"
@@ -248,7 +253,7 @@ main() {}
 public OnGameModeInit() {
     SetGameModeText("Zombie Survival Co-op / 10");
     SetServerRule("coop_humans", "0"); SetServerRule("coop_human_limit", "10");
-    SetServerRule("coop_npcs", "0"); SetServerRule("coop_version", "0.21.0"); SetServerRule("coop_state", "ready");
+    SetServerRule("coop_npcs", "0"); SetServerRule("coop_version", "0.22.0"); SetServerRule("coop_state", "ready");
     UsePlayerPedAnims(); ManualVehicleEngineAndLights(); DisableInteriorEnterExits(); EnableStuntBonusForAll(false);
     Database=DB_Open("survival.sqlite");
     if (!Database) { print("FATAL: cannot open survival.sqlite"); SendRconCommand("exit"); return 0; }
@@ -282,6 +287,7 @@ public OnGameModeInit() {
     if(!NightLoad()) {FailClosed("Night convoy initialization");return 0;}
     LauncherControlInit();
     SetTimer("HandlingTick",250,true);
+    SetTimer("VisualPulse",250,true);
     SetTimer("Tick",1000,true); SetTimer("Checkpoint",15000,true);
     AddPlayerClass(0,2495.0,-1687.0,13.5,0.0,WEAPON_FIST,0,WEAPON_FIST,0,WEAPON_FIST,0);
     if (fexist("migrationcheck.flag") || fexist("v2migrationcheck.flag") || fexist("v3migrationcheck.flag") || fexist("v4migrationcheck.flag")) { MigrationTest(fexist("v2migrationcheck.flag")!=0 || fexist("v3migrationcheck.flag")!=0 || fexist("v4migrationcheck.flag")!=0); SendRconCommand("exit"); return 1; }
@@ -307,6 +313,7 @@ public OnGameModeExit() {
     return 1;
 }
 public OnPlayerConnect(playerid) {
+    ResetVisualPlayer(playerid);
     BlackoutShaderReset(playerid);
     CampBoundaryReset(playerid);GateHintAfter[playerid]=0;
     FieldDiscoveryNear[playerid]=0;ZAlertAfter[playerid]=0;
@@ -326,6 +333,7 @@ public OnPlayerConnect(playerid) {
     return 1;
 }
 public OnPlayerDisconnect(playerid, reason) {
+    ResetVisualPlayer(playerid);
     LivingPlayerExit(playerid);TerminalClose(playerid);InteractionReset(playerid);TerminalInputKind[playerid]=0;ClearWasteland(playerid);HudDestroy(playerid);
     #pragma unused reason
     CancelWorkshop(playerid);CarJob[playerid]=0;HackUntil[playerid]=0;SaleStable[playerid]=0;

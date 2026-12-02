@@ -20,7 +20,7 @@ def material(name,color):
  m=bpy.data.materials.new(name);m.diffuse_color=(*color,1);m.use_nodes=True;m.node_tree.nodes.get('Principled BSDF').inputs['Base Color'].default_value=(*color,1);m.dff.ambient=.65;m.dff.diffuse=.9;m.dff.specular=0
  return m
 
-def build(name,kind):
+def build(name,kind,region=0):
  bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
  arm=bpy.data.armatures.new('infected_rig');rig=bpy.data.objects.new('infected_rig',arm);bpy.context.collection.objects.link(rig);bpy.context.view_layer.objects.active=rig;rig.select_set(True);bpy.ops.object.mode_set(mode='EDIT')
  for n,tag,parent,head,tail in bones:
@@ -30,6 +30,9 @@ def build(name,kind):
  bpy.ops.object.mode_set(mode='OBJECT')
  verts=[];faces=[];face_mats=[];weights=[]
  palette=[material('ashen_skin',(.35,.42,.31)),material('dead_eyes',(.78,.83,.58)),material('blood',(.25,.025,.025)),material('rags',[(.12,.17,.15),(.29,.13,.09),(.20,.26,.31),(.23,.23,.16)][kind]),material('dark',(.045,.05,.045)),material('bone',(.72,.66,.46)),material('metal',(.20,.23,.22)),material('worn_marking',(.43,.34,.16))]
+ if region:
+  clothes=[None,(.43,.49,.46),(.30,.22,.15),(.19,.25,.17)][region]
+  palette[3]=material('regional_workwear',clothes)
  # Ellipsoid segments, triangulated and weighted. Local asymmetry gives torn silhouettes.
  def blob(center,scale,bone,mat,rings=5,segs=8,rag=False):
   start=len(verts)
@@ -111,6 +114,28 @@ def build(name,kind):
  else:
   blob((0,.029,.773),(.129,.093,.113),'head',3,4,10)
   blob((.022,.094,.25),(.132,.078,.168),'chest',4,4,10)
+ # Frayed seams, chest pockets and cuffs remain visible at gameplay distance.
+ for sign,prefix in [(-1,'l'),(1,'r')]:
+  blob((sign*.110,-.118,.203),(.067,.019,.061),'spine',4,4,8)
+  blob((sign*.109,-.129,.242),(.062,.012,.017),'spine',7 if region in (2,3) else 3,3,8)
+  blob((sign*.119,-.071,-.635),(.052,.018,.078),prefix+'calf',4 if kind==3 else 3,4,9,True)
+  blob((sign*.357,-.065,.346),(.045,.012,.064),prefix+'arm',7 if kind==2 else 3,4,8,True)
+ if region==3:
+  for x,z in [(-.14,.338),(.11,.16),(-.09,.083)]:
+   blob((x,-.126,z),(.028,.012,.040),'spine',7,3,8,True)
+ if region==1: # hospital apron and broken nameplate
+  blob((0,-.127,.20),(.17,.027,.21),'chest',5,4,10)
+  blob((.085,-.159,.33),(.037,.014,.023),'chest',4,3,8)
+ elif region==2: # port safety vest and hard hat
+  blob((0,-.145,.245),(.175,.037,.18),'chest',7,4,10)
+  blob((0,.012,.826),(.135,.12,.061),'head',7,5,12)
+ elif region==3: # forestry cap and pack
+  blob((.008,.11,.25),(.154,.096,.20),'chest',6,5,10)
+  blob((0,.015,.815),(.128,.108,.055),'head',3,4,10)
+ if kind==2:
+  blob((.012,-.116,.809),(.105,.02,.022),'head',7,3,10)
+ elif kind==3:
+  limb((-.23,-.14,.32),(.23,-.14,.34),.039,'chest',6)
  mesh=bpy.data.meshes.new(name);mesh.from_pydata(verts,[],faces);mesh.update();obj=bpy.data.objects.new(name,mesh);bpy.context.collection.objects.link(obj)
  for m in palette:mesh.materials.append(m)
  for poly,mi in zip(mesh.polygons,face_mats):poly.material_index=mi;poly.use_smooth=False
@@ -120,12 +145,17 @@ def build(name,kind):
  bpy.context.view_layer.objects.active=obj;bpy.ops.object.select_all(action='DESELECT');obj.select_set(True);rig.select_set(True)
  options=dict(selected=True,export_frame_names=True,exclude_geo_faces=False,mass_export=False,preserve_positions=True,preserve_rotations=True,directory=str(out),version=0x36003,export_coll=False,coll_ext_type='COLL',apply_coll_trans=False,from_outliner=False,file_name=str(out/(name+'.dff')))
  export_dff(options)
- bpy.ops.wm.save_as_mainfile(filepath=str(out/(name+'.blend')))
+ if '--export-only' not in sys.argv:bpy.ops.wm.save_as_mainfile(filepath=str(out/(name+'.blend')))
  return obj
 
 names=['swmotr3','wmoprea','swmotr5','wmoice']
 bpy.context.preferences.filepaths.save_version=0
-for kind,name in enumerate(names):build(name,kind)
+regional=('wmosci','wmyconb','cwmofr')
+if '--review-only' not in sys.argv:
+ for kind,name in enumerate(names):build(name,kind)
+ for region,name in enumerate(regional,1):build(name,0,region)
+if '--export-only' in sys.argv:sys.exit(0)
+names+=list(regional)
 # A review render of the actual authored mesh, independent of GTA.
 bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
 # Import four exported DFFs through DragonFF to validate the export and render the models.
@@ -134,8 +164,8 @@ for i,name in enumerate(names):
  before=set(bpy.data.objects)
  import_dff({'file_name':str(out/(name+'.dff')),'txd_images':{},'create_backfaces':False,'materials_naming':'DEF','image_ext':'PNG','connect_bones':False,'use_mat_split':False,'import_normals':True,'group_materials':True,'remove_doubles':False})
  for ob in set(bpy.data.objects)-before:
-  if ob.parent is None:ob.location.x+=(i-1.5)*1.25
-bpy.ops.object.camera_add(location=(3,-8,2.7));cam=bpy.context.object;direction=Vector((0,0,.05))-cam.location;cam.rotation_euler=direction.to_track_quat('-Z','Y').to_euler();bpy.context.scene.camera=cam
+  if ob.parent is None:ob.location.x+=(i-(len(names)-1)/2)*1.10
+bpy.ops.object.camera_add(location=(1.5,-11.0,2.8));cam=bpy.context.object;cam.data.type='ORTHO';cam.data.ortho_scale=8.9;direction=Vector((0,0,.05))-cam.location;cam.rotation_euler=direction.to_track_quat('-Z','Y').to_euler();bpy.context.scene.camera=cam
 for pos,power,size in [((0,-4,5),600,6),((-4,1,3),350,5),((4,2,3),500,4)]:
  bpy.ops.object.light_add(type='AREA',location=pos);light=bpy.context.object;light.data.energy=power;light.data.shape='DISK';light.data.size=size;light.rotation_euler=(Vector((0,0,0))-light.location).to_track_quat('-Z','Y').to_euler()
-scene=bpy.context.scene;scene.render.engine='CYCLES';scene.cycles.samples=32;scene.cycles.use_denoising=False;scene.render.resolution_x=1400;scene.render.resolution_y=850;scene.render.resolution_percentage=100;scene.world.color=(.07,.08,.09);scene.render.filepath=str(ROOT/'client/infected-preview.png');bpy.ops.render.render(write_still=True)
+scene=bpy.context.scene;scene.render.engine='CYCLES';scene.cycles.samples=32;scene.cycles.use_denoising=False;scene.render.resolution_x=1540;scene.render.resolution_y=640;scene.render.resolution_percentage=100;scene.world.color=(.07,.08,.09);scene.render.filepath=str(ROOT/'client/infected-preview.png');bpy.ops.render.render(write_still=True)

@@ -73,6 +73,7 @@ static BOOL CALLBACK find_window(HWND window,LPARAM unused) {
 static DWORD WINAPI initialise(void *unused) {
  (void)unused;HMODULE module=0;for(int i=0;i<1800&&!module;i++){module=GetModuleHandleA("samp.dll");if(!module)Sleep(100);}
  if(!module||!verified_samp(module))return 0;samp=(uintptr_t)module;
+ graphics_world=GetPrivateProfileIntW(L"graphics",L"World",1,ini)==1;
  graphics_profile=GetPrivateProfileIntW(L"graphics",L"Preset",0,ini);
  graphics_strength=GetPrivateProfileIntW(L"graphics",L"Effects",100,ini);
  graphics_brightness=GetPrivateProfileIntW(L"graphics",L"Brightness",100,ini);

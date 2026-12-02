@@ -60,7 +60,7 @@ stock TickHordes() {
                     ZKind[i]=InfectedKind(i);
                     ZDomain[i]=0;
                     ZScreamAfter[i]=0;
-                    NPC_SetSkin(Zombie[i],ZKind[i]==3 ? 264:ZKind[i]==2 ? 230:ZKind[i]==1 ? 68:137);
+                    NPC_SetSkin(Zombie[i],InfectedSkin(ZKind[i],RegionAt(sx,sy),i));
                     NPC_SetPos(Zombie[i],sx,sy,sz+0.9);
                     NPC_SetHealth(Zombie[i],InfectedHP(ZKind[i]));
                     ZCreated[i]=gettime();

@@ -79,9 +79,10 @@ func wastelandTimecycle(raw []byte) ([]byte, bool) {
 }
 
 type GraphicsSettings struct {
-	Preset     int `json:"preset"`
-	Effects    int `json:"effects"`
-	Brightness int `json:"brightness"`
+	StockMaterials bool `json:"stock_materials,omitempty"`
+	Preset         int  `json:"preset"`
+	Effects        int  `json:"effects"`
+	Brightness     int  `json:"brightness"`
 }
 
 func (g GraphicsSettings) normalized() GraphicsSettings {

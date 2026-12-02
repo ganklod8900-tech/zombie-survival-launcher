@@ -1,5 +1,17 @@
 new ZScreamAfter[ZCOUNT],ZScreamWindup[ZCOUNT],ZAlertAfter[MAX_PLAYERS];
 stock InfectedKind(slot) {switch(slot%10) {case 7:return 1;case 8:return 2;case 9:return 3;}return 0;}
+stock InfectedSkin(kind,region,variant) {
+    if(kind==3) return 264;
+    if(kind==2) return 230;
+    if(kind==1) return 68;
+    if(variant%3!=0) return 137;
+    switch(region) {
+        case REGION_LS:return 70;
+        case REGION_SF:return 153;
+        case REGION_RURAL:return 158;
+    }
+    return 137;
+}
 stock Float:InfectedHP(kind) {new Float:base=kind==3 ? 360.0:kind==2 ? 110.0:kind==1 ? 140.0:160.0;return base*(Difficulty==0 ? 0.7:Difficulty==2 ? 1.25:1.0);}
 stock NPC_MOVE_TYPE:InfectedMove(kind) {return kind==2 ? NPC_MOVE_TYPE_SPRINT:kind==3 ? NPC_MOVE_TYPE_WALK:Difficulty==2 ? NPC_MOVE_TYPE_JOG:NPC_MOVE_TYPE_WALK;}
 stock Float:InfectedHit(kind) {return (kind==3 ? 16.0:kind==2 ? 6.0:kind==1 ? 7.0:8.0)*(Difficulty==0 ? 0.625:Difficulty==2 ? 1.5:1.0);}

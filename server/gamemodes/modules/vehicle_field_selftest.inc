@@ -1,6 +1,33 @@
 stock FieldCarsPosition(v,Float:x,Float:y,Float:z) {
     SetVehiclePos(v,x,y,z);SetVehicleZAngle(v,180.0);SetVehicleVelocity(v,0.0,0.0,0.0);
 }
+stock VisualFieldTest(v) {
+    new rack=VMods[v][0],armor=VArmour[v];
+    VMods[v][0]=1;VArmour[v]=1;
+    Test(VisualCarUpdate(v) && IsValidObject(VisualCarObjects[v][0]) && IsValidObject(VisualCarObjects[v][1]),
+        "roof and front workshop cosmetics create real attached native objects");
+    new roof=VisualCarObjects[v][0],front=VisualCarObjects[v][1];
+    VMods[v][0]=0;VArmour[v]=0;
+    Test(VisualCarUpdate(v) && !IsValidObject(roof) && !IsValidObject(front),"removed fittings clean up the corresponding native objects");
+    VMods[v][0]=rack;VArmour[v]=armor;
+    VisualCarClear(v);
+    VisualTravel(v,REGION_RURAL,300.0);
+    new Float:dirty=VisualDirt[v],step=ClimateStep;
+    ClimateStep=2;
+    VisualTravel(v,REGION_LS,100.0);
+    ClimateStep=step;
+    Test(dirty>0.5 && VisualDirt[v]<dirty,"rough roads add visual grime and wet paved travel removes it");
+    new output[90],count,Float:ground;
+    format(output,sizeof output,"!ZSV!7;");
+    Test(VisualSurface(-2201.0,-2350.0,ModTrackZ[0],ground) && VisualAdd(output,sizeof output,count,VFX_WET,-2201.0,-2350.0,ground,90.0,3.0) &&
+        count==1 && strfind(output,"3,-22010,-23500,")>=0 &&
+        !VisualAdd(output,sizeof output,count,VFX_SHADOW,3010.0,0.0,0.0,0.0,1.0),
+        "the world effect packet projects onto valid terrain and rejects an out-of-map location");
+    Test(InfectedSkin(0,REGION_LS,3)==70 && InfectedSkin(0,REGION_SF,3)==153 &&
+        InfectedSkin(0,REGION_RURAL,3)==158 && InfectedSkin(1,REGION_LS,3)==68,
+        "regional walker models preserve the recognizable special infected roles");
+    return 1;
+}
 stock FieldCarsFixture() {
     new p=NPC_Create("ZS_FieldOwner"),peer=NPC_Create("ZS_FieldGuest");
     Test(NPC_IsValid(p) && NPC_IsValid(peer),"two native clients for vehicle operations");
@@ -60,6 +87,7 @@ stock FieldCarsFixture() {
         "owner waypoint uses last sighting instead of exposing a silently moved car");
     WorkshopFieldTest(p,peer,v,donor,truck,rare);
     BlackoutTestPrepare(p,truck);
+    VisualFieldTest(v);
     Auth[p]=false;Auth[peer]=false;Spawned[p]=false;Spawned[peer]=false;
     printf("FIELD CARS COMPLETE healthy=%d",_:Healthy);
     return 1;

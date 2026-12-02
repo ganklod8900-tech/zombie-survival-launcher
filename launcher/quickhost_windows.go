@@ -56,6 +56,10 @@ func preparePlayClient(ctx context.Context, s Settings) error {
 			return e
 		}
 	}
+	if e := updateWorldMaterials(ctx, s.Game, s.Graphics.StockMaterials || s.Graphics.Preset == 3); e != nil {
+		post(result{Text: "Сохраняю текущие материалы GTA. " + e.Error()})
+	}
+
 	if e := applyGraphicsAtmosphere(s.Game, s.Graphics); e != nil {
 		post(result{Text: "Использую исходную цветокоррекцию. " + e.Error()})
 	}

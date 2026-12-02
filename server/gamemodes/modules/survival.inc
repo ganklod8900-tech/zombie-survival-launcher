@@ -106,7 +106,7 @@ public Tick() {
             }
         }
     }
-    BlackoutVehicleTick();TickNoise();TickHordes();TickCampGates();InfectedBodyTick();FieldTowTick();
+    BlackoutVehicleTick();VisualTick();TickNoise();TickHordes();TickCampGates();InfectedBodyTick();FieldTowTick();
     if(Seconds%15==0 && (!RoadFleet() || !FieldJobsTick())) {FailClosed("Roads and field jobs update");return 1;}
     for(new p;p<MAX_PLAYERS;p++) if(Auth[p]) for(new v=1;v<MAX_VEHICLES;v++) if(VehicleID[v] && !VDead[v] && IsVehicleStreamedIn(v,p)) SetVehicleParamsForPlayer(v,p,0,VLocked[v] && !HasCarKey(p,v) && !FieldHasRole(p,v,FIELD_DRIVE));
     if(Seconds%5==0) {LivingTick(5);TickClimate();TickFacilities();TickWorldEvents();TickDistricts(gettime());AdvanceRadio(gettime());TickEvacuation();TickTraces(Seconds);}
