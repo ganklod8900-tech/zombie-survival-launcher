@@ -14,11 +14,27 @@ new const StreetScene[][E_STREET]={
     {-2201.0,-2350.0,90.0,REGION_RURAL}, {-2213.0,-2244.0,45.0,REGION_RURAL}
 };
 
+// Rebuild the lighting on the first blocks. The replacement poles are streamed
+// as ordinary scene props, so cleared blocks have real gaps between fixtures.
+new bool:GroveLightsReplaced[MAX_PLAYERS];
+
 // A small cross-section confirms the anchor is on usable ground and not the
 // roof of a building next to the street.
 stock bool:StreetSceneGround(s,&Float:z) {
     return TerrainWalkable(StreetScene[s][StreetX],StreetScene[s][StreetY],z);
 }
+stock ReplaceGroveLamps(p) {
+    if(GroveLightsReplaced[p] || IsPlayerNPC(p)) return 0;
+    GroveLightsReplaced[p]=true;
+    new const models[]={1226,1231,1232,1290,1294,1297,1298};
+    for(new s;s<4;s++) {
+        new Float:z;
+        if(!StreetSceneGround(s,z)) continue;
+        for(new m;m<sizeof models;m++) RemoveBuildingForPlayer(p,models[m],StreetScene[s][StreetX],StreetScene[s][StreetY],z,20.0);
+    }
+    return 1;
+}
+
 stock StreetShoulder(p,model,Float:x,Float:y,Float:z,Float:dz,Float:angle,Float:draw=175.0) {
     new Float:ground;
     if(WasteCount[p]>=WASTE_OBJECTS || !TerrainWalkable(x,y,ground) || floatabs(ground-z)>1.7 ||
@@ -36,6 +52,10 @@ stock StreamStreetScenes(p,Float:px,Float:py,Float:pz) {
         if((px-x)*(px-x)+(py-y)*(py-y)>230.0*230.0 || !StreetSceneGround(s,z) || floatabs(z-pz)>23.0) continue;
         new region=StreetScene[s][StreetRegion];
         new Float:a=StreetScene[s][StreetHeading],Float:dx=floatsin(a,degrees),Float:dy=floatcos(a,degrees);
+        if(s%3!=2 && region!=REGION_DESERT && region!=REGION_RURAL) {
+            new pole=region==REGION_LV?3460:1294;
+            StreetShoulder(p,pole,x+dy*10.4,y-dx*10.4,z,0.0,a,165.0);
+        }
         for(new side=-1;side<=1;side+=2) {
             new Float:sx=x+dy*float(side)*12.5,Float:sy=y-dx*float(side)*12.5;
             StreetShoulder(p,props[region][0],sx,sy,z,region==REGION_RURAL?0.0:0.6,a);

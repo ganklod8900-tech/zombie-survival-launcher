@@ -324,7 +324,7 @@ public OnPlayerConnect(playerid) {
     CampBoundaryReset(playerid);GateHintAfter[playerid]=0;
     FieldDiscoveryNear[playerid]=0;ZAlertAfter[playerid]=0;
     HudProbeClear(playerid);HudEnableAfter[playerid]=0;
-    RichInterface[playerid]=false;StreetEffectsReady[playerid]=false;
+    RichInterface[playerid]=false;StreetEffectsReady[playerid]=false;GroveLightsReplaced[playerid]=false;
     if (IsPlayerNPC(playerid)) return 1;
     LivingPlayerExit(playerid);TerminalClose(playerid);InteractionReset(playerid);TerminalInputKind[playerid]=0;ClearWasteland(playerid);HudDestroy(playerid);HudNoticeUntil[playerid]=0;ScreamNoticeAfter[playerid]=0;CampSelection[playerid]=-1;
     CommandAt[playerid]=0;MenuRequestAt[playerid]=0;CarJob[playerid]=0;HackUntil[playerid]=0;SaleStable[playerid]=0;WVehicle[playerid]=0;WClone[playerid]=INVALID_VEHICLE_ID;
@@ -392,6 +392,7 @@ public OnPlayerSpawn(playerid) {
     for(new i,n=DB_GetRowCount(r);i<n;i++) { GivePlayerWeapon(playerid,WEAPON:DB_GetFieldInt(r,1),DB_GetFieldInt(r,2));WeaponPendingUntil[playerid][DB_GetFieldInt(r,0)]=GetTickCount()+3000; DB_SelectNextRow(r); }
     DB_FreeResultSet(r);HudCreate(playerid);MarkCamps(playerid);LivingPlayerSpawn(playerid);HudUpdate(playerid);TickWasteland(playerid,true);
     if(!IntroSpawnHint(playerid)) HudNotice(playerid,"M — открыть планшет",10);
+    ReplaceGroveLamps(playerid);
     if(!IsPlayerNPC(playerid)) HudProbeBegin(playerid);
     if(DownUntil[playerid]) ApplyAnimation(playerid,"PED","KO_shot_front",4.1,false,false,false,true,0,SYNC_ALL);
     return 1;
