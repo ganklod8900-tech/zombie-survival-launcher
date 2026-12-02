@@ -196,7 +196,7 @@ stock bool:EditorDelete(p,id,revision) {
         format(q,sizeof q,"SELECT count(*) FROM vehicles WHERE id=%d AND owner_id IS NULL;",stable);
         if(Scalar(q)!=1)return Rollback();
         v=CarByID(stable);
-        if(v!=INVALID_VEHICLE_ID&&(VehicleOccupied(v)||VehicleInWorkshop(v)))return Rollback();
+        if(v!=INVALID_VEHICLE_ID&&(VehicleOccupied(v)||VehicleInWorkshop(v)||NightTrunkSpace(v)))return Rollback();
     }
     format(q,sizeof q,"UPDATE lws_edits SET deleted=1,revision=revision+1 WHERE id=%d AND revision=%d AND deleted=0;",id,revision);
     if(!SQL(q)||Scalar("SELECT changes();")!=1)return Rollback();

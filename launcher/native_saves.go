@@ -235,12 +235,12 @@ func initializeSave(ctx context.Context, root string) error {
 		}
 	}
 	var extensions int
-	if e = db.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN('lws_meta','road_vehicle_slots','roadside_caches','field_intro','field_discovery','field_jobs','field_job_completions','camp_security');").Scan(&extensions); e != nil {
+	if e = db.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN('lws_meta','road_vehicle_slots','roadside_caches','field_intro','field_discovery','field_jobs','field_job_completions','camp_security','night_convoy');").Scan(&extensions); e != nil {
 		db.Close()
 		return e
 	}
 	db.Close()
-	if version > 0 && (version < nativeSchemaVersion || extensions < 8) {
+	if version > 0 && (version < nativeSchemaVersion || extensions < 9) {
 		if _, e = backupSave(ctx, file, filepath.Join(root, "scriptfiles", "before-migration")); e != nil {
 			return e
 		}

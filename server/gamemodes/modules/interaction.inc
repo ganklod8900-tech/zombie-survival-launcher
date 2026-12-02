@@ -17,6 +17,7 @@ stock bool:InteractionPick(playerid,&kind,&id,&stamp) {
     id=-1;
     stamp=0;
     if(Healthy && Auth[playerid] && Spawned[playerid] && !DownUntil[playerid] && RaidCurrent(playerid)>=0) {
+        if(NightAlt(playerid,id)) {kind=13;stamp=NightSerial;return true;}
         if(RaidInteract(playerid,id)) {kind=9;stamp=LWRaidCycle[playerid];return true;}
         return false;
     }
@@ -46,6 +47,7 @@ stock bool:InteractionPick(playerid,&kind,&id,&stamp) {
     }
     if(kind==1) return true;
     if(gate>=0) {kind=10;id=gate;return true;}
+    if(NightAlt(playerid,id)) {kind=13;stamp=NightSerial;return true;}
     for(new i;i<INFECTED_BODIES;i++) if(BodyExpire[i]>gettime() &&
         InteractionCandidate(playerid,BodyPos[i][0],BodyPos[i][1],BodyPos[i][2],3.1,best)) {
         kind=11;id=i;stamp=BodySerial[i];
@@ -141,6 +143,7 @@ stock InteractionHint(playerid) {
         case 10:format(text,sizeof text,"Рядом ворота лагеря");
         case 11:format(text,sizeof text,"Рядом добыча заражённого");
         case 12:format(text,sizeof text,"Рядом ящик припасов");
+        case 13:format(text,sizeof text,"Рядом цель ночного конвоя");
         case 9: {
             if(id==0) format(text,sizeof text,"Вскрыть дверь за 1 отмычку · есть %d",LockpickCount(playerid));
             else if(id==5) format(text,sizeof text,"Рядом выход из здания");
@@ -174,6 +177,7 @@ stock InteractionCards(playerid) {
         return 0;
     }
     new action[80],kind=InteractionKind[playerid],id=InteractionID[playerid];
+    if(kind==3 || kind==10 || kind==13) NightMenuSerial[playerid]=NightSerial;
     switch(kind) {
         case 1: {
             new name[MAX_PLAYER_NAME],title[128];GetPlayerName(id,name,sizeof name);format(title,sizeof title,"Помощь игроку %s [%d]",name,id);TerminalHeader(playerid,title);
@@ -213,6 +217,8 @@ stock InteractionCards(playerid) {
             TerminalCard(playerid,5,"Заправить","Потратить топливо из рюкзака","/refuel");
             TerminalCard(playerid,6,"Починить","Нужны инструменты и детали","/repair");
             TerminalCard(playerid,7,"Тюнинг","Нужна мастерская с питанием","/tune");
+            if(NightTrunkSpace(id)) TerminalCard(playerid,8,"Выгрузить ящик конвоя","Остановись и подойди к багажнику пешком","nc:unload");
+            else if(NightPhase==NIGHT_HAND && NightCarrier==Account[playerid]) TerminalCard(playerid,8,"Погрузить ящик конвоя","Нужно 8 свободных мест","nc:load");
         }
         case 4: {
             TerminalHeader(playerid,"Точка припасов");
@@ -239,6 +245,7 @@ stock InteractionCards(playerid) {
             TerminalCard(playerid,0,"Открыть склад","Выбери предмет и количество","page:1");
         }
         case 9:LivingMenuCards(playerid,40);
+        case 13:NightAltCards(playerid,id);
         case 10: {
             new camp=id%CAMP_COUNT,detail[160];
             TerminalHeader(playerid,CampNames[camp]);
@@ -248,6 +255,8 @@ stock InteractionCards(playerid) {
                 TerminalCard(playerid,0,"Вызвать охрану",detail,"gate-open");
             }
             TerminalCard(playerid,1,"Доска отряда","Можно пополнить склад или починить ворота","page:45");
+            if(id==NIGHT_CAMP && !CampIntegrity[camp] && NightPhase==NIGHT_HAND && NightCarrier==Account[playerid])
+                TerminalCard(playerid,2,"Передать ящик охране","При заклинивших воротах груз примут у шлюза","nc:deliver");
         }
         case 12: {
             TerminalHeader(playerid,"Оставленные припасы");

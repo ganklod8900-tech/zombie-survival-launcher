@@ -73,7 +73,7 @@ stock InfectedVisualTarget(slot,Float:x,Float:y,Float:z) {
     new Float:angle;
     if(!NPC_GetFacingAngle(Zombie[slot],angle)) return INVALID_PLAYER_ID;
     new hour=GetWorldTime();
-    new bool:night=hour>=21 || hour<6;
+    new bool:night=hour>=21 || hour<6 || NightDockArea(x,y);
     new best=INVALID_PLAYER_ID,Float:nearest=2500.0;
     for(new p;p<MAX_PLAYERS;p++) {
         if(!Auth[p] || !Spawned[p] || DownUntil[p] || GetPlayerVirtualWorld(p)!=0 ||

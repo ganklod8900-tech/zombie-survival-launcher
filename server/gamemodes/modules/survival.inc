@@ -70,6 +70,7 @@ public Tick() {
         if(!Auth[p] || !Spawned[p]) continue;
         if(WVehicle[p]) continue;
         Capture(p);
+        NightTickPlayer(p);
         InfectedFootsteps(p);
         RaidSearchTick(p);
         TickCarJob(p);

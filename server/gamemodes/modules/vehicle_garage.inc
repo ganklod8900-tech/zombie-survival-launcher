@@ -19,7 +19,7 @@ stock ShowGarage(playerid) {
     return 1;
 }
 stock bool:GarageStore(playerid,v,bool:checkPlace=true) {
-    if(!CarStopped(v) || VOwner[v]!=Account[playerid] || VehicleOccupied(v) || VehicleInWorkshop(v) || (checkPlace && (NearBase(playerid)==0 || !CarJobNear(playerid,v))) || !BeginPlayer(playerid)) return false;
+    if(!CarStopped(v) || VOwner[v]!=Account[playerid] || VehicleOccupied(v) || VehicleInWorkshop(v) || NightTrunkSpace(v) || (checkPlace && (NearBase(playerid)==0 || !CarJobNear(playerid,v))) || !BeginPlayer(playerid)) return false;
     if(!SnapshotVehicle(v)) return Rollback();
     new q[250];
     format(q,sizeof q,"UPDATE vehicle_garage SET parked=1 WHERE vehicle_id=%d AND parked=0;",VehicleID[v]);

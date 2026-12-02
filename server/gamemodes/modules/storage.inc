@@ -46,7 +46,7 @@ stock bool:Snapshot(playerid) {
             if(!SQL(q)) return false;
         }
     }
-    return StageCoopState(playerid);
+    return StageCoopState(playerid) && NightCheckpoint(playerid);
 }
 stock bool:BeginPlayer(playerid) {
     if(!Healthy || !Auth[playerid] || !SQL("BEGIN IMMEDIATE;")) return false;

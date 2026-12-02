@@ -23,6 +23,7 @@ new const LWRaidNames[4][]={
 new Float:LWRaidArrival[MAX_PLAYERS][3];
 new LWRaidObjects[MAX_PLAYERS][LW_ROOM_OBJECTS],LWRaidObjectCount[MAX_PLAYERS],LWRaidDoor[MAX_PLAYERS];
 stock RaidHide(p) {
+    NightHideRoom(p);
     for(new i;i<LWRaidObjectCount[p];i++)if(IsValidPlayerObject(p,LWRaidObjects[p][i]))DestroyPlayerObject(p,LWRaidObjects[p][i]);
     LWRaidObjectCount[p]=0;
     LWRaidDoor[p]=INVALID_OBJECT_ID;
@@ -87,6 +88,7 @@ stock RaidShow(p) {
     RaidRoomObject(p,1294,1000.0,1010.0,301.0);
     new Float:x,Float:y,Float:z;
     if(RaidServiceLanding(site,x,y,z)) RaidRoomObject(p,1491,999.2,1020.0,300.0);
+    NightShowRoom(p);
     return 1;
 }
 stock bool:RaidPrepareLogin(p) {
@@ -133,8 +135,12 @@ stock bool:RaidPrepareLogin(p) {
     World[p]=0;
     return true;
 }
-stock bool:RaidEnter(p,site,bool:place=true) {
-    if(site<0||site>=4||DownUntil[p]||RaidCurrent(p)>=0||(place&&(GetPlayerVirtualWorld(p)!=0||GetPlayerInterior(p)!=0||GetPlayerState(p)!=PLAYER_STATE_ONFOOT||!IsPlayerInRangeOfPoint(p,5.0,LWRaidEntry[site][0],LWRaidEntry[site][1],LWRaidEntry[site][2])))||!BeginPlayer(p))return false;
+stock bool:RaidEnter(p,site,bool:place=true,bool:service=false) {
+    if(site<0 || site>=LW_RAIDS || DownUntil[p] || RaidCurrent(p)>=0) return false;
+    new Float:x=LWRaidEntry[site][0],Float:y=LWRaidEntry[site][1],Float:z=LWRaidEntry[site][2];
+    if(service && !RaidServiceLanding(site,x,y,z)) return false;
+    if((place && (GetPlayerVirtualWorld(p)!=0 || GetPlayerInterior(p)!=0 || GetPlayerState(p)!=PLAYER_STATE_ONFOOT ||
+        !IsPlayerInRangeOfPoint(p,5.0,x,y,z))) || !BeginPlayer(p)) return false;
     new q[450];
     format(q,sizeof q,"SELECT count(*) FROM lws_raid_members WHERE account_id=%d;",Account[p]);
     if(Scalar(q)>0)return Rollback();
@@ -159,10 +165,11 @@ stock bool:RaidEnter(p,site,bool:place=true) {
     }
     format(q,sizeof q,"INSERT INTO lws_raid_members VALUES(%d,%d,%d,%.5f,%.5f,%.5f,%.4f);",Account[p],site,cycle,PX[p],PY[p],PZ[p],PA[p]);
     if(!SQL(q))return Rollback();
-    format(q,sizeof q,"UPDATE characters SET x=1000,y=992,z=300.9,angle=0,interior=0,world=%d WHERE account_id=%d;",LW_RAID_WORLD+site,Account[p]);
+    new Float:arrivalY=service ? 1018.5:992.0;
+    format(q,sizeof q,"UPDATE characters SET x=1000,y=%.1f,z=300.9,angle=0,interior=0,world=%d WHERE account_id=%d;",arrivalY,LW_RAID_WORLD+site,Account[p]);
     if(!SQL(q)||!CommitPlayer(p,"raid_enter"))return Rollback();
     PX[p]=1000.0;
-    PY[p]=992.0;
+    PY[p]=arrivalY;
     PZ[p]=300.9;
     PA[p]=0.0;
     Inside[p]=0;
@@ -344,7 +351,7 @@ stock RaidSpawnGuards(site) {
     }
     if(!occupied)return 0;
     new q[350];
-    format(q,sizeof q,"SELECT g.slot,g.hp FROM lws_raid_guards g JOIN lws_raids r ON r.id=g.site AND r.cycle=g.cycle WHERE g.site=%d AND g.hp>0 AND r.remaining>0 AND r.locked=0;",site);
+    format(q,sizeof q,"SELECT g.slot,g.hp FROM lws_raid_guards g JOIN lws_raids r ON r.id=g.site AND r.cycle=g.cycle WHERE g.site=%d AND g.hp>0 AND r.remaining>0 AND (r.locked=0 OR %d);",site,_:NightDockGuards(site));
     new DBResult:r=DB_ExecuteQuery(Database,q);
     if(!r)return 0;
     for(new row,n=DB_GetRowCount(r);row<n;row++){

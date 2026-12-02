@@ -36,12 +36,14 @@ stock bool:SnapshotVehicle(v) {
     format(q,sizeof q,"UPDATE vehicles SET x=%.5f,y=%.5f,z=%.5f,angle=%.4f,health=%.3f,fuel=%.5f,engine=%.5f,battery=%.5f,tyres=%.5f,armour_level=%d,locked=%d,destroyed=%d,revision=revision+1,updated_at=CAST((julianday('now')-2440587.5)*86400 AS INTEGER) WHERE id=%d AND revision=%d;",x,y,z,a,VHealth[v],VFuel[v],VEngine[v],VBattery[v],VTyres[v],VArmour[v],_:VLocked[v],_:VDead[v],VehicleID[v],VRevision[v]);
     if(!SQL(q)) return false;
     if(Scalar("SELECT changes();")!=1) { FailClosed("Vehicle revision conflict"); return false; }
-    return StageVehicleOdometer(v)!=0;
+    return StageVehicleOdometer(v)!=0 && NightVehicleCheckpoint(v);
 }
 stock bool:SaveVehicle(v) {
     if(!Healthy || !SQL("BEGIN IMMEDIATE;")) return false;
+    new bool:wreck=VDead[v] && NightTrunkSpace(v)!=0;
     if(!SnapshotVehicle(v) || !SQL("COMMIT;")) return Rollback();
-    VRevision[v]++; return true;
+    VRevision[v]++;
+    return !wreck || NightRead();
 }
 stock NearestVehicle(playerid) {
     if(GetPlayerInterior(playerid)!=0 || GetPlayerVirtualWorld(playerid)!=0) return INVALID_VEHICLE_ID;
@@ -57,7 +59,7 @@ stock bool:Transfer(playerid,bool:vehicle,target,item,count,bool:take) {
     if(vehicle && (target<=0 || target>=MAX_VEHICLES || !VehicleID[target] || VDead[target] || !CarAccess(playerid,target) || VehicleInWorkshop(target))) return false;
     if(!BeginPlayer(playerid)) return false;
     new table[20],column[20],id,capacity;
-    if(vehicle) { table="vehicle_cargo"; column="vehicle_id"; id=VehicleID[target]; capacity=VehicleCapacity(target); }
+    if(vehicle) { table="vehicle_cargo"; column="vehicle_id"; id=VehicleID[target]; capacity=VehicleCapacity(target)-NightTrunkSpace(target); }
     else { table="base_cargo"; column="base_id"; id=target; capacity=500; }
     new q[400]; format(q,sizeof q,"SELECT COALESCE(sum(qty),0) FROM %s WHERE %s=%d;",table,column,id);
     new stored=Scalar(q);

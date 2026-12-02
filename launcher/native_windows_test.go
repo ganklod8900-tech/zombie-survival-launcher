@@ -51,6 +51,7 @@ func TestWindowsRealOpenMPGracefulStop(t *testing.T) {
 			{"selftest.flag", "SELFTEST COMPLETE healthy=1"},
 			{"livingtest.flag", "LIVING SELFTEST COMPLETE healthy=1"},
 			{"livingrestart.flag", "LIVING RESTART COMPLETE healthy=1"},
+			{"nightrecover.flag", "NIGHT RECOVERY COMPLETE healthy=1"},
 		} {
 			// Keep the living fixtures together, with their own independent save.
 			if check.flag == "livingtest.flag" {

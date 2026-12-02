@@ -8,6 +8,93 @@ stock LivingTestClearBag(p) {
     format(q,sizeof q,"DELETE FROM inventory WHERE account_id=%d;",Account[p]);
     return SQL(q);
 }
+stock NightTransportTest(p,peer) {
+    NPC_SetPos(p,CampPos[0][0],CampPos[0][1],CampPos[0][2]);
+    Test(TerminalShow(p,NIGHT_PAGE) && TerminalChoose(p,1) && NightPhase==NIGHT_DOCKED &&
+        !NightStart(peer,false),"only one night convoy can start from the native camp menu");
+    TerminalClose(p);
+    new Float:fx,Float:fy,Float:fz,Float:sx,Float:sy,Float:sz,target;
+    NightPoint(NIGHT_FRONT,fx,fy,fz);
+    Test(NightPoint(NIGHT_SIDE,sx,sy,sz) && (sx-fx)*(sx-fx)+(sy-fy)*(sy-fy)>900.0,
+        "dock service approach has a distinct walkable entrance");
+    NPC_SetPos(p,sx,sy,sz);
+    Test(NightAlt(p,target) && target==NIGHT_SIDE && RaidEnter(p,NIGHT_DOCK,false,true) &&
+        PY[p]==1018.5 && NightRoomShown[p],"service route loads the back of the raid with a physical crate");
+    NPC_SetPos(peer,fx,fy,fz);
+    Test(NightAlt(peer,target) && target==NIGHT_FRONT && RaidEnter(peer,NIGHT_DOCK,false) &&
+        PY[peer]==992.0,"main route enters the loading hall ahead of the locked partition");
+    NPC_SetPos(p,1000.0,1012.0,300.9);
+    NPC_SetPos(peer,1000.0,1012.0,300.9);
+    new crew[8],name[24],bool:crewReady=true;
+    for(new i;i<sizeof crew;i++) {
+        format(name,sizeof name,"ZS_ConvoyCrew_%d",i);
+        crew[i]=NPC_Create(name);
+        if(!NPC_IsValid(crew[i])) {crewReady=false;continue;}
+        NPC_Spawn(crew[i]);
+        format(name,sizeof name,"__convoy_%d",i);
+        TestCharacter(crew[i],name);Spawned[crew[i]]=true;
+        if(!RaidEnter(crew[i],NIGHT_DOCK,false,true)) crewReady=false;
+        NPC_SetPos(crew[i],1000.0,1012.0,300.9);
+    }
+    Test(crewReady && NightAlt(p,target) && target==NIGHT_PICKUP && InteractionOpen(p) &&
+        TerminalChoose(p,0) && NightPhase==NIGHT_HAND && !NightRoomShown[p],"native Alt action picks up the crate for a ten-account crew");
+    new duplicates=_:NightTake(peer,false);
+    for(new i;i<sizeof crew;i++) if(NPC_IsValid(crew[i])) {
+        if(NightTake(crew[i],false)) duplicates++;
+        RaidExit(crew[i],true,true);
+        Auth[crew[i]]=false;Spawned[crew[i]]=false;NPC_Destroy(crew[i]);
+    }
+    Test(!duplicates,"nine competing accounts cannot claim the same marked crate");
+    Test(RaidExit(p,true,true) && RaidExit(peer,true),"crew leaves the storehouse through both exits");
+    new v=CarByID(1),q[255];
+    Test(v!=INVALID_VEHICLE_ID,"convoy has an ordinary persistent car for transport");
+    if(v==INVALID_VEHICLE_ID) return 0;
+    VLocked[v]=false;
+    format(q,sizeof q,"INSERT INTO vehicle_cargo(vehicle_id,item,qty) VALUES(%d,0,%d);",VehicleID[v],VehicleCapacity(v)-NIGHT_SPACE+1);
+    Test(SQL(q) && !NightMoveTrunk(p,v,true,false),"a full trunk rejects the reserved crate volume");
+    format(q,sizeof q,"UPDATE vehicle_cargo SET qty=qty-1 WHERE vehicle_id=%d AND item=0;",VehicleID[v]);
+    Test(SQL(q) && LivingTestSeed(p,0,1) && NightMoveTrunk(p,v,true,false) && NightTrunkSpace(v)==NIGHT_SPACE &&
+        !Transfer(p,true,v,0,1,false) && ItemQty(p,0)==1,"crate fills the reserved volume and prevents inventory overfill");
+    Test(!NightMoveTrunk(p,v,true,false),"stale loading cannot add a second crate");
+    return 1;
+}
+stock NightResumeTest(p) {
+    new v=CarByID(1);
+    Test(v!=INVALID_VEHICLE_ID && NightPhase==NIGHT_TRUNK && NightTrunkSpace(v)==NIGHT_SPACE,
+        "convoy crate remains in the same persistent trunk on restart");
+    if(v==INVALID_VEHICLE_ID) return 0;
+    VDead[v]=true;VHealth[v]=0.0;
+    Test(SaveVehicle(v) && NightPhase==NIGHT_GROUND && IsValidObject(NightObject) &&
+        !NightTrunkSpace(v),"wreck drops one physical crate in the same transaction");
+    DestroyVehicle(v);VehicleID[v]=0;
+    Test(NightTake(p,false) && !NightTake(p,false),"salvage from the wreck is exclusive");
+    v=CarByID(2);
+    Test(v!=INVALID_VEHICLE_ID,"replacement car is available");
+    if(v==INVALID_VEHICLE_ID) return 0;
+    VLocked[v]=false;
+    Test(NightMoveTrunk(p,v,true,false) && NightMoveTrunk(p,v,false,false),
+        "crate can transfer to and from a replacement car");
+    Test(!NightDeliver(p,true),"delivery checks the real destination");
+    new parts=LivingStock(NIGHT_CAMP,7),fuel=LivingStock(NIGHT_CAMP,4);
+    Test(SQL("UPDATE camp_security SET integrity=0,lit=0 WHERE camp=1;") && LoadCampSecurity() &&
+        NightDeliver(p,false) && !NightDeliver(p,false) && CampLit[NIGHT_CAMP] && CampIntegrity[NIGHT_CAMP]==100 &&
+        LivingStock(NIGHT_CAMP,7)==parts+8 && LivingStock(NIGHT_CAMP,4)==fuel+4 && !NightStart(p,false),
+        "delivery restores camp power and deposits supplies once before cooldown");
+    Test(SQL("UPDATE night_convoy SET until_at=0;") && NightRead() && NightStart(p,false) && NightTake(p,false),
+        "a later cycle can leave a crate in somebody's hands");
+    NightPoint(NIGHT_SIDE,PX[p],PY[p],PZ[p]);
+    Test(SavePlayer(p),"held crate records its last outdoor position");
+    return 1;
+}
+stock NightRecoverTest() {
+    new Float:x,Float:y,Float:z,Float:ground;
+    Test(NightPhase==NIGHT_GROUND && NightCarrier==0 && NightVehicle==0 && IsValidObject(NightObject) &&
+        NightPoint(NIGHT_PICKUP,x,y,z) && TerrainWalkable(x,y,ground) && floatabs(z-ground-0.9)<0.2,
+        "boot recovers a held crate as a physical box on walkable ground");
+    Test(Scalar("SELECT count(*) FROM events WHERE action='night_convoy_delivery';")==1,
+        "recovery never duplicates the previous delivery reward");
+    printf("NIGHT RECOVERY COMPLETE healthy=%d",_:Healthy);
+}
 stock LivingTest() {
     new p=NPC_Create("ZS_LivingProbe"),peer=NPC_Create("ZS_LivingPeer"),q[600];
     Test(NPC_IsValid(p)&&NPC_IsValid(peer),"living native actors available");
@@ -170,6 +257,7 @@ stock LivingTest() {
         ZDomain[s]=0;
     }
     LivingTestClearBag(p);
+    NightTransportTest(p,peer);
     Test(RaidEnter(p,0,false),"unfinished raid prepared for process restart");
     NPC_SetPos(p,PX[p],PY[p],PZ[p]);
     format(q,sizeof q,"UPDATE lws_raids SET remaining=456 WHERE id=0;");
@@ -201,6 +289,7 @@ stock LivingRestartTest() {
     StoryAdvance();
     Test(LivingStock(0,0)==before&&Scalar("SELECT count(*) FROM lws_story_claims;")==6,"restart cannot duplicate completed story rewards");
     Test(LWHordeState[0]==3,"defeated horde cooldown survives restart");
+    NightResumeTest(p);
     Auth[p]=false;
     Spawned[p]=false;
     printf("LIVING RESTART COMPLETE healthy=%d",_:Healthy);

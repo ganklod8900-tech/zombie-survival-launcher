@@ -42,6 +42,7 @@ stock FieldIntroCards(p) {
 }
 stock FieldBoardCards(p) {
     TerminalHeader(p,"Доска отряда · прогресс общий");
+    TerminalCard(p,FIELD_JOBS,"Ночной конвой","Склад в доках · доставить ящик в Энджел-Пайн","page:47");
     for(new job;job<FIELD_JOBS;job++) {
         new cycle,camp,site,progress,needed,due,cooldown,desc[160],action[32];
         if(!FieldJobRead(job,cycle,camp,site,progress,needed,due,cooldown)) continue;

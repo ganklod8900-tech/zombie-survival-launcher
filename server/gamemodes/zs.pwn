@@ -37,6 +37,15 @@ forward bool:FieldStageCache(p,site);
 forward bool:FieldAidStage(helper,target);
 forward FieldJobsTick();
 forward FieldDiscoverNearby(p);
+forward bool:NightCheckpoint(p);
+forward bool:NightVehicleCheckpoint(v);
+forward NightTrunkSpace(v);
+forward bool:NightRead();
+forward bool:NightDockArea(Float:x,Float:y);
+forward bool:NightDockGuards(site);
+forward NightTickPlayer(p);
+forward NightShowRoom(p);
+forward NightHideRoom(p);
 forward bool:CampSpawnReady(c);
 forward InfectedBodyTick();
 forward InfectedBodyDrop(kind,Float:x,Float:y,Float:z);
@@ -132,6 +141,7 @@ new const ItemLabels[ITEMS][]={"еда","вода","аптечка","вакци�
 #include "modules/living_story.inc"
 #include "modules/living_editor.inc"
 #include "modules/field_jobs.inc"
+#include "modules/night_convoy.inc"
 #include "modules/commands.inc"
 #include "modules/terminal.inc"
 #include "modules/interaction.inc"
@@ -150,7 +160,7 @@ main() {}
 public OnGameModeInit() {
     SetGameModeText("Zombie Survival Co-op / 10");
     SetServerRule("coop_humans", "0"); SetServerRule("coop_human_limit", "10");
-    SetServerRule("coop_npcs", "0"); SetServerRule("coop_version", "0.16.0"); SetServerRule("coop_state", "ready");
+    SetServerRule("coop_npcs", "0"); SetServerRule("coop_version", "0.17.0"); SetServerRule("coop_state", "ready");
     UsePlayerPedAnims(); ManualVehicleEngineAndLights(); DisableInteriorEnterExits(); EnableStuntBonusForAll(false);
     Database=DB_Open("survival.sqlite");
     if (!Database) { print("FATAL: cannot open survival.sqlite"); SendRconCommand("exit"); return 0; }
@@ -177,6 +187,7 @@ public OnGameModeInit() {
     if(!LoadRoadCaches() || !FieldJobsTick()) {FailClosed("Roadside supplies");return 0;}
     MarkExpeditions();LoadWastelandLandmarks();
     if(!LivingLoad()) {FailClosed("Living world initialization");return 0;}
+    if(!NightLoad()) {FailClosed("Night convoy initialization");return 0;}
     LauncherControlInit();
     SetTimer("HandlingTick",250,true);
     SetTimer("Tick",1000,true); SetTimer("Checkpoint",15000,true);
@@ -186,6 +197,7 @@ public OnGameModeInit() {
     if(fexist("campaignresume.flag")) {CampaignMidResume();SendRconCommand("exit");return 1;}
     if(fexist("livingtest.flag")) {LivingTest();SendRconCommand("exit");return 1;}
     if(fexist("livingrestart.flag")) {LivingRestartTest();SendRconCommand("exit");return 1;}
+    if(fexist("nightrecover.flag")) {NightRecoverTest();SendRconCommand("exit");return 1;}
     if (fexist("selftest.flag")) { SelfTest(); SendRconCommand("exit"); return 1; }
     if (fexist("restartcheck.flag")) { RestartTest(); SendRconCommand("exit"); return 1; }
     if (fexist("crashcheck.flag")) { CrashProbe(); return 1; }
@@ -223,6 +235,7 @@ public OnPlayerDisconnect(playerid, reason) {
     #pragma unused reason
     CancelWorkshop(playerid);CarJob[playerid]=0;HackUntil[playerid]=0;SaleStable[playerid]=0;
     if (!IsPlayerNPC(playerid) && Auth[playerid] && Healthy) SavePlayer(playerid);
+    NightLeave(playerid,false);
     if(Auth[playerid] && Healthy && LastVehicle[playerid]>0 && VehicleID[LastVehicle[playerid]]) SaveVehicle(LastVehicle[playerid]);
     ResetTeam(playerid);
     LastVehicle[playerid]=0; Auth[playerid]=false; Spawned[playerid]=false; Generation[playerid]++;
@@ -275,6 +288,7 @@ public OnPlayerDeath(playerid,killerid,WEAPON:reason) {
     LivingPlayerExit(playerid);TerminalClose(playerid);InteractionReset(playerid);TerminalInputKind[playerid]=0;ClearWasteland(playerid);HudDestroy(playerid);CancelWorkshop(playerid);CarJob[playerid]=0;
     new Float:deathX=PX[playerid],Float:deathY=PY[playerid],Float:deathZ=PZ[playerid];
     LivingDeathPosition(playerid,deathX,deathY,deathZ);
+    NightLeave(playerid,true);
     Spawned[playerid]=false; Search[playerid]=-1; RepairTarget[playerid]=0; Bleeding[playerid]=false; Fracture[playerid]=false;
     AssignRandomCamp(playerid); HP[playerid]=100.0; Armour[playerid]=0.0;
     Hunger[playerid]=100.0; Thirst[playerid]=100.0; Infection[playerid]=0.0; Inside[playerid]=0; World[playerid]=0;
@@ -322,10 +336,11 @@ public DestroyDeadCar(vehicleid,stableid) {
 
 public OnPlayerUpdate(playerid) {
     if(!CheckCampCrossing(playerid)) return 0;
-    if(Auth[playerid] && Spawned[playerid] && Fracture[playerid] && GetPlayerState(playerid)==PLAYER_STATE_ONFOOT) {
+    if(Auth[playerid] && Spawned[playerid] && GetPlayerState(playerid)==PLAYER_STATE_ONFOOT &&
+       (Fracture[playerid] || (NightPhase==NIGHT_HAND && NightCarrier==Account[playerid]))) {
         new Float:x,Float:y,Float:z; GetPlayerVelocity(playerid,x,y,z);
-        new Float:horizontal=floatsqroot(x*x+y*y);
-        if(horizontal>0.08) SetPlayerVelocity(playerid,x*0.08/horizontal,y*0.08/horizontal,z);
+        new Float:horizontal=floatsqroot(x*x+y*y),Float:limit=Fracture[playerid]?0.08:0.14;
+        if(horizontal>limit) SetPlayerVelocity(playerid,x*limit/horizontal,y*limit/horizontal,z);
     }
     return 1;
 }
