@@ -8,7 +8,7 @@ stock InteractionSelfTest(p) {
     new car=CreateVehicle(400,1402.0,-1400.0,13.3,0.0,1,1,-1);
     VehicleID[car]=900001;VDead[car]=false;VLocked[car]=true;
     Test(InteractionPick(p,kind,id,stamp) && kind==3 && id==car && stamp==900001,"Alt captures the nearby car and its durable identity");
-    Test(InteractionOpen(p) && TerminalRows[p]==8,"locked car interaction exposes keys, break-in and trunk actions");
+    Test(InteractionOpen(p) && TerminalRows[p]==9 && !strcmp(TerminalAction[p][2],"/breakin") && !strcmp(TerminalAction[p][8],"street:search"),"locked car interaction includes keys, break-in, trunk and nearby street search");
     VehicleID[car]=900002;
     Test(!InteractionValid(p) && !TerminalChoose(p,0),"reused vehicle handles cannot redirect a pending interaction");
     VehicleID[car]=0;DestroyVehicle(car);InteractionReset(p);

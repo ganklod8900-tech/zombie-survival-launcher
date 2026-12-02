@@ -16,6 +16,10 @@ stock bool:FieldStageCache(p,site) {
     new q[190];format(q,sizeof q,"UPDATE field_intro SET stage=2 WHERE account=%d AND stage=1 AND target=%d;",Account[p],site);
     return FieldDiscover(p,site) && SQL(q);
 }
+stock bool:FieldStageStreet(p) {
+    new q[220];format(q,sizeof q,"INSERT INTO field_intro VALUES(%d,2,-1) ON CONFLICT(account) DO UPDATE SET stage=2 WHERE field_intro.stage<2;",Account[p]);
+    return SQL(q) && Scalar("SELECT changes();")==1;
+}
 stock bool:FieldIntroStart(p,site) {
     if(site<0 || site>=sizeof WorldLocation || !RoadCacheActive[site] || PlayerCamp(p)<0 || DownUntil[p] ||
        !IsPlayerInRangeOfPoint(p,1500.0,RoadCachePos[site][0],RoadCachePos[site][1],RoadCachePos[site][2]) || !BeginPlayer(p)) return false;

@@ -1,6 +1,7 @@
 // Fortified rectangular compounds with one staffed southern entrance.
 new CampGateObject[CAMP_COUNT],CampGateUntil[CAMP_COUNT],CampExitObject[CAMP_COUNT],CampExitUntil[CAMP_COUNT];
 new Float:CampExitZ[CAMP_COUNT];
+new CampGateGuard[CAMP_COUNT][2],GateDefenseNotice[MAX_PLAYERS];
 new Float:CampGateX[CAMP_COUNT],Float:CampGateY[CAMP_COUNT],Float:CampGateZ[CAMP_COUNT];
 new GateRequest[MAX_PLAYERS],GateReady[MAX_PLAYERS],GateHintAfter[MAX_PLAYERS];
 new GatePrevious[MAX_PLAYERS],bool:GateTracked[MAX_PLAYERS],Float:GatePreviousPos[MAX_PLAYERS][3];
@@ -9,6 +10,7 @@ stock CampBoundaryReset(p) {
     GateTracked[p]=false;
     GateRequest[p]=0;
     GateReady[p]=0;
+    GateDefenseNotice[p]=0;
 }
 stock CampBoundaryXY(Float:x,Float:y) {
     for(new c;c<CAMP_COUNT;c++)
@@ -68,6 +70,10 @@ stock LoadCampGates() {
         for(new side=-1;side<=1;side+=2) {
             new Float:gx=CampGateX[c]+float(side)*8.0,Float:gy=CampGateY[c]+6.0,Float:gz=CampWallGround(c,gx,gy);
             CreateObject(3279,gx,gy,gz,0.0,0.0,0.0,220.0);
+            new Float:postX=CampGateX[c]+float(side)*4.4,Float:postY=CampGateY[c]+3.2;
+            new guard=CreateActor(287,postX,postY,CampWallGround(c,postX,postY)+0.9,180.0);
+            CampGateGuard[c][(side+1)/2]=guard;
+            if(IsValidActor(guard)) SetActorInvulnerable(guard,true);
             CreateObject(1459,gx,CampGateY[c]-8.0,CampWallGround(c,gx,CampGateY[c]-8.0)+0.6,0.0,0.0,20.0,180.0);
         }
     }
@@ -79,11 +85,11 @@ stock CampGateNear(p,Float:range=9.5) {
     for(new c;c<CAMP_COUNT;c++) if(IsPlayerInRangeOfPoint(p,range,CampPos[c][0],CampPos[c][1]+CampHalfSize[c][1],CampExitZ[c]+0.9)) return c+CAMP_COUNT;
     return -1;
 }
-stock MarkCampEntrance(p,c) {
+stock MarkCampEntrance(p,c,bool:notify=true) {
     if(c<0 || c>=CAMP_COUNT || GetPlayerVirtualWorld(p)!=0) return 0;
     new Float:x=CampGateX[c],Float:y=CampGateY[c]-5.0,Float:z=CampWallGround(c,x,y);
-    FieldWaypoint(p,x,y,z+0.9,5.0,CampNames[c]);
-    HudNotice(p,"Лагерь отмечен на радаре");
+    if(!FieldWaypoint(p,x,y,z+0.9,5.0,CampNames[c])) return 0;
+    if(notify) HudNotice(p,"Лагерь отмечен на радаре");
     return 1;
 }
 stock bool:CampGatePassage(c,Float:x,Float:y,Float:z) {
@@ -101,7 +107,7 @@ stock bool:CampBlocksCrossing(Float:x,Float:y,Float:tx,Float:ty,Float:z) {
     return !CampGateCrossingAllowed(CampBoundaryXY(x,y),CampBoundaryXY(tx,ty),tx,ty,z);
 }
 stock CampGateRequest(p,gate) {
-    if(gate<0 || gate>=2*CAMP_COUNT || DownUntil[p] || CampGateNear(p)!=gate) return 0;
+    if(gate<0 || gate>=2*CAMP_COUNT || !Auth[p] || !Spawned[p] || DownUntil[p] || CampGateNear(p)!=gate) return 0;
     new c=gate%CAMP_COUNT;
     if(gate>=CAMP_COUNT) {
         if(PlayerCamp(p)!=c) {HudNotice(p,"Этот выход открывается только из лагеря.");return 0;}
@@ -118,8 +124,7 @@ stock CampGateRequest(p,gate) {
         return 1;
     }
     if(GateRequest[p]==c+1) {
-        new message[110];format(message,sizeof message,"Проверка идёт. Осталось %d сек.",GateReady[p]>gettime()?GateReady[p]-gettime():0);
-        HudNotice(p,message);
+        HudNotice(p,"Охрана готовит проход. Ворота откроются сами.");
         return 1;
     }
     new Float:x,Float:y,Float:z;
@@ -128,26 +133,67 @@ stock CampGateRequest(p,gate) {
     if(BasePowered[c] && !BlackoutCircuit(c,1)) wait+=4;
     GateRequest[p]=c+1;
     GateReady[p]=gettime()+wait;
+    GateDefenseNotice[p]=0;
     if(wait>6) HudNotice(p,"Шлюз обесточен. Охрана готовит ручное открытие.");
-    else HudNotice(p,wait==2 ? "Охрана готовит выход. Оставайся у ворот.":"Карантинная проверка: 6 секунд. Оставайся у ворот.");
+    else HudNotice(p,"Оставайся у ворот. Охрана прикроет подход и откроет проход.");
     return 1;
 }
+stock GateThreat(c) {
+    new closest=-1,Float:best=256.0;
+    for(new slot;slot<ZCOUNT;slot++) {
+        new npc=Zombie[slot],Float:x,Float:y,Float:z;
+        if(ZDomain[slot]==2 || !NPC_IsValid(npc) || NPC_IsDead(npc) || NPC_GetVirtualWorld(npc)!=0 ||
+            !NPC_GetPos(npc,x,y,z) || y>CampGateY[c]+1.0 || floatabs(z-(CampGateZ[c]+0.9))>3.5) continue;
+        new Float:dx=x-CampGateX[c],Float:dy=y-(CampGateY[c]-3.0),Float:distance=dx*dx+dy*dy;
+        if(distance<best) {best=distance;closest=npc;}
+    }
+    return closest;
+}
+stock bool:GateDefend(c) {
+    for(new post;post<2;post++) {
+        new npc=GateThreat(c);
+        if(npc<0) return true;
+        new guard=CampGateGuard[c][post];
+        if(IsValidActor(guard)) {
+            new Float:x,Float:y,Float:z,Float:gx,Float:gy,Float:gz;
+            NPC_GetPos(npc,x,y,z);GetActorPos(guard,gx,gy,gz);
+            SetActorFacingAngle(guard,-atan2(x-gx,y-gy));
+            ApplyActorAnimation(guard,"RIFLE","RIFLE_fire",4.1,false,false,false,false,600);
+        }
+        NPC_Kill(npc);
+    }
+    return GateThreat(c)<0;
+}
 stock TickCampGates() {
-    new now=gettime();
+    new now=gettime(),bool:clear[CAMP_COUNT];
+    for(new c;c<CAMP_COUNT;c++) {
+        clear[c]=true;
+        if(!CampIntegrity[c]) continue;
+        for(new p;p<MAX_PLAYERS;p++) if(Auth[p] && Spawned[p] && CampGateNear(p,24.0)==c) {
+            clear[c]=GateDefend(c);
+            break;
+        }
+    }
     for(new p;p<MAX_PLAYERS;p++) if(GateRequest[p]) {
         new c=GateRequest[p]-1;
         if(!Auth[p] || !Spawned[p] || DownUntil[p] || CampGateNear(p)!=c) {GateRequest[p]=0;continue;}
         if(GateReady[p]>now) continue;
-        GateRequest[p]=0;
-        new Float:x,Float:y,Float:z;GetPlayerPos(p,x,y,z);
-        if(CampBoundaryXY(x,y)!=c && InfectedNear(CampGateX[c],CampGateY[c]-3.0,CampGateZ[c]+0.9,16.0)>0) {
-            HudNotice(p,"Вход закрыт: у ворот заражённые. Уведи их или зачисти проход.");
+        if(!CampIntegrity[c] || !IsValidObject(CampGateObject[c])) {
+            GateRequest[p]=0;HudNotice(p,"Ворота повреждены.");continue;
+        }
+        if(!clear[c]) {
+            if(GateDefenseNotice[p]<=now) {
+                GateDefenseNotice[p]=now+8;
+                HudNotice(p,"Охрана зачищает проход. Ворота откроются автоматически.");
+            }
             continue;
         }
-        if(!CampIntegrity[c] || !IsValidObject(CampGateObject[c])) {HudNotice(p,"Ворота повреждены.");continue;}
-        CampGateUntil[c]=now+15;
-        MoveObject(CampGateObject[c],CampGateX[c],CampGateY[c],CampGateZ[c]+10.0,5.0);
-        HudNotice(p,"Ворота открываются на 15 секунд.");
+        GateRequest[p]=0;
+        if(CampGateUntil[c]<=now) {
+            CampGateUntil[c]=now+15;
+            MoveObject(CampGateObject[c],CampGateX[c],CampGateY[c],CampGateZ[c]+10.0,5.0);
+        }
+        HudNotice(p,"Охрана открыла ворота. Проходи.");
     }
     for(new c;c<CAMP_COUNT;c++) if(CampGateUntil[c] && (CampGateUntil[c]<=now || !CampIntegrity[c])) {
         new bool:obstructed;
@@ -188,6 +234,7 @@ stock CheckCampCrossing(p) {
             }
             return 0;
         }
+        IntroCrossingHint(p,current);
     }
     GateTracked[p]=true;GatePrevious[p]=current;
     GatePreviousPos[p][0]=x;GatePreviousPos[p][1]=y;GatePreviousPos[p][2]=z;

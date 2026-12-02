@@ -5,39 +5,67 @@
 
 new FieldSelectedJob[MAX_PLAYERS],FieldSelectedCycle[MAX_PLAYERS];
 
+stock IntroStreetDone(p) {
+    if(PlayerCamp(p)>=0) return 0;
+    new nearest=-1,Float:best=100000000.0,Float:x,Float:y,Float:z;
+    GetPlayerPos(p,x,y,z);
+    for(new c;c<CAMP_COUNT;c++) if(CampIntegrity[c]>0) {
+        new Float:dx=x-CampGateX[c],Float:dy=y-CampGateY[c],Float:distance=dx*dx+dy*dy;
+        if(distance<best) {best=distance;nearest=c;}
+    }
+    return MarkCampEntrance(p,nearest,false);
+}
+stock IntroSpawnHint(p) {
+    if(IsPlayerNPC(p) || DownUntil[p] || GetPlayerVirtualWorld(p)!=0 || GetPlayerInterior(p)!=0) return 0;
+    new stage,site;
+    if(!FieldIntroRead(p,stage,site) || stage>=3) return 0;
+    if(stage==2) {
+        if(IntroStreetDone(p)) HudNotice(p,"Цель: вернись в лагерь. У отмеченных ворот вызови охрану через Alt.",12);
+        else if(PlayerCamp(p)>=0) HudNotice(p,"Забери награду: M → Что делать сейчас → Забрать набор.",12);
+        else HudNotice(p,"Цель: вернись в лагерь. Маршруты доступны на тактической карте.",12);
+    } else if(PlayerCamp(p)>=0) {
+        MarkCampEntrance(p,PlayerCamp(p),false);
+        HudNotice(p,"Первая цель: выйди через отмеченные ворота и обыщи улицу. Подробнее в меню M.",12);
+    } else HudNotice(p,"Первая цель: Alt → Обыскать улицу. Подробности в меню M.",12);
+    return 1;
+}
+stock IntroCrossingHint(p,c) {
+    if(IsPlayerNPC(p) || DownUntil[p]) return 0;
+    new stage,site;
+    if(!FieldIntroRead(p,stage,site)) return 0;
+    if(c>=0 && stage==2) return HudNotice(p,"Ты в лагере. Открой M → Что делать сейчас → Забрать набор.",10);
+    if(c<0 && stage<2) return HudNotice(p,"Остановись за воротами: Alt → Обыскать улицу.",10);
+    return 0;
+}
 stock FieldIntroCards(p) {
     new stage,site;
     if(!FieldIntroRead(p,stage,site)) return 0;
-    TerminalHeader(p,"Первая вылазка");
-    if(stage==3) {
-        TerminalCard(p,0,"Отметить транспорт","Проверь дверь, топливо и состояние двигателя","road:near");
-        TerminalCard(p,1,"Доска отряда","Общие вылазки с наградой для поселения","page:45");
+    TerminalHeader(p,"Что делать сейчас");
+    if(stage>=3) {
+        new detail[150];TabletObjective(p,detail,sizeof detail);
+        TerminalCard(p,0,"Продолжить кампанию",detail,"track:objective");
+        TerminalCard(p,1,"Отметить транспорт","У машины нажми Alt: замок, топливо, багажник","road:near");
+        TerminalCard(p,2,"Доска отряда","Совместные вылазки за наградами","page:45");
         return 1;
     }
     if(stage==2) {
-        TerminalCard(p,0,"Отметить ворота","Вернись в ближайший лагерь","fi:return");
-        TerminalCard(p,1,"Забрать набор","В лагере: отмычка и бинт · нужно 2 места","fi:finish");
+        if(PlayerCamp(p)>=0) TerminalCard(p,0,"3. Забрать набор","Отмычка и бинт · освободи 2 места в рюкзаке","fi:finish");
+        else TerminalCard(p,0,"3. Вернуться в лагерь","Отметь ворота и вызови охрану через Alt","fi:return");
         return 1;
     }
-    if(stage==1) {
-        TerminalCard(p,0,"Продолжить маршрут","У ящика нажми Alt → Обыскать","fi:route");
-        TerminalCard(p,1,"Найти машину по пути","У машины нажми Alt и проверь состояние","road:near");
-        return 1;
-    }
-    new Float:x,Float:y,Float:z,bool:used[sizeof WorldLocation];
-    GetPlayerPos(p,x,y,z);
-    for(new i;i<3;i++) {
+    if(PlayerCamp(p)>=0) TerminalCard(p,0,"1. Выйти из лагеря","Отметь ворота. У них нажми Alt → Вызвать охрану","fi:exit");
+    TerminalCard(p,1,"2. Обыскать улицу","За стенами остановись и нажми Alt → Обыскать улицу. Стой на месте 4 секунды.","street:search");
+    if(stage==1 && site>=0 && site<sizeof WorldLocation && RoadCacheActive[site])
+        TerminalCard(p,3,"Продолжить поиск отмеченного ящика","Подойди к ящику и нажми Alt → Обыскать ящик","fi:route");
+    else if(PlayerCamp(p)>=0) {
+        new Float:x,Float:y,Float:z,bool:used[sizeof WorldLocation];
+        GetPlayerPos(p,x,y,z);
         new target=RoadCacheNearest(x,y,used,1500.0);
-        if(target<0) break;
-        used[target]=true;
-        new title[140],detail[140],action[40];
-        new Float:dx=x-RoadCachePos[target][0],Float:dy=y-RoadCachePos[target][1];
-        format(title,sizeof title,"%s",RoadCacheNames[floatround(WorldLocation[target][3])]);
-        format(detail,sizeof detail,"%.0f м · обыскать ящик и вернуться в лагерь",floatsqroot(dx*dx+dy*dy));
-        format(action,sizeof action,"fi:start:%d",target);
-        TerminalCard(p,i,title,detail,action);
+        if(target>=0) {
+            new action[40];format(action,sizeof action,"fi:start:%d",target);
+            TerminalCard(p,3,"Альтернативный путь: ящик припасов","Отметить отдельный тайник за лагерем",action);
+        }
     }
-    TerminalCard(p,4,"Подготовка","Ворота: Alt → Вызвать охрану. В пути иди тихо.","/help");
     return 1;
 }
 stock FieldBoardCards(p) {
@@ -77,6 +105,12 @@ stock FieldJobCards(p) {
     return 1;
 }
 stock bool:FieldMenuAction(p,const action[]) {
+    if(!strcmp(action,"fi:exit")) {
+        TerminalClose(p);
+        new c=PlayerCamp(p);
+        if(c>=0 && MarkCampEntrance(p,c,false)) HudNotice(p,"У отмеченных ворот нажми Alt → Вызвать охрану.");
+        return true;
+    }
     if(!strfind(action,"fi:start:")) {
         new site=strval(action[9]);
         if(FieldIntroStart(p,site)) {
@@ -90,7 +124,10 @@ stock bool:FieldMenuAction(p,const action[]) {
         new stage,site;
         FieldIntroRead(p,stage,site);
         TerminalClose(p);
-        if(!strcmp(action,"fi:return") && stage==2) MarkCampEntrance(p,TabletNearestCamp(p));
+        if(!strcmp(action,"fi:return") && stage==2) {
+            if(IntroStreetDone(p)) HudNotice(p,"Ворота отмечены. У них нажми Alt → Вызвать охрану.");
+            else HudNotice(p,"Исправных ворот поблизости нет. Найди лагерь на тактической карте.");
+        }
         else if(!strcmp(action,"fi:route") && stage==1 && site>=0 && site<sizeof WorldLocation && RoadCacheActive[site]) {
             FieldWaypoint(p,RoadCachePos[site][0],RoadCachePos[site][1],RoadCachePos[site][2],5.0);
             HudNotice(p,"Цель: обыскать отмеченный ящик.");

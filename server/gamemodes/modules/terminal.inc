@@ -118,13 +118,18 @@ stock ShowTerminalList(p) {
         format(title,sizeof title,"%s",TerminalListTitle[p]);
         format(body,sizeof body,"Действие\tПодробности");
     }
+    new first;
     if(TerminalPage[p]==0) {
+        format(line,sizeof line,"\n%s\t%s",TerminalListLabel[p][0],TerminalListDetail[p][0]);
+        strcat(body,line,sizeof body);
+        TerminalListRow[p][count++]=0;
+        first=1;
         strcat(body,"\nРюкзак\tПредметы и склад\nКоманда\tПомощь, роли и радио\nТранспорт\tДействия с машиной рядом",sizeof body);
         TerminalListRow[p][count++]=-2;
         TerminalListRow[p][count++]=-7;
         TerminalListRow[p][count++]=-4;
     }
-    for(new row;row<TerminalRows[p];row++) {
+    for(new row=first;row<TerminalRows[p];row++) {
         if(!TerminalAction[p][row][0]) continue;
         format(line,sizeof line,"\n%s\t%s",TerminalListLabel[p][row],TerminalListDetail[p][row]);
         strcat(body,line,sizeof body);
@@ -179,7 +184,7 @@ stock TerminalShow(playerid,page=0) {
         case 0: {
             TerminalHeader(playerid,LWStoryNames[LWStoryPhase]);
             new objective[160];TabletObjective(playerid,objective,sizeof objective);
-            TerminalCard(playerid,0,"Отметить цель",objective,"track:objective");
+            TerminalCard(playerid,0,"Что делать сейчас","Текущий шаг, маршрут и награда","page:44");
             TerminalCard(playerid,1,"Журнал кампании","Прогресс команды","page:30");
             format(objective,sizeof objective,"Ближайшее укрытие · %s",CampNames[TabletNearestCamp(playerid)]);
             TerminalCard(playerid,2,"Тактическая карта",objective,"page:41");
@@ -191,7 +196,7 @@ stock TerminalShow(playerid,page=0) {
             TerminalCard(playerid,8,"Машины пустоши","Гаражи, диагностика и вылазки за техникой","page:55");
             TerminalCard(playerid,9,"Интерфейс","Размер и вид индикаторов","page:42");
             TerminalCard(playerid,10,"Сохранить сейчас","Автосохранение включено","/save");
-            TerminalCard(playerid,11,"Первая вылазка","Тайник, возврат и набор новичка","page:44");
+            TerminalCard(playerid,11,"Отметить цель кампании",objective,"track:objective");
         }
         case 1: {
             TerminalHeader(playerid,"Рюкзак · выбери предмет");
@@ -421,6 +426,10 @@ stock TerminalChoose(playerid,row) {
     return TerminalDispatch(playerid,action);
 }
 stock TerminalDispatch(playerid,const action[]) {
+    if(!strcmp(action,"street:search")) {
+        TerminalClose(playerid);InteractionReset(playerid);
+        return StreetStart(playerid);
+    }
     if(!strcmp(action,"gate-open")) {
         if(InteractionKind[playerid]!=10 || !InteractionValid(playerid)) return 0;
         new c=InteractionID[playerid];

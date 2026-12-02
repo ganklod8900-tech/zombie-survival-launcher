@@ -135,7 +135,22 @@ stock CampSelfTest() {
         "closed gate rejects an outside to inside crossing");
     NPC_SetPos(p,CampGateX[c],CampGateY[c]-4.0,CampGateZ[c]+0.9);
     Test(CampGateRequest(p,c) && GateReady[p]>=gettime()+5,"visitors wait for quarantine inspection");
+    new slot=-1;
+    for(new i;i<ZCOUNT;i++) if(!NPC_IsValid(Zombie[i])) {slot=i;break;}
+    new infected=slot>=0?NPC_Create("ZS_GateInfectedProbe"):INVALID_PLAYER_ID;
+    Test(NPC_IsValid(infected),"gate guard test creates a real infected NPC");
+    if(NPC_IsValid(infected)) {
+        NPC_Spawn(infected);
+        NPC_SetPos(infected,CampGateX[c]+1.0,CampGateY[c]-7.0,CampGateZ[c]+0.9);
+        Zombie[slot]=infected; ZDomain[slot]=0; ZCredited[slot]=false;
+        Test(GateThreat(c)==infected,"guards detect the infected in the approach");
+    }
     GateReady[p]=gettime()-1;TickCampGates();
+    if(NPC_IsValid(infected)) {
+        Test(NPC_IsDead(infected) && !GateRequest[p],"guards kill the infected and finish the same gate request");
+        NPC_Destroy(infected);
+        Zombie[slot]=INVALID_PLAYER_ID;
+    }
     Test(CampGatePassage(c,CampGateX[c],CampGateY[c]+2.0,CampGateZ[c]+0.9) &&
         !CampGatePassage(c,CampGateX[c]+14.0,CampGateY[c]+2.0,CampGateZ[c]+0.9),"only the opened gate allows a crossing");
     CampGateUntil[c]=gettime()-1;
@@ -190,6 +205,9 @@ stock CampSelfTest() {
         style==DIALOG_STYLE_TABLIST_HEADERS && heading[0]==0xC5 && body[0]==0xD0 &&
         !IsValidPlayerTextDraw(p,TerminalDraw[p][0]),"Cyrillic table reaches the dialog without building a blank panel");
     TerminalListResponse(p,TERMINAL_LIST,true,0);
+    Test(TerminalPage[p]==FIELD_INTRO_PAGE,"current objective is first in the Russian tablet");
+    TerminalClose(p);TabletOpen(p);
+    TerminalListResponse(p,TERMINAL_LIST,true,1);
     Test(TerminalPage[p]==1 && TerminalListCount[p]==13,"default backpack opens with populated actions");
     TerminalListResponse(p,TERMINAL_LIST,true,0);
     Test(TerminalPage[p]==10 && TerminalListCount[p]>1,"default inventory can open item actions");
@@ -259,13 +277,14 @@ stock CampSelfTest() {
     OnPlayerClickPlayerTextDraw(p,TerminalDraw[p][TABLET_MAP_FIRST]);
     Test(!TerminalOpen[p] && !strcmp(HudNoticeText[p],"Лагерь отмечен на радаре"),"map camp marker sets a waypoint");
     TerminalShow(p,0);
-    Test(TerminalChoose(p,0) && !TerminalOpen[p] && !strcmp(HudNoticeText[p],"Маршрут к цели отмечен"),"tablet home tracks the live objective");
+    Test(TerminalChoose(p,0) && TerminalPage[p]==FIELD_INTRO_PAGE,"tablet home opens the current field objective");
+    Test(TerminalChoose(p,0) && !TerminalOpen[p] && !strcmp(HudNoticeText[p],"Маршрут к цели отмечен"),"finished guide tracks the live campaign objective");
     Test(HudSetPreference(p,1) && HudScale(p)>1.0,"large HUD scales native labels");
     HudPreference[p]=0;
     HudLoadPreference(p);
     Test(HudPreference[p]==1,"HUD preference reloads from the account save");
-    new cpText[24];ToClientRussian("Привет, Ёж!",cpText,sizeof cpText);
-    Test(cpText[0]==0xCF && cpText[1]==0xF0 && cpText[8]==0xA8,"UTF-8 source carries complete Cyrillic bytes into native dialogs");
+    new cpText[24];ToClientRussian("Привет, Ёж! →",cpText,sizeof cpText);
+    Test(cpText[0]==0xCF && cpText[1]==0xF0 && cpText[8]==0xA8 && cpText[12]=='>',"UTF-8 source carries complete Cyrillic bytes into native dialogs");
     Test(RuTitle[0]==0xCF && HudSetRussian(p,true),"Russian menu uses the expected SA-MP dialog encoding");
     HudRussian[p]=false;
     HudLoadPreference(p);
@@ -279,10 +298,55 @@ stock CampSelfTest() {
     new PlayerText:old=SurvivalHUD[p][0];
     HudDestroy(p);
     Test(!IsValidPlayerTextDraw(p,old),"HUD resources are destroyed on disconnect");
+    StreetLootSelfTest(p);
     // The temporary integration world reopens this account to verify the route.
     Auth[p]=false;
     Spawned[p]=false;
     DownUntil[p]=0;
     NPC_Destroy(p);
+    return 1;
+}
+
+
+stock StreetLootSelfTest(p) {
+    new peer=NPC_Create("ZS_StreetSearchProbe");
+    Test(NPC_IsValid(peer),"street search test creates a second player");
+    if(!NPC_IsValid(peer)) return 0;
+    NPC_Spawn(peer);
+    Account[peer]=Scalar("SELECT id FROM accounts WHERE name='__peer';");
+    Test(Account[peer]>0 && LoadCharacter(peer),"street search reuses a second saved account");
+    Auth[peer]=true;
+    Spawned[peer]=true;
+    new Float:x=1400.0,Float:y=-1400.0,Float:ground,Float:secondGround;
+    TerrainHeight(x,y,ground);
+    TerrainHeight(x+5.0,y,secondGround);
+    NPC_SetPos(p,x,y,ground+0.9);
+    NPC_SetPos(peer,x,y,ground+0.9);
+    new kind,id,stamp;
+    Test(InteractionPick(peer,kind,id,stamp) && kind==16,"ordinary outdoor ground offers street search through Alt");
+    new before=BagSize(peer);
+    StreetStart(peer);
+    Test(StreetSearching[peer] && !StreetTick(peer) && BagSize(peer)==before,"street search requires time before granting loot");
+    NPC_SetPos(peer,x+5.0,y,secondGround+0.9);
+    StreetTick(peer);
+    Test(!StreetSearching[peer] && BagSize(peer)==before,"walking away cancels street search without consuming the stock");
+    NPC_SetPos(peer,x,y,ground+0.9);
+    StreetStart(peer);
+    StreetStart(p);
+    Test(StreetSearching[peer] && StreetSearching[p],"both players can start before one claims the shared stock");
+    StreetSearchAt[peer]=GetTickCount()-STREET_SEARCH_MS;
+    StreetSearchAt[p]=GetTickCount()-STREET_SEARCH_MS;
+    new hostBag=BagSize(p),stage,site;
+    StreetTick(peer);
+    StreetTick(p);
+    Test(BagSize(peer)==before+1 && ItemQty(peer,10)==1 && FieldIntroRead(peer,stage,site) && stage==2,
+        "first street sweep grants a bandage and saves the return objective");
+    Test(BagSize(p)==hostBag && StreetRest(p,StreetCell(p))>0,
+        "second player cannot claim the same street stock");
+    NPC_SetPos(peer,CampPos[0][0],CampPos[0][1],CampPos[0][2]);
+    Test(StreetCell(peer)<0 && FieldIntroFinish(peer) && !FieldIntroFinish(peer),
+        "street objective hands in once and camp ground is excluded from street search");
+    Auth[peer]=false;Spawned[peer]=false;
+    NPC_Destroy(peer);
     return 1;
 }

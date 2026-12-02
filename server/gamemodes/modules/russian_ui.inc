@@ -9,6 +9,7 @@ stock ToClientRussian(const input[], output[], capacity) {
         else if(first==0xD1 && second==0x91) {output[j++]=0xB8;i++;}
         else if(first==0xC2 && (second==0xB7 || second==0xB0 || second==0xAB || second==0xBB)) {output[j++]=second;i++;}
         else if(first==0xE2 && second==0x80 && input[i+2]>=0x93 && input[i+2]<=0x94) {output[j++]='-';i+=2;}
+        else if(first==0xE2 && second==0x86 && input[i+2]==0x92) {output[j++]='>';i+=2;}
         else if(first==0xE2 && second==0x84 && input[i+2]==0x96) {output[j++]=0xB9;i+=2;}
         else output[j++]=first;
     }

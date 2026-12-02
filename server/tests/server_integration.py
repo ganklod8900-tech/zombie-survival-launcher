@@ -65,6 +65,10 @@ with tempfile.TemporaryDirectory(prefix='zs-integration-',dir=a.temp_parent) as 
     with closing(sqlite3.connect(server/'scriptfiles/survival.sqlite')) as saved:
         fleet_before=saved.execute('SELECT id,vehicle_id FROM road_vehicle_slots WHERE vehicle_id IS NOT NULL ORDER BY id').fetchall()
         intro_before=saved.execute("SELECT stage,target FROM field_intro JOIN accounts ON account=accounts.id WHERE name='__campcheck'").fetchone()
+        street_before=saved.execute("SELECT key,value FROM world_state WHERE key LIKE 'street_%' ORDER BY key").fetchall()
+        assert len(street_before)==2 and all(int(ready)>0 for _,ready in street_before),street_before
+        street_intro=saved.execute("SELECT stage,target FROM field_intro JOIN accounts ON account=accounts.id WHERE name='__peer'").fetchone()
+        assert street_intro==(3,-1)
         job_before=saved.execute('SELECT cycle,step,cooldown FROM field_jobs WHERE id=4').fetchone()
         assert intro_before[0]==3 and job_before[1]==2 and job_before[2]>0
         assert saved.execute('SELECT count(*) FROM field_job_completions WHERE job=4').fetchone()==(1,)
@@ -73,6 +77,8 @@ with tempfile.TemporaryDirectory(prefix='zs-integration-',dir=a.temp_parent) as 
     with closing(sqlite3.connect(server/'scriptfiles/survival.sqlite')) as saved:
         fleet_after=saved.execute('SELECT id,vehicle_id FROM road_vehicle_slots WHERE vehicle_id IS NOT NULL ORDER BY id').fetchall()
         assert saved.execute("SELECT stage,target FROM field_intro JOIN accounts ON account=accounts.id WHERE name='__campcheck'").fetchone()==intro_before
+        assert saved.execute("SELECT key,value FROM world_state WHERE key LIKE 'street_%' ORDER BY key").fetchall()==street_before
+        assert saved.execute("SELECT stage,target FROM field_intro JOIN accounts ON account=accounts.id WHERE name='__peer'").fetchone()==street_intro
         assert saved.execute('SELECT cycle,step,cooldown FROM field_jobs WHERE id=4').fetchone()==job_before
         assert saved.execute('SELECT count(*) FROM field_job_completions WHERE job=4').fetchone()==(1,)
         assert saved.execute('SELECT integrity,lit FROM camp_security WHERE camp=0').fetchone()==(100,1)
@@ -83,7 +89,7 @@ with tempfile.TemporaryDirectory(prefix='zs-integration-',dir=a.temp_parent) as 
             saved.execute("DELETE FROM accounts WHERE name='__campcheck'")
     assert fleet_after==fleet_before,(fleet_before,fleet_after)
     print(f'PASS actual server: {len(fleet_after)} roadside cars keep their identities across restart')
-    print('PASS actual server: expedition, team job completion receipt and repaired gate survive restart')
+    print('PASS actual server: expedition, street cooldowns, team job completion receipt and repaired gate survive restart')
     print('PASS actual server: process restart preserves characters, inventory, money, cars and cooldowns')
     (server/'scriptfiles/crashcheck.flag').touch()
     child=subprocess.Popen(cmd,cwd=server,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
@@ -206,7 +212,7 @@ with tempfile.TemporaryDirectory(prefix='zs-integration-',dir=a.temp_parent) as 
                 n=rules[offset];offset+=1;value=rules[offset:offset+n].decode();offset+=n;values[key]=value
             assert values['coop_human_limit']=='10' and values['coop_humans']=='0',values
             assert '0.3.7' in values['allowed_clients'],values
-            assert values['coop_version']=='0.22.0' and values['coop_state']=='ready',values
+            assert values['coop_version']=='0.23.0' and values['coop_state']=='ready',values
             if not use_eof:proc.stdin.write('stop\n');proc.stdin.flush()
             proc.stdin.close();proc.wait(timeout=30)
             assert proc.returncode==0,proc.returncode

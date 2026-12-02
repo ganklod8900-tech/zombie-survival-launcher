@@ -81,9 +81,12 @@ forward FieldDriveWear(v,Float:x,Float:y,Float:distance);
 forward FieldRangeKm(v,build);
 forward InfectedFootsteps(p);
 forward MarkNearestRoadCar(p);
-forward MarkCampEntrance(p,c);
+forward MarkCampEntrance(p,c,bool:notify=true);
 forward CampBoundaryXY(Float:x,Float:y);
 forward bool:FieldStageCache(p,site);
+forward IntroStreetDone(p);
+forward IntroSpawnHint(p);
+forward IntroCrossingHint(p,c);
 forward bool:FieldAidStage(helper,target);
 forward FieldJobsTick();
 forward FieldDiscoverNearby(p);
@@ -202,6 +205,7 @@ new const ItemLabels[ITEMS][]={"еда","вода","аптечка","вакци�
 #include "modules/road_fleet.inc"
 #include "modules/road_caches.inc"
 #include "modules/field_intro.inc"
+#include "modules/street_loot.inc"
 #include "modules/noise.inc"
 #include "modules/facilities.inc"
 #include "modules/climate.inc"
@@ -253,7 +257,7 @@ main() {}
 public OnGameModeInit() {
     SetGameModeText("Zombie Survival Co-op / 10");
     SetServerRule("coop_humans", "0"); SetServerRule("coop_human_limit", "10");
-    SetServerRule("coop_npcs", "0"); SetServerRule("coop_version", "0.22.0"); SetServerRule("coop_state", "ready");
+    SetServerRule("coop_npcs", "0"); SetServerRule("coop_version", "0.23.0"); SetServerRule("coop_state", "ready");
     UsePlayerPedAnims(); ManualVehicleEngineAndLights(); DisableInteriorEnterExits(); EnableStuntBonusForAll(false);
     Database=DB_Open("survival.sqlite");
     if (!Database) { print("FATAL: cannot open survival.sqlite"); SendRconCommand("exit"); return 0; }
@@ -314,6 +318,7 @@ public OnGameModeExit() {
 }
 public OnPlayerConnect(playerid) {
     ResetVisualPlayer(playerid);
+    StreetCancel(playerid);
     BlackoutShaderReset(playerid);
     CampBoundaryReset(playerid);GateHintAfter[playerid]=0;
     FieldDiscoveryNear[playerid]=0;ZAlertAfter[playerid]=0;
@@ -333,6 +338,7 @@ public OnPlayerConnect(playerid) {
     return 1;
 }
 public OnPlayerDisconnect(playerid, reason) {
+    StreetCancel(playerid);
     ResetVisualPlayer(playerid);
     LivingPlayerExit(playerid);TerminalClose(playerid);InteractionReset(playerid);TerminalInputKind[playerid]=0;ClearWasteland(playerid);HudDestroy(playerid);
     #pragma unused reason
@@ -382,8 +388,7 @@ public OnPlayerSpawn(playerid) {
     new DBResult:r=DB_ExecuteQuery(Database,q);
     for(new i,n=DB_GetRowCount(r);i<n;i++) { GivePlayerWeapon(playerid,WEAPON:DB_GetFieldInt(r,1),DB_GetFieldInt(r,2));WeaponPendingUntil[playerid][DB_GetFieldInt(r,0)]=GetTickCount()+3000; DB_SelectNextRow(r); }
     DB_FreeResultSet(r);HudCreate(playerid);MarkCamps(playerid);LivingPlayerSpawn(playerid);HudUpdate(playerid);TickWasteland(playerid,true);
-    if(IsCampProtected(playerid) && !DownUntil[playerid]) TabletOpen(playerid);
-    else HudNotice(playerid,"M — открыть планшет",10);
+    if(!IntroSpawnHint(playerid)) HudNotice(playerid,"M — открыть планшет",10);
     if(DownUntil[playerid]) ApplyAnimation(playerid,"PED","KO_shot_front",4.1,false,false,false,true,0,SYNC_ALL);
     return 1;
 }
@@ -391,6 +396,7 @@ public OnPlayerEnterCheckpoint(playerid) {return ModTrialEnter(playerid) ? 1:Fie
 public OnPlayerDeath(playerid,killerid,WEAPON:reason) {
     #pragma unused killerid,reason
     if(!Auth[playerid] || !Spawned[playerid] || IsPlayerNPC(playerid)) return 1;
+    StreetCancel(playerid);
     LivingPlayerExit(playerid);TerminalClose(playerid);InteractionReset(playerid);TerminalInputKind[playerid]=0;ClearWasteland(playerid);HudDestroy(playerid);CancelWorkshop(playerid);CarJob[playerid]=0;
     new Float:deathX=PX[playerid],Float:deathY=PY[playerid],Float:deathZ=PZ[playerid];
     LivingDeathPosition(playerid,deathX,deathY,deathZ);

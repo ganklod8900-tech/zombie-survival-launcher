@@ -173,6 +173,7 @@ stock bool:InteractionPick(playerid,&kind,&id,&stamp) {
         }
         DB_FreeResultSet(r);
     }
+    if(!kind && StreetCell(playerid)>=0) {kind=16;id=0;}
     return kind!=0;
 }
 stock bool:InteractionValid(playerid) {
@@ -204,6 +205,7 @@ stock InteractionHint(playerid) {
         case 12:format(text,sizeof text,"Рядом ящик припасов");
         case 14:format(text,sizeof text,"Рядом распредщит");
         case 15:format(text,sizeof text,"Рядом объект карты");
+        case 16:format(text,sizeof text,"Обыскать улицу");
         case 13:format(text,sizeof text,"Рядом цель ночного конвоя");
         case 9: {
             if(id==0) format(text,sizeof text,"Вскрыть дверь за 1 отмычку · есть %d",LockpickCount(playerid));
@@ -317,6 +319,7 @@ stock InteractionCards(playerid) {
             TerminalCard(playerid,0,"Открыть склад","Выбери предмет и количество","page:1");
         }
         case 9:LivingMenuCards(playerid,40);
+        case 16:TerminalHeader(playerid,"Поиск припасов на улице");
         case 14,15:BlackoutTargetCards(playerid,kind,id);
         case 13:NightAltCards(playerid,id);
         case 10: {
@@ -324,7 +327,7 @@ stock InteractionCards(playerid) {
             TerminalHeader(playerid,CampNames[camp]);
             if(id>=CAMP_COUNT) TerminalCard(playerid,0,"Аварийный выход","Только наружу при осаде или поломке","gate-open");
             else {
-                format(detail,sizeof detail,"Прочность %d%% · свет %s",CampIntegrity[camp],CampLit[camp]?"есть":"нет");
+                format(detail,sizeof detail,"Охрана зачистит подход и откроет ворота · прочность %d%%",CampIntegrity[camp]);
                 TerminalCard(playerid,0,"Вызвать охрану",detail,"gate-open");
             }
             TerminalCard(playerid,1,"Доска отряда","Можно пополнить склад или починить ворота","page:45");
@@ -361,6 +364,13 @@ stock InteractionCards(playerid) {
                 TerminalCard(playerid,1,"Улучшения машины","Аккумуляторы и комплектующие","page:21");
             }
         }
+    }
+    new cell=StreetCell(playerid);
+    if(cell>=0 && TerminalRows[playerid]<11) {
+        new detail[160],left=StreetRest(playerid,cell);
+        if(left) format(detail,sizeof detail,"Новый поиск через %d сек.",left);
+        else format(detail,sizeof detail,"Обшарь окрестности за 4 секунды · нужно место в рюкзаке");
+        TerminalCard(playerid,TerminalRows[playerid],"Обыскать улицу",detail,"street:search");
     }
     if(TerminalRows[playerid]<10 && InteractionAlternatives(playerid,false))
         TerminalCard(playerid,TerminalRows[playerid],"Другая цель рядом","Выбрать машину, напарника или ящик","page:53");
