@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"math"
 	"os"
 	"path/filepath"
 	"testing"
@@ -131,6 +132,73 @@ func TestOriginalInfectedModelsRebindInstallRestore(t *testing.T) {
 		t.Fatal("re-enable", e)
 	}
 }
+func TestInfectedPaintBlendWeightsAndRetargetedBounds(t *testing.T) {
+	for _, name := range infectedNames {
+		t.Run(name, func(t *testing.T) {
+			authored, err := infectedModels.ReadFile("assets/infected/" + name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			bound, err := bindPedModel(authored, authored)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, parts, err := pedClump(bound)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, geometry, count, err := pedGeometry(parts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			model, err := rwFind(geometry, 1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			raw := model.data
+			flags := le.Uint16(raw)
+			triangles := int(le.Uint32(raw[4:]))
+			if flags&8 == 0 || triangles < 6000 || triangles > 9200 {
+				t.Fatalf("expected painted geometry in budget, got %d triangles", triangles)
+			}
+			header := 16 + count*4 + int(raw[2])*count*8 + triangles*8
+			if header+24+count*12 > len(raw) {
+				t.Fatal("truncated geometry")
+			}
+			center := readPedVector(raw[header:])
+			radius := float64(math.Float32frombits(le.Uint32(raw[header+12:])))
+			for i := 0; i < count; i++ {
+				point := readPedVector(raw[header+24+i*12:])
+				distance := point.sub(center).length()
+				if !(distance <= radius) {
+					t.Fatalf("vertex %d lies outside the culling sphere", i)
+				}
+			}
+			skin, err := pedSkin(geometry, count)
+			if err != nil {
+				t.Fatal(err)
+			}
+			weightsAt := 4 + int(skin.data[1]) + count*4
+			blended := 0
+			for i := 0; i < count; i++ {
+				positive := 0
+				for j := 0; j < 4; j++ {
+					w := math.Float32frombits(le.Uint32(skin.data[weightsAt+i*16+j*4:]))
+					if w > .001 {
+						positive++
+					}
+				}
+				if positive > 1 {
+					blended++
+				}
+			}
+			if blended < count/8 {
+				t.Fatalf("smooth skin weights missing, %d of %d vertices blended", blended, count)
+			}
+		})
+	}
+}
+
 func TestIMGTransactionCancellationAndCrashRecovery(t *testing.T) {
 	game, _ := syntheticGameIMG(t)
 	path := filepath.Join(game, "models", "gta3.img")

@@ -112,6 +112,7 @@ func retargetPedGeometry(props []rwPart, skin rwPart, n int, oldSkin rwPart, old
 		if at < 0 || at+24 > len(raw) {
 			return errors.New("truncated morph target")
 		}
+		morphHeader := at
 		hasVertices := le.Uint32(raw[at+16:]) != 0
 		hasNormals := le.Uint32(raw[at+20:]) != 0
 		at += 24
@@ -182,6 +183,25 @@ func retargetPedGeometry(props []rwPart, skin rwPart, n int, oldSkin rwPart, old
 				writePedVector(raw[at+n*12+v*12:], resultNormal)
 			}
 		}
+		// The GTA skeleton can change the model's bounds relative to the
+		// authored rest pose. Keep the culling sphere around the bound mesh.
+		lower := readPedVector(raw[at:])
+		upper := lower
+		for v := 1; v < n; v++ {
+			point := readPedVector(raw[at+v*12:])
+			for axis, coordinate := range point {
+				lower[axis] = min(lower[axis], coordinate)
+				upper[axis] = max(upper[axis], coordinate)
+			}
+		}
+		center := lower.add(upper).mul(.5)
+		radius := 0.0
+		for v := 0; v < n; v++ {
+			point := readPedVector(raw[at+v*12:])
+			radius = max(radius, point.sub(center).length())
+		}
+		writePedVector(raw[morphHeader:], center)
+		le.PutUint32(raw[morphHeader+12:], math.Float32bits(float32(radius+0.0001)))
 	}
 	return nil
 }

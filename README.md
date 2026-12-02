@@ -1,3 +1,7 @@
+# Обновление v0.22.1
+
+Переделаны семь моделей заражённых. [Скачать EXE](https://github.com/ganklod8900-tech/zombie-survival-launcher/releases/download/v0.22.1/ZS-Launcher-v0.22.1.exe) · [Рендер моделей](client/infected-preview.png).
+
 # Обновление v0.22.0
 
 Графический пакет **«Пустошь»** добавляет изношенные материалы, региональные модели заражённых, видимые узлы машин, частицы, контактные тени и свет в тумане. Управление пакетом находится в настройках лаунчера. [Скачать EXE](https://github.com/ganklod8900-tech/zombie-survival-launcher/releases/download/v0.22.0/ZS-Launcher-v0.22.0.exe) · [Что изменилось](RELEASE_NOTES.md).

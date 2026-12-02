@@ -34,8 +34,12 @@ v1.2.1 (Kye / SA-MP Team), split without changing its samples. Source:
 https://github.com/philip1337/samp-plugin-mapandreas . No plugin binary is linked.
 SHA256: 07e37ce9f70bc88d57589c92751915df1d24f40d62eb5c6d81dda4927232e1fb.
 
-Infected meshes are authored in this repository, with no Rockstar meshes or
-textures distributed. DragonFF (GPL-3.0, external build tool, commit
+The infected meshes use the MakeHuman hm08 base mesh and weights (CC0 1.0,
+commit a8bc2d54ff0ac92e78ff71431b1023eda42bf482). The sculpting and clothing
+colors are authored for this project. Asset sources and the CC0 license are
+included in client/models/source/makehuman-hm08.tar.gz.
+https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/LICENSE.md
+No Rockstar meshes or textures are distributed. DragonFF (GPL-3.0, external build tool, commit
 319847f7803f102c5aa31fa38e8b3284117db40a) exports and reimports the models.
 DragonFF code is not included in the launcher; https://github.com/Parik27/DragonFF .
 Blender sources and generator: client/models and tools/build_infected_models.py.

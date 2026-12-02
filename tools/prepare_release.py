@@ -8,25 +8,30 @@ p=argparse.ArgumentParser()
 p.add_argument('--tag',required=True)
 p.add_argument('--key',type=Path,required=True)
 p.add_argument('--go',default='go')
+p.add_argument('--output-root',type=Path,default=ROOT/'distribution')
+p.add_argument('--reuse-server',action='store_true',help='reuse the checked-in server ZIP for a client-only update')
 a=p.parse_args()
 if not re.fullmatch(r'v\d+\.\d+\.\d+',a.tag):p.error('invalid tag')
 key=a.key.resolve()
 if key.is_relative_to(ROOT):p.error('private key must be outside repository')
-server=ROOT/'server';launcher=ROOT/'launcher';out=ROOT/'distribution'/a.tag
+server=ROOT/'server';launcher=ROOT/'launcher';out=a.output_root.resolve()/a.tag
 if out.exists():p.error('release directory already exists; do not overwrite a prepared release')
-if not (server/'gamemodes/zs.amx').is_file():p.error('compile Pawn first')
-if json.loads((server/'config.json').read_text()).get('password'):p.error('public config must not have a connection password')
-tracked=subprocess.check_output(['git','ls-files','server'],cwd=ROOT,text=True).splitlines()
-files=[ROOT/name for name in tracked if not name.endswith('.zip')]
-files += [server/'gamemodes/zs.amx',server/'tests/last_server_test.txt']
-files += list((server/'scriptfiles/zs_terrain').glob('*.bin'))
-if len(list((server/'scriptfiles/zs_terrain').glob('*.bin')))!=36:raise RuntimeError('Run tools/prepare_terrain.py first')
-with zipfile.ZipFile(launcher/'assets/server.zip','w',zipfile.ZIP_DEFLATED) as z:
-    for f in sorted(set(files)):
-        name=f.name.lower()
-        if not f.is_file() or name.endswith('.key') or '.sqlite' in name or name.endswith('.db'):raise RuntimeError('unsafe or missing release input: '+str(f))
-        z.write(f,'zs-multiplayer/'+f.relative_to(server).as_posix())
-shutil.copy2(server/"schema.sql",launcher/"assets/schema.sql")
+if a.reuse_server:
+    if not (launcher/'assets/server.zip').is_file():p.error('embedded server ZIP is missing')
+else:
+    if not (server/'gamemodes/zs.amx').is_file():p.error('compile Pawn first')
+    if json.loads((server/'config.json').read_text()).get('password'):p.error('public config must not have a connection password')
+    tracked=subprocess.check_output(['git','ls-files','server'],cwd=ROOT,text=True).splitlines()
+    files=[ROOT/name for name in tracked if not name.endswith('.zip')]
+    files += [server/'gamemodes/zs.amx',server/'tests/last_server_test.txt']
+    files += list((server/'scriptfiles/zs_terrain').glob('*.bin'))
+    if len(list((server/'scriptfiles/zs_terrain').glob('*.bin')))!=36:raise RuntimeError('Run tools/prepare_terrain.py first')
+    with zipfile.ZipFile(launcher/'assets/server.zip','w',zipfile.ZIP_DEFLATED) as z:
+        for f in sorted(set(files)):
+            name=f.name.lower()
+            if not f.is_file() or name.endswith('.key') or '.sqlite' in name or name.endswith('.db'):raise RuntimeError('unsafe or missing release input: '+str(f))
+            z.write(f,'zs-multiplayer/'+f.relative_to(server).as_posix())
+    shutil.copy2(server/"schema.sql",launcher/"assets/schema.sql")
 out.mkdir(parents=True)
 env={**os.environ,'GOOS':'windows','GOARCH':'386','CGO_ENABLED':'0'}
 subprocess.run([a.go,'build','-trimpath','-ldflags=-H=windowsgui -s -w','-o',str(out/'ZS-Launcher.exe'),'.'],cwd=launcher,env=env,check=True)
@@ -46,5 +51,7 @@ with zipfile.ZipFile(out/'ZS-Launcher-Windows.zip','w',zipfile.ZIP_DEFLATED) as 
         for source in sorted(source_dir.iterdir()):
             if source.suffix in ('.c', '.h'):
                 z.write(source,'ZS-Launcher/source/'+source.relative_to(ROOT).as_posix())
+    for name in ('tools/build_infected_models.py','client/models/source/makehuman-hm08.tar.gz','client/models/source/README.md'):
+        z.write(ROOT/name,'ZS-Launcher/source/'+name)
 (out/'SHA256SUMS.txt').write_text(''.join(hashlib.sha256(f.read_bytes()).hexdigest()+'  '+f.name+'\n' for f in sorted(out.iterdir()) if f.name!='SHA256SUMS.txt'))
 print('Prepared',out)
