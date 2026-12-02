@@ -266,7 +266,10 @@ stock InteractionCards(playerid) {
         case 2: {
             TerminalHeader(playerid,"Персонал лагеря · выбери услугу");
             switch(id%4) {
-                case 0:TerminalCard(playerid,0,"Купить припасы","Еда, вода, лекарства, инструменты","page:15");
+                case 0:{
+                    TerminalCard(playerid,0,"Купить припасы","Еда, вода, лекарства, инструменты","page:15");
+                    TerminalCard(playerid,1,"Оружие и патроны","Покупки сохраняются в твоём мире","page:77");
+                }
                 case 1:TerminalCard(playerid,0,"Медик · $50","Лечение ран и травм","medic");
                 case 2:{
                     TerminalCard(playerid,0,"Тюнинг","Привези машину в мастерскую","/tune");

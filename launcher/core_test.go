@@ -163,3 +163,21 @@ func TestVerifiedDownloadAtomic(t *testing.T) {
 		t.Fatal(parts)
 	}
 }
+
+func TestModelChoiceMigration(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "settings.json")
+	if err := os.WriteFile(file, []byte(`{"classic_models":true,"nickname":"Ranger"}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	got := loadSettings(file)
+	if got.ClassicModels || got.ModelChoiceVersion != 1 || got.Name != "Ranger" {
+		t.Fatalf("unexpected migrated settings: %+v", got)
+	}
+	got.ClassicModels = true
+	if err := saveSettings(file, got); err != nil {
+		t.Fatal(err)
+	}
+	if !loadSettings(file).ClassicModels {
+		t.Fatal("explicit model choice made after migration was lost")
+	}
+}

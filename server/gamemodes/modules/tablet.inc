@@ -191,7 +191,11 @@ stock TabletRoadCacheList(p) {
     }
 }
 stock bool:TabletAction(p,const action[]) {
-    if(!strcmp(action,"interface-preview")) {SetInterfaceMode(p,true);return true;}
+    if(!strcmp(action,"interface-preview")) {
+        TerminalClose(p);
+        if(HudProbeBegin(p)) HudNotice(p,"Проверяю графический клиент. HUD включится автоматически.");
+        return true;
+    }
     if(!strfind(action,"hud-position:")) {
         TerminalClose(p);
         if(HudSetPosition(p,strval(action[13]))) HudNotice(p,"Положение индикаторов сохранено.");

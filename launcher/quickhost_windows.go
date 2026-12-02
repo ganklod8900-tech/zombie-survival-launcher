@@ -63,6 +63,12 @@ func preparePlayClient(ctx context.Context, s Settings) error {
 	if e := applyGraphicsAtmosphere(s.Game, s.Graphics); e != nil {
 		post(result{Text: "Использую исходную цветокоррекцию. " + e.Error()})
 	}
+	if !s.ClassicModels {
+		if e := verifySurvivalModels(s.Game); e != nil {
+			return fmt.Errorf("Не удалось проверить модели заражённых в выбранной GTA: %w", e)
+		}
+		post(result{Text: "Модели заражённых проверены: 7 из 7 в архиве выбранной GTA."})
+	}
 	return nil
 }
 func quickHost() { playSelected(true) }

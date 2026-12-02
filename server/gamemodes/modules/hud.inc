@@ -1,4 +1,4 @@
-#define HUD_PARTS 22
+#define HUD_PARTS 26
 new PlayerText:SurvivalHUD[MAX_PLAYERS][HUD_PARTS];
 new bool:HUDReady[MAX_PLAYERS];
 new HudNoticeUntil[MAX_PLAYERS],HudNoticeText[MAX_PLAYERS][160];
@@ -31,6 +31,50 @@ stock HudSetText(p,PlayerText:draw,const text[]) {
     format(payload,sizeof payload,"!ZSU!%s",text);
     return PlayerTextDrawSetString(p,draw,payload);
 }
+new PlayerText:HudProbeDraw[MAX_PLAYERS],HudProbeNonce[MAX_PLAYERS];
+new HudEnableAfter[MAX_PLAYERS];
+
+stock HudProbeClear(p) {
+    if(HudProbeNonce[p]) PlayerTextDrawDestroy(p,HudProbeDraw[p]);
+    HudProbeNonce[p]=0;
+}
+stock HudProbeBegin(p) {
+    if(!Healthy || !Auth[p] || !Spawned[p] || RichInterface[p]) return 0;
+    HudProbeClear(p);
+    HudProbeNonce[p]=random(99999999)+1;
+    new text[32];format(text,sizeof text,"!ZSI!%d",HudProbeNonce[p]);
+    HudProbeDraw[p]=CreatePlayerTextDraw(p,1.0,1.0,text);
+    PlayerTextDrawFont(p,HudProbeDraw[p],TEXT_DRAW_FONT:1);
+    PlayerTextDrawColour(p,HudProbeDraw[p],0x00000000);
+    PlayerTextDrawSetShadow(p,HudProbeDraw[p],0);
+    PlayerTextDrawSetOutline(p,HudProbeDraw[p],0);
+    PlayerTextDrawShow(p,HudProbeDraw[p]);
+    return 1;
+}
+stock HudProbeAccept(p,nonce) {
+    if(!nonce || nonce!=HudProbeNonce[p] || !Healthy || !Auth[p] || !Spawned[p]) return 0;
+    HudProbeClear(p);
+    new now=gettime();
+    // Finish reading any currently open list before switching its renderer.
+    if(IsTerminalOpen(p) || GetPlayerDialogID(p)>=0) {
+        HudEnableAfter[p]=now;
+        return 1;
+    }
+    return SetInterfaceMode(p,true);
+}
+stock HudProbeTick(p) {
+    if(HudEnableAfter[p] && !IsTerminalOpen(p) && GetPlayerDialogID(p)<0) {
+        HudEnableAfter[p]=0;
+        SetInterfaceMode(p,true);
+    }
+}
+stock PlayerText:HudMenuLabel(p,Float:x,Float:y,const text[],Float:size,width,bool:twoLines=false) {
+    new PlayerText:t=HudLabel(p,x,y,text,size);
+    new payload[350];format(payload,sizeof payload,twoLines?"!ZSL!%d:%s":"!ZSM!%d:%s",width,text);
+    PlayerTextDrawSetString(p,t,payload);
+    return t;
+}
+stock HudBarSlot(row) {return row==3?22:3+row*4;}
 stock HudDestroy(playerid) {
     if(!HUDReady[playerid]) return 0;
     for(new i;i<HUD_PARTS;i++) PlayerTextDrawDestroy(playerid,SurvivalHUD[playerid][i]);
@@ -104,16 +148,26 @@ stock PlayerText:HudStatusLabel(p,Float:x,Float:y,const text[],Float:size=0.19) 
 stock HudCreate(playerid) {
     if(HUDReady[playerid]) return 1;
     new Float:scale=HudScale(playerid);
-    SurvivalHUD[playerid][0]=HudSprite(playerid,HudEdge(playerid)-182.0*scale,HudTop(playerid,324.0),182.0*scale,23.0,0x111B25DD);
-    SurvivalHUD[playerid][1]=HudSprite(playerid,HudEdge(playerid)-182.0*scale,HudTop(playerid,324.0),2.0,23.0,0xE7B870FF);
-    SurvivalHUD[playerid][2]=HudStatusLabel(playerid,9.0,328.0,"Выживший");
-    for(new row;row<3;row++) {
-        new i=3+row*4;
-        new Float:y=352.0+float(row)*18.0;
-        SurvivalHUD[playerid][i]=HudStatusLabel(playerid,104.0,y," ",0.16);
-        SurvivalHUD[playerid][i+1]=HudStatusLabel(playerid,8.0,y,"100",0.18);
-        SurvivalHUD[playerid][i+2]=HudSprite(playerid,HudEdge(playerid)-96.0*scale,HudTop(playerid,y+12.0),88.0*scale,3.0,0x39444BFF);
-        SurvivalHUD[playerid][i+3]=HudSprite(playerid,HudEdge(playerid)-96.0*scale,HudTop(playerid,y+12.0),88.0*scale,3.0,0xE7B870FF);
+    SurvivalHUD[playerid][0]=HudSprite(playerid,HudEdge(playerid)-182.0*scale,HudTop(playerid,318.0),182.0*scale,RichInterface[playerid]?98.0:23.0,0x141B22ED);
+    SurvivalHUD[playerid][1]=HudSprite(playerid,HudEdge(playerid)-182.0*scale,HudTop(playerid,318.0),2.0,RichInterface[playerid]?98.0:23.0,0xDBAA6AFF);
+    SurvivalHUD[playerid][2]=HudStatusLabel(playerid,9.0,325.0,"Выживший");
+    for(new row;row<4;row++) {
+        new i=HudBarSlot(row);
+        new Float:y=RichInterface[playerid]?341.0+float(row)*16.0:352.0+float(row)*18.0;
+        if(RichInterface[playerid]) {
+            new Float:left=HudEdge(playerid)-170.0*scale;
+            SurvivalHUD[playerid][i]=HudLabel(playerid,left,HudTop(playerid,y)," ",0.17*scale);
+            SurvivalHUD[playerid][i+1]=HudStatusLabel(playerid,10.0,y,"100%",0.17);
+            SurvivalHUD[playerid][i+2]=HudSprite(playerid,left,HudTop(playerid,y+10.0),160.0*scale,3.0,0x39444BFF);
+            SurvivalHUD[playerid][i+3]=CreatePlayerTextDraw(playerid,left,HudTop(playerid,y+10.0)," ");
+            PlayerTextDrawColour(playerid,SurvivalHUD[playerid][i+3],0x00000000);
+            PlayerTextDrawLetterSize(playerid,SurvivalHUD[playerid][i+3],0.18,0.9);
+        } else {
+            SurvivalHUD[playerid][i]=HudStatusLabel(playerid,104.0,y," ",0.16);
+            SurvivalHUD[playerid][i+1]=HudStatusLabel(playerid,8.0,y,"100",0.18);
+            SurvivalHUD[playerid][i+2]=HudSprite(playerid,HudEdge(playerid)-96.0*scale,HudTop(playerid,y+12.0),88.0*scale,3.0,0x39444BFF);
+            SurvivalHUD[playerid][i+3]=HudSprite(playerid,HudEdge(playerid)-96.0*scale,HudTop(playerid,y+12.0),88.0*scale,3.0,0xE7B870FF);
+        }
     }
     SurvivalHUD[playerid][15]=HudStatusLabel(playerid,8.0,408.0," ",0.18);
     SurvivalHUD[playerid][16]=HudStatusLabel(playerid,8.0,307.0," ",0.19);
@@ -185,32 +239,20 @@ stock HudUpdate(playerid) {
     PlayerTextDrawColour(playerid,SurvivalHUD[playerid][2],colour);
     for(new i;i<3;i++) PlayerTextDrawShow(playerid,SurvivalHUD[playerid][i]);
 
-    new values[3],visibleRow;
+    new values[4];
     values[0]=HudPercent(Hunger[playerid]);
     values[1]=HudPercent(Thirst[playerid]);
     values[2]=HudPercent(Infection[playerid]);
-    new const labels[][]={"Сытость","Жажда","Заражение"};
-    for(new row;row<3;row++) {
-        new i=3+row*4;
-        new bool:visible=HudPreference[playerid]==2 || (row==2 ? values[row]>0 : values[row]<=35);
-        if(!visible) {
-            for(new part;part<4;part++) PlayerTextDrawHide(playerid,SurvivalHUD[playerid][i+part]);
-            continue;
-        }
-        new Float:y=352.0+float(visibleRow++)*18.0,Float:scale=HudScale(playerid);
-        new value[10];
+    values[3]=HudPercent(HP[playerid]);
+    new const labels[][]={"Сытость","Жажда","Заражение","Здоровье"};
+    for(new row;row<sizeof labels;row++) {
+        new i=HudBarSlot(row),value[10],signal[44];
         format(value,sizeof value,"%d%%",values[row]);
         HudSetText(playerid,SurvivalHUD[playerid][i],labels[row]);
         HudSetText(playerid,SurvivalHUD[playerid][i+1],value);
-        new warning=(row==2 ? values[row]>=45 : values[row]<=15) ? 0xFF8D83FF : 0xE7B870FF;
-        PlayerTextDrawSetPos(playerid,SurvivalHUD[playerid][i],HudEdge(playerid)-104.0*scale,HudTop(playerid,y));
-        PlayerTextDrawSetPos(playerid,SurvivalHUD[playerid][i+1],HudEdge(playerid)-8.0*scale,HudTop(playerid,y));
-        for(new part=2;part<4;part++) PlayerTextDrawSetPos(playerid,SurvivalHUD[playerid][i+part],HudEdge(playerid)-96.0*scale,HudTop(playerid,y+12.0));
-        PlayerTextDrawColour(playerid,SurvivalHUD[playerid][i+3],warning);
-        PlayerTextDrawTextSize(playerid,SurvivalHUD[playerid][i+3],88.0*scale*float(values[row])/100.0,3.0);
-        for(new part;part<3;part++) PlayerTextDrawShow(playerid,SurvivalHUD[playerid][i+part]);
-        if(values[row]) PlayerTextDrawShow(playerid,SurvivalHUD[playerid][i+3]);
-        else PlayerTextDrawHide(playerid,SurvivalHUD[playerid][i+3]);
+        format(signal,sizeof signal,"!ZSB!%d:%d:%d",row,values[row],floatround(160.0*HudScale(playerid)));
+        PlayerTextDrawSetString(playerid,SurvivalHUD[playerid][i+3],signal);
+        for(new part;part<4;part++) PlayerTextDrawShow(playerid,SurvivalHUD[playerid][i+part]);
     }
     new flags[224];
     if(DownUntil[playerid]>gettime()) format(flags,sizeof flags,"Напарник может поднять тебя");

@@ -6,6 +6,7 @@
 #include <d3d9.h>
 #include <d3dx9.h>
 #include "zs_font.h"
+#include "zs_ui.h"
 #include "../graphics/zs_atmosphere.h"
 #include "../graphics/zs_world.h"
 
@@ -14,16 +15,27 @@ static int text_bridge;
 
 static int ui_prefix(const char *s) {
     if (!memcmp(s, "!ZST!", 5)) return 2; // tablet title
+    if (!memcmp(s, "!ZSM!", 5)) return 3;
+    if (!memcmp(s, "!ZSL!", 5)) return 4;
     if (!memcmp(s, "!ZSU!", 5)) return 1; // other mod labels
     return 0;
 }
 
-static int decode_ui(const char *text, wchar_t *result, int capacity) {
-    if (!ui_prefix(text)) return 0;
-    int bytes = (int)strnlen(text + 5, 795);
-    return MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text + 5, bytes, result, capacity);
+static const char *ui_label(const char *payload, unsigned *width) {
+    int kind=ui_prefix(payload);
+    if (!kind) return NULL;
+    if (kind<3) return payload+5;
+    int end=0;
+    if (sscanf(payload+5,"%3u:%n",width,&end)!=1 || !end || *width<24 || *width>225) return NULL;
+    return payload+5+end;
 }
-
+static int decode_ui(const char *text, wchar_t *result, int capacity) {
+    unsigned width=0;
+    const char *label=ui_label(text,&width);
+    if (!label) return 0;
+    int bytes=(int)strnlen(label,785);
+    return MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,label,bytes,result,capacity);
+}
 static int ui_server(void) {
     static uintptr_t checked_net;
     static DWORD checked_at;
@@ -49,6 +61,17 @@ static void __attribute__((thiscall)) draw_textdraw(void *object) {
     const unsigned char *td = object;
     if (td && !memcmp(td,"!ZSV!",5) && ui_server()) {read_world_signal((const char *)td);return;}
     if (td && !memcmp(td,"!ZSG!",5) && ui_server()) {read_graphics_signal((const char *)td);return;}
+    if (td && !memcmp(td,"!ZSI!",5) && ui_server()) {
+        acknowledge_hud((IDirect3DDevice9 *)pointer(samp+0x26EB40),(const char *)td+5);
+        return;
+    }
+    if (td && !memcmp(td,"!ZSB!",5) && ui_server()) {
+        float x,y;
+        memcpy(&x,td+0x98B,4);memcpy(&y,td+0x98F,4);
+        if (x>=0 && x<=640 && y>=0 && y<=448)
+            draw_hud_bar((IDirect3DDevice9 *)pointer(samp+0x26EB40),(const char *)td+5,x,y);
+        return;
+    }
     if (!td || !ui_prefix((const char *)td) || !ui_server()) {
         original(object);
         return;
@@ -74,24 +97,22 @@ static void __attribute__((thiscall)) draw_textdraw(void *object) {
     LONG px = (LONG)(viewport.X + x * viewport.Width / 640.0f);
     LONG py = (LONG)(viewport.Y + y * viewport.Height / 448.0f);
     RECT area = {px, py, viewport.X + viewport.Width, viewport.Y + viewport.Height};
-    DWORD flags = DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS;
+    int kind=ui_prefix((const char *)td),lines=kind==4 ? 2 : 1;
+    DWORD flags=DT_NOPREFIX|DT_END_ELLIPSIS|(lines==2 ? DT_WORDBREAK|DT_EDITCONTROL : DT_SINGLELINE);
     if (td[0x986]) {area.left = viewport.X; area.right = px; flags |= DT_RIGHT;}
-    else {
-        // All ordinary card text starts on one of these grid columns. Clip at
-        // the end of that column so longer Russian copy never spills over.
-        LONG available = viewport.Width * 152 / 640;
-        if (x >= 329 && x <= 332 && size <= 0.22f) available = viewport.Width * 109 / 640;
-        if (x >= 462 && x <= 465 && size <= 0.22f) available = viewport.Width * 109 / 640;
-        if (size < 0.25f && y >= 120 && y <= 315 && x >= 59 && !td[0x986]) {
-            if (area.left + available < area.right) area.right = area.left + available;
-        }
+    else if (kind>=3) {
+        unsigned width=0;
+        if (!ui_label((const char *)td,&width)) return;
+        LONG edge=px+(LONG)(viewport.Width*width/640);
+        if (edge<area.right) area.right=edge;
     }
     if (!(rgba & 0xFF000000u)) rgba |= 0xFF000000u;
-    int title = ui_prefix((const char *)td) == 2;
+    int title=kind==2;
     int pixels = (int)((8.0f + size * 27.0f + title * 2.0f) * viewport.Height / 448.0f);
     if (pixels < 10) pixels = 10;
     if (pixels > 60) pixels = 60;
-    if (draw_font_label(device, line, count, pixels, title, &area, td[0x986], rgba)) return;
+    if (lines==2) area.bottom=py+pixels*3;
+    if (draw_font_label(device, line, count, pixels, title, &area, td[0x986], rgba, lines)) return;
 
     // Use the client Unicode font if managed textures are unavailable.
     uintptr_t wrapper = fonts ? pointer(fonts + (size < 0.175f ? 4 : 0)) : 0;

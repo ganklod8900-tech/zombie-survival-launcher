@@ -105,6 +105,13 @@ func TestWindowsActualKeyBridgePolicy(t *testing.T) {
 	if ok != 1 {
 		t.Fatal("the actual game module does not decode Cyrillic text")
 	}
+	animation, err := dll.FindProc("ZS_TestHudAnimation@0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result, _, _ := animation.Call(); result != 1 {
+		t.Fatal("the game module did not interpolate a valid HUD status")
+	}
 	font, err := dll.FindProc("ZS_TestCyrillicFont@0")
 	if err != nil {
 		t.Fatal(err)

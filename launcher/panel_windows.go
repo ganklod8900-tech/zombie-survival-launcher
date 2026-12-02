@@ -228,6 +228,7 @@ func panelCommand(id int) bool {
 				return "", "", e
 			}
 			s.ClassicModels = restore
+			s.ModelChoiceVersion = 1
 			if e := saveSettings(stateFile, s); e != nil {
 				return "", "", e
 			}

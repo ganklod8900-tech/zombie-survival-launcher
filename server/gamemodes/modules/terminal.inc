@@ -54,12 +54,30 @@ stock TerminalCard(playerid,row,const title[],const subtitle[],const action[]) {
         width=158.0;
         height=37.0;
     }
-    TerminalDraw[playerid][i]=HudSprite(playerid,x,y,width,height,0x253644FF);
+    new color=row%2?0x26323CFF:0x202B34FF;
+    if(TerminalPage[playerid]==0 && row==0) color=0x654827FF;
+    if(TerminalPage[playerid]==CAMP_ARMORY_PAGE && row>=1) color=0x253A36FF;
+    TerminalDraw[playerid][i]=HudSprite(playerid,x,y,width,height,color);
     PlayerTextDrawSetSelectable(playerid,TerminalDraw[playerid][i],true);
-    TerminalDraw[playerid][i+1]=HudLabel(playerid,x+9.0,y+7.0,title,0.22);
-    TerminalDraw[playerid][i+2]=HudLabel(playerid,x+9.0,y+(TerminalPage[playerid]==22 ? 20.0:28.0),subtitle,0.15);
-    PlayerTextDrawColour(playerid,TerminalDraw[playerid][i+2],0x9CB1BFFF);
+    new clip=floatround(width)-18;
+    TerminalDraw[playerid][i+1]=HudMenuLabel(playerid,x+9.0,y+7.0,title,0.22,clip);
+    TerminalDraw[playerid][i+2]=HudMenuLabel(playerid,x+9.0,y+20.0,subtitle,0.15,clip,TerminalPage[playerid]!=22);
+    PlayerTextDrawColour(playerid,TerminalDraw[playerid][i+2],0xBCC9C9FF);
     return 1;
+}
+stock CampArmoryCards(p) {
+    new title[100];format(title,sizeof title,"Оружейная · $%d",Cash[p]);
+    TerminalHeader(p,title);
+    if(!CampArmoryNear(p)) TerminalCard(p,0,"Найти торговца","Покупка доступна рядом с торговцем лагеря","arms:route");
+    for(new offer;offer<sizeof ArmoryOffers;offer++) {
+        new ammo,detail[160],action[32],weapon=ArmoryOffers[offer][ARM_WEAPON];
+        new owned=ArmoryOwned(p,_:GetWeaponSlot(WEAPON:weapon),ammo);
+        if(owned==weapon) format(detail,sizeof detail,"+%d патронов за $%d · сейчас %d",ArmoryOffers[offer][ARM_AMMO],ArmoryOffers[offer][ARM_REFILL],ammo);
+        else if(owned>0) format(detail,sizeof detail,"Ячейка занята другим оружием");
+        else format(detail,sizeof detail,"Купить за $%d · %d патронов",ArmoryOffers[offer][ARM_PRICE],ArmoryOffers[offer][ARM_AMMO]);
+        format(action,sizeof action,"arms:buy:%d",offer);
+        TerminalCard(p,offer+1,ArmoryNames[offer],detail,action);
+    }
 }
 stock TerminalRun(playerid,const action[]) {
     TerminalClose(playerid);
@@ -82,10 +100,11 @@ stock TerminalHeader(playerid,const title[]) {
     }
     new bool:context=TerminalPage[playerid]==22;
     new Float:left=context?142.0:36.0,Float:width=context?356.0:568.0,Float:indent=left+17.0;
-    TerminalDraw[playerid][0]=HudSprite(playerid,left,45.0,width,349.0,0x0D1723FF);
-    TerminalDraw[playerid][1]=HudSprite(playerid,left,45.0,width,3.0,0xE7B870FF);
-    TerminalDraw[playerid][2]=HudLabel(playerid,indent,59.0,context?"Действия рядом":"Полевой планшет",0.27,false,true);
-    TerminalDraw[playerid][3]=HudLabel(playerid,indent,101.0,title,0.22);
+    TerminalDraw[playerid][0]=HudSprite(playerid,left,45.0,width,349.0,0x11181FFF);
+    TerminalDraw[playerid][1]=HudSprite(playerid,left,45.0,width,2.0,0xDAA46DFF);
+    TerminalDraw[playerid][2]=HudLabel(playerid,indent,59.0,context?"Действия рядом":"Полевой планшет",0.29,false,true);
+    TerminalDraw[playerid][55]=HudSprite(playerid,left,97.0,width,1.0,0x33434AFF);
+    TerminalDraw[playerid][3]=HudLabel(playerid,indent,103.0,title,0.22);
     new line[220];
     format(line,sizeof line,"Сытость %d    Вода %d    Заражение %d    Деньги $%d",HudPercent(Hunger[playerid]),HudPercent(Thirst[playerid]),HudPercent(Infection[playerid]),Cash[playerid]);
     TerminalDraw[playerid][4]=HudLabel(playerid,indent,346.0,line,0.17);
@@ -94,17 +113,17 @@ stock TerminalHeader(playerid,const title[]) {
         new const pages[]={1,TABLET_MAP_PAGE,6,3,30};
         for(new t;t<sizeof tabs;t++) {
             new Float:x=53.0+float(t)*109.0, i=45+2*t;
-            TerminalDraw[playerid][i]=HudSprite(playerid,x,78.0,102.0,18.0,TerminalPage[playerid]==pages[t]?0x966032FF:0x233643FF);
+            TerminalDraw[playerid][i]=HudSprite(playerid,x,78.0,102.0,18.0,TerminalPage[playerid]==pages[t]?0x634B31FF:0x27353DFF);
             PlayerTextDrawSetSelectable(playerid,TerminalDraw[playerid][i],true);
             TerminalDraw[playerid][i+1]=HudLabel(playerid,x+6.0,80.0,tabs[t],0.17);
         }
     }
     TerminalDraw[playerid][5]=HudLabel(playerid,indent,366.0,"Esc — закрыть",0.17);
-    TerminalDraw[playerid][42]=HudSprite(playerid,context?296.0:418.0,362.0,80.0,23.0,0x35505BFF);
+    TerminalDraw[playerid][42]=HudSprite(playerid,context?296.0:418.0,362.0,80.0,23.0,0x2D3D46FF);
     PlayerTextDrawSetSelectable(playerid,TerminalDraw[playerid][42],true);
     TerminalDraw[playerid][43]=HudLabel(playerid,context?308.0:430.0,367.0,TerminalDepth[playerid]?"Назад":"Главная",0.23);
     new Float:closeX=context?380.0:508.0;
-    TerminalDraw[playerid][44]=HudSprite(playerid,closeX,362.0,80.0,23.0,0x35505BFF);
+    TerminalDraw[playerid][44]=HudSprite(playerid,closeX,362.0,80.0,23.0,0x60482FFF);
     PlayerTextDrawSetSelectable(playerid,TerminalDraw[playerid][44],true);
     TerminalDraw[playerid][104]=HudLabel(playerid,closeX+8.0,367.0,"Закрыть",0.20);
     return 1;
@@ -181,6 +200,7 @@ stock TerminalShow(playerid,page=0) {
     }
     TerminalPage[playerid]=page;
     switch(page) {
+        case CAMP_ARMORY_PAGE:CampArmoryCards(playerid);
         case 0: {
             TerminalHeader(playerid,LWStoryNames[LWStoryPhase]);
             new objective[160];TabletObjective(playerid,objective,sizeof objective);
@@ -189,7 +209,7 @@ stock TerminalShow(playerid,page=0) {
             format(objective,sizeof objective,"Ближайшее укрытие · %s",CampNames[TabletNearestCamp(playerid)]);
             TerminalCard(playerid,2,"Тактическая карта",objective,"page:41");
             TerminalCard(playerid,3,"Живой мир","Поселения, редактор, таланты","lwpage:23");
-            TerminalCard(playerid,4,"Услуги лагеря","Припасы, медик, склад","page:14");
+            TerminalCard(playerid,4,"Услуги лагеря","Припасы, оружие, медик и склад","page:14");
             TerminalCard(playerid,5,"Изготовление","Инструменты, ключи, рецепты","page:2");
             TerminalCard(playerid,6,"Здоровье","Раны и лечение","page:8");
             TerminalCard(playerid,7,"Стройки и питание","Баррикады и генератор","page:7");
@@ -344,6 +364,7 @@ stock TerminalShow(playerid,page=0) {
             TerminalCard(playerid,4,"Автомастерская","Для тюнинга нужно питание","/tune");
             TerminalCard(playerid,5,"Другие лагеря","Отметить маршрут","page:16");
             TerminalCard(playerid,6,"Электросеть лагерей","Отметить распредщит и посмотреть запас топлива","page:74");
+            TerminalCard(playerid,7,"Оружие и патроны","Подойди к торговцу лагеря","page:77");
         }
         case 15: {
             TerminalHeader(playerid,"Лагерный магазин");
@@ -351,6 +372,7 @@ stock TerminalShow(playerid,page=0) {
             TerminalCard(playerid,2,"Аптечка · $50","Восстановить здоровье","/buy medkit");TerminalCard(playerid,3,"Бинт · $20","Остановить кровотечение","/buy bandage");
             TerminalCard(playerid,4,"Шина · $30","Помощь при переломе","/buy splint");TerminalCard(playerid,5,"Вакцина · $120","Снять заражение","/buy vaccine");
             TerminalCard(playerid,6,"Топливо · $40","Для генератора и машины","/buy fuel");TerminalCard(playerid,7,"Инструменты · $150","Ремонт и изготовление","/buy tools");
+            TerminalCard(playerid,8,"Оружие и патроны","Посмотреть ассортимент","page:77");
         }
         case 16: {
             TerminalHeader(playerid,"Безопасные лагеря · выбери маршрут");
@@ -406,7 +428,7 @@ stock TerminalShow(playerid,page=0) {
             TerminalCard(playerid,7,"Индикаторы справа по центру","Настройка положения","hud-position:1");
             TerminalCard(playerid,8,"Индикаторы слева по центру","Настройка положения","hud-position:2");
             if(RichInterface[playerid]) TerminalCard(playerid,3,"Меню списком","Переключить на окна SA-MP","interface-list");
-            else TerminalCard(playerid,9,"Проверить графический HUD","Кириллица через клиентский модуль · /uimenu вернёт список","interface-preview");
+            else TerminalCard(playerid,9,"Включить графический интерфейс","Проверка клиентского модуля и кириллицы","interface-preview");
         }
         default:if(page>=23 && page<=40) LivingMenuCards(playerid,page);else return TerminalShow(playerid,0);
     }
@@ -426,6 +448,20 @@ stock TerminalChoose(playerid,row) {
     return TerminalDispatch(playerid,action);
 }
 stock TerminalDispatch(playerid,const action[]) {
+    if(!strcmp(action,"arms:route")) {
+        TerminalClose(playerid);InteractionReset(playerid);
+        new camp=PlayerCamp(playerid);
+        if(camp<0) return MarkCampEntrance(playerid,TabletNearestCamp(playerid));
+        new Float:x,Float:y,Float:z;
+        if(GetActorPos(CampActors[camp][0],x,y,z) && FieldWaypoint(playerid,x,y,z,3.5,"Торговец")) HudNotice(playerid,"Торговец отмечен. Рядом с ним нажми Alt → Оружие и патроны.");
+        return 1;
+    }
+    if(!strfind(action,"arms:buy:")) {
+        TerminalClose(playerid);InteractionReset(playerid);
+        if(!CampArmoryNear(playerid)) return HudNotice(playerid,"Для покупки подойди к торговцу лагеря.");
+        CampArmoryBuy(playerid,strval(action[9]));
+        return 1;
+    }
     if(!strcmp(action,"street:search")) {
         TerminalClose(playerid);InteractionReset(playerid);
         return StreetStart(playerid);

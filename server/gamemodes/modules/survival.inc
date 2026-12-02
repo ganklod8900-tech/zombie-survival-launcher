@@ -69,6 +69,7 @@ public Tick() {
     for(new p;p<MAX_PLAYERS;p++) {
         if(IsPlayerConnected(p) && !IsPlayerNPC(p) && !Auth[p] && gettime()-Joined[p]>60) Kick(p);
         if(!Auth[p] || !Spawned[p]) continue;
+        HudProbeTick(p);
         if(WVehicle[p]) {StreetCancel(p);continue;}
         Capture(p);
         StreetTick(p);

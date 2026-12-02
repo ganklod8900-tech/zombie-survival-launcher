@@ -340,7 +340,7 @@ func updateSurvivalModels(ctx context.Context, game string, restore bool) error 
 		if e != nil {
 			return fmt.Errorf("%s: %w", name, e)
 		}
-		if expected := receipt.Installed[name]; expected != "" && modelHash(data) != expected {
+		if expected := receipt.Installed[name]; expected != "" && modelHash(data) != expected && modelHash(data) != receipt.Original[name] {
 			return fmt.Errorf("%s изменён другим модом после установки ZS; сохранены обе версии, автоматическая замена остановлена", name)
 		}
 		originalPath := filepath.Join(dir, "original", name)
@@ -408,4 +408,38 @@ func updateSurvivalModels(ctx context.Context, game string, restore bool) error 
 		}
 	}
 	return applyModelEntries(ctx, file, dir, desired, receipt)
+}
+
+// Verify the entries GTA will actually read from the selected installation.
+func verifySurvivalModels(game string) error {
+	dir := filepath.Join(game, ".zs-models")
+	img := filepath.Join(game, "models", "gta3.img")
+	file, err := os.Open(img)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	_, slots, err := imgDirectory(file)
+	if err != nil {
+		return err
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "receipt.json"))
+	if err != nil {
+		return err
+	}
+	var receipt modelReceipt
+	if err := json.Unmarshal(raw, &receipt); err != nil {
+		return err
+	}
+	for _, name := range infectedNames {
+		model, err := imgRead(file, slots[name])
+		if err != nil {
+			return err
+		}
+		digest := modelHash(model)
+		if digest != receipt.Installed[name] || digest == receipt.Original[name] {
+			return fmt.Errorf("Модель заражённого %s отсутствует в активном архиве GTA", name)
+		}
+	}
+	return nil
 }

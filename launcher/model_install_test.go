@@ -287,3 +287,31 @@ func FuzzPedRebindingRejectsCorruptSources(f *testing.F) {
 		_, _ = bindPedModel(source, model)
 	})
 }
+
+func TestStockInfectedArchiveIsRepairedWithExistingReceipt(t *testing.T) {
+	game, _ := syntheticGameIMG(t)
+	path := filepath.Join(game, "models", "gta3.img")
+	original, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if err := updateSurvivalModels(ctx, game, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := verifySurvivalModels(game); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, original, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := verifySurvivalModels(game); err == nil {
+		t.Fatal("a restored stock archive passed the active model check")
+	}
+	if err := updateSurvivalModels(ctx, game, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := verifySurvivalModels(game); err != nil {
+		t.Fatal(err)
+	}
+}

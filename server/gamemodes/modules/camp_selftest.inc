@@ -217,11 +217,14 @@ stock CampSelfTest() {
     Test(InteractionOpen(p) && GetPlayerDialogID(p)==TERMINAL_LIST && TerminalPage[p]==22 && TerminalListCount[p]>1,
         "Alt opens a populated native interaction dialog");
     TerminalClose(p);
-    SetInterfaceMode(p,true);
-    Test(HudCreate(p) && IsValidPlayerTextDraw(p,SurvivalHUD[p][0]),"compact player HUD created through actual natives");
+    Test(HudProbeBegin(p) && !RichInterface[p] && !HudProbeAccept(p,HudProbeNonce[p]+1),
+        "normal UI stays available until the graphics probe is acknowledged");
+    Test(HudProbeAccept(p,HudProbeNonce[p]) && RichInterface[p] && !HudProbeNonce[p],
+        "verified client switches to graphical HUD automatically");
+    Test(HudCreate(p) && IsValidPlayerTextDraw(p,SurvivalHUD[p][0]),"graphical HUD created through actual natives");
     Hunger[p]=80.0;
     HudUpdate(p);
-    Test(!IsPlayerTextDrawVisible(p,SurvivalHUD[p][4]),"normal hunger is hidden on the compact HUD");
+    Test(IsPlayerTextDrawVisible(p,SurvivalHUD[p][4]),"graphical HUD shows healthy stats too");
     Hunger[p]=25.0;
     Thirst[p]=60.0;
     Infection[p]=40.0;
@@ -229,9 +232,8 @@ stock CampSelfTest() {
     new value[64];
     PlayerTextDrawGetString(p,SurvivalHUD[p][4],value,sizeof value);
     Test(!strcmp(value,"!ZSU!25%"),"HUD displays numeric needs without game-text banners");
-    new Float:w,Float:h;
-    PlayerTextDrawGetTextSize(p,SurvivalHUD[p][6],w,h);
-    Test(floatabs(w-22.0)<0.01 && h==3.0,"HUD bar width follows the current stat");
+    PlayerTextDrawGetString(p,SurvivalHUD[p][6],value,sizeof value);
+    Test(!strcmp(value,"!ZSB!0:25:160"),"HUD publishes the target value and width for smooth frame-based animation");
     DownUntil[p]=gettime()+60;
     HudUpdate(p);
     PlayerTextDrawGetString(p,SurvivalHUD[p][2],value,sizeof value);
@@ -298,6 +300,7 @@ stock CampSelfTest() {
     new PlayerText:old=SurvivalHUD[p][0];
     HudDestroy(p);
     Test(!IsValidPlayerTextDraw(p,old),"HUD resources are destroyed on disconnect");
+    CampArmorySelfTest(p);
     StreetLootSelfTest(p);
     // The temporary integration world reopens this account to verify the route.
     Auth[p]=false;
@@ -307,6 +310,25 @@ stock CampSelfTest() {
     return 1;
 }
 
+
+stock CampArmorySelfTest(p) {
+    new cash=Cash[p],ammo;
+    new slot=_:GetWeaponSlot(WEAPON_COLT45);
+    NPC_SetPos(p,1400.0,-1400.0,13.5);
+    Test(!CampArmoryBuy(p,0) && Cash[p]==cash,"armory checks that the player is at the trader");
+    new Float:x,Float:y,Float:z;GetActorPos(CampActors[0][0],x,y,z);
+    NPC_SetPos(p,x,y,z);
+    Test(InteractionOpen(p) && InteractionKind[p]==2 && InteractionID[p]==0 &&
+        TerminalChoose(p,1) && TerminalPage[p]==CAMP_ARMORY_PAGE,
+        "Alt at the trader opens the armory menu");
+    Test(TerminalChoose(p,1) && ArmoryOwned(p,slot,ammo)==22 && ammo==24 && Cash[p]==cash-90,
+        "menu purchases a pistol and saves the charged cash and ammunition");
+    Test(CampArmoryBuy(p,0) && ArmoryOwned(p,slot,ammo)==22 && ammo==48 && Cash[p]==cash-114,
+        "buying the same offer restocks ammunition at the refill price");
+    Test(!CampArmoryBuy(p,-1) && !CampArmoryBuy(p,99) && Cash[p]==cash-114,
+        "armory rejects invalid offers without spending money");
+    TerminalClose(p);InteractionReset(p);
+}
 
 stock StreetLootSelfTest(p) {
     new peer=NPC_Create("ZS_StreetSearchProbe");

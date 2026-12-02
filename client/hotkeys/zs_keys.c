@@ -43,7 +43,19 @@ static int blocked(uintptr_t input) {
  typedef BOOL(__attribute__((thiscall))*MenuVisible)(void*);
  return ((MenuVisible)(samp+0xA0920))((void*)game)!=0;
 }
+static void send_command(uintptr_t input,const char *command) {
+ typedef void(__attribute__((thiscall))*Send)(void*,const char*);
+ ((Send)(samp+0x69900))((void*)input,command);
+}
 static LRESULT CALLBACK window_proc(HWND window,UINT message,WPARAM w,LPARAM l) {
+ if(message==ui_ready_message&&ui_ready_message){
+  uintptr_t input=pointer(samp+0x26EB84);
+  if(input&&ui_server()&&w>0&&w<=99999999){
+   char command[32];snprintf(command,sizeof command,"/zsui %lu",(unsigned long)w);
+   send_command(input,command);
+  }
+  return 0;
+ }
  if(message==install_text_message&&install_text_message){if(!text_bridge)install_text_bridge();return 0;}
  if(message==WM_ACTIVATEAPP&&!w)zs_key_action(&keys,3,0,0,0,0,0,GetTickCount());
  int down=message==WM_KEYDOWN||message==WM_SYSKEYDOWN;
@@ -58,8 +70,7 @@ static LRESULT CALLBACK window_proc(HWND window,UINT message,WPARAM w,LPARAM l) 
   int action=zs_key_action_for(&keys,down?1:2,(int)w,(l&(1L<<30))!=0,active,blocked(input),mods,GetTickCount(),menu_key,interact_key);
   if(action){
    static const char *commands[]={"/menu","/interact","/quickuse 1","/quickuse 2","/quickuse 3"};
-   typedef void(__attribute__((thiscall))*Send)(void*,const char*);
-   ((Send)(samp+0x69900))((void*)input,commands[action-1]);return 0;
+   send_command(input,commands[action-1]);return 0;
   }
   if(quick&&active&&!mods&&!blocked(input))return 0;
   if(active&&!mods&&((w==menu_key&&(owned||keys.m_owned))||(w==interact_key&&(owned||keys.alt_owned))))return 0;
@@ -80,6 +91,7 @@ static DWORD WINAPI initialise(void *unused) {
  if(graphics_strength>100)graphics_strength=100;
  if(graphics_brightness<90||graphics_brightness>115)graphics_brightness=100;
  install_text_message=RegisterWindowMessageW(L"ZS.InstallUnicodeText.1");
+ ui_ready_message=RegisterWindowMessageW(L"ZS.GameInterfaceReady.1");
  UINT configured=GetPrivateProfileIntW(L"keys",L"Menu",'M',ini);
  if(configured=='M'||configured=='J'||configured=='K')menu_key=configured;
  configured=GetPrivateProfileIntW(L"keys",L"Interact",VK_MENU,ini);
@@ -100,7 +112,18 @@ __declspec(dllexport) int WINAPI ZS_TestDecodeRussian(void) {
  wchar_t text[8];
  const char sample[]="!ZST!\xD0\xA0\xD1\x8E\xD0\xBA";
  return decode_ui(sample,text,8)==3 && text[0]==0x0420 && text[1]==0x044E && text[2]==0x043A
-     && !decode_ui("!ZSU!\xD0",text,8) && !decode_ui("ordinary text",text,8);
+     && decode_ui("!ZSM!120:\xD0\xA0",text,8)==1 && text[0]==0x0420
+     && !decode_ui("!ZSM!120oops",text,8) && !decode_ui("!ZSU!\xD0",text,8) && !decode_ui("ordinary text",text,8);
+}
+__declspec(dllexport) int WINAPI ZS_TestHudAnimation(void) {
+ unsigned row,value,width;
+ if(!decode_bar("3:25:190",&row,&value,&width) || row!=3 || value!=25 || width!=190 ||
+    decode_bar("4:25:190",&row,&value,&width) || decode_bar("3:101:160",&row,&value,&width)) return 0;
+ ZS_HudBar bar={0};
+ float start=hud_bar_progress(&bar,100,100);
+ float moving=hud_bar_progress(&bar,10,200);
+ float reset=hud_bar_progress(&bar,10,1300);
+ return start==100.0f && moving<100.0f && moving>10.0f && reset==10.0f;
 }
 __declspec(dllexport) int WINAPI ZS_TestCyrillicFont(void) {
  HDC dc=CreateCompatibleDC(NULL);

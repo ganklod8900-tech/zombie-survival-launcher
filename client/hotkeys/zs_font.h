@@ -5,7 +5,7 @@
 #define ZS_FONT_CACHE 96
 typedef struct {
     wchar_t text[320];
-    int count, pixels, weight, limit, width, height, texture_width, texture_height;
+    int count, pixels, weight, limit, lines, width, height, texture_width, texture_height;
     unsigned used;
     IDirect3DTexture9 *texture;
 } ZS_FontTile;
@@ -20,7 +20,7 @@ static int texture_extent(int pixels) {
 }
 
 static int make_font_tile(IDirect3DDevice9 *device, ZS_FontTile *tile, const wchar_t *text,
-                          int count, int pixels, int weight, int limit) {
+                          int count, int pixels, int weight, int limit, int lines) {
     int result = 0;
     HDC dc = CreateCompatibleDC(NULL);
     HFONT font = CreateFontW(-pixels, 0, 0, 0, weight, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
@@ -34,7 +34,7 @@ static int make_font_tile(IDirect3DDevice9 *device, ZS_FontTile *tile, const wch
     SIZE extent;
     if (!GetTextExtentPoint32W(dc, text, count, &extent)) goto done;
     int width = extent.cx + 3 < limit ? extent.cx + 3 : limit;
-    int height = extent.cy + 3;
+    int height = (extent.cx + 3>limit ? lines : 1)*extent.cy + 3;
     if (width < 4 || height < 4) goto done;
     int tw = texture_extent(width), th = texture_extent(height);
     BITMAPINFO info = {0};
@@ -52,7 +52,8 @@ static int make_font_tile(IDirect3DDevice9 *device, ZS_FontTile *tile, const wch
     SetBkMode(dc, TRANSPARENT);
     SetTextColor(dc, RGB(255, 255, 255));
     RECT area = {0, 0, width, height};
-    if (!DrawTextW(dc, text, count, &area, DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS)) goto done;
+    UINT layout=lines==2 ? DT_WORDBREAK|DT_EDITCONTROL : DT_SINGLELINE;
+    if (!DrawTextW(dc, text, count, &area, layout | DT_NOPREFIX | DT_END_ELLIPSIS)) goto done;
     GdiFlush();
 
     if (FAILED(IDirect3DDevice9_CreateTexture(device, tw, th, 1, 0, D3DFMT_A8R8G8B8,
@@ -65,7 +66,7 @@ static int make_font_tile(IDirect3DDevice9 *device, ZS_FontTile *tile, const wch
     }
     IDirect3DTexture9_UnlockRect(texture, 0);
     if (tile->texture) IDirect3DTexture9_Release(tile->texture);
-    *tile = (ZS_FontTile){.count=count,.pixels=pixels,.weight=weight,.limit=limit,
+    *tile = (ZS_FontTile){.count=count,.pixels=pixels,.weight=weight,.limit=limit,.lines=lines,
                           .width=width,.height=height,.texture_width=tw,.texture_height=th,.texture=texture};
     memcpy(tile->text, text, (size_t)count * sizeof(*text));
     texture = NULL;
@@ -90,7 +91,7 @@ static HRESULT paint_font_quad(IDirect3DDevice9 *device, const ZS_FontTile *tile
 }
 
 static int draw_font_label(IDirect3DDevice9 *device, const wchar_t *text, int count, int pixels,
-                           int is_title, const RECT *area, int right, DWORD colour) {
+                           int is_title, const RECT *area, int right, DWORD colour, int lines) {
     int limit = area->right - area->left;
     if (count <= 0 || count > 320 || pixels < 8 || pixels > 60 || limit < 4 || limit > 4096) return 0;
     if (font_device != device) {
@@ -105,12 +106,12 @@ static int draw_font_label(IDirect3DDevice9 *device, const wchar_t *text, int co
     for (unsigned i=0;i<ZS_FONT_CACHE;i++) {
         ZS_FontTile *candidate=&font_tiles[i];
         if (candidate->texture && candidate->count==count && candidate->pixels==pixels &&
-            candidate->weight==weight && candidate->limit==limit &&
+            candidate->weight==weight && candidate->limit==limit && candidate->lines==lines &&
             !memcmp(candidate->text,text,(size_t)count*sizeof(*text))) {tile=candidate;break;}
         if (!candidate->texture || (oldest->texture && candidate->used<oldest->used)) oldest=candidate;
     }
     if (!tile) {
-        if (!make_font_tile(device,oldest,text,count,pixels,weight,limit)) return 0;
+        if (!make_font_tile(device,oldest,text,count,pixels,weight,limit,lines)) return 0;
         tile=oldest;
     }
     tile->used=++font_use;

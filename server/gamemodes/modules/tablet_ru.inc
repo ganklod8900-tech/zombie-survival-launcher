@@ -11,6 +11,7 @@ stock OpenRussianTablet(p) {
 }
 
 stock SetInterfaceMode(p,bool:graphics) {
+    HudProbeClear(p);HudEnableAfter[p]=0;
     if(RichInterface[p]==graphics) return 1;
     TerminalClose(p);
     HudDestroy(p);
