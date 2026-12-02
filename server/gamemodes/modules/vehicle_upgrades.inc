@@ -8,7 +8,7 @@ stock bool:LoadVehicleMods() {
     }
     return true;
 }
-stock VehicleCapacity(v) {return Capacity(VModel[v])+(VMods[v][0] ? 20:0)+FieldCargoBonus(v);}
+stock VehicleCapacity(v) {return Capacity(VModel[v])+(VMods[v][0] ? 20:0)+FieldCargoBonus(v)+ModCargo(v);}
 stock UpgradeKind(const name[]) {if(!strcmp(name,"rack",true)) return 0;if(!strcmp(name,"radiator",true)) return 1;if(!strcmp(name,"muffler",true)) return 2;return -1;}
 stock bool:CarStopped(v) {if(v<=0 || v>=MAX_VEHICLES || !VehicleID[v] || VDead[v] || !IsValidVehicle(v)) return false;new Float:x,Float:y,Float:z;GetVehicleVelocity(v,x,y,z);return x*x+y*y+z*z<0.01;}
 stock bool:UpgradeCar(playerid,v,kind,bool:checkPlace=true) {

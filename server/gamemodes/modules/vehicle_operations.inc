@@ -193,7 +193,7 @@ stock FieldTowTarget(p,tow) {
     return target;
 }
 stock bool:FieldTowConnect(p,tow,target,mode,bool:place=true) {
-    if(tow==target || !CarStopped(tow) || !CarStopped(target) || VModel[tow]!=525 ||
+    if(tow==target || !CarStopped(tow) || !CarStopped(target) || (VModel[tow]!=525 && !ModWinch(tow)) ||
         FieldIsTowing(tow) || FieldIsTowing(target) || !CanDriveCar(p,tow) ||
         !FieldCanService(p,target) || VehicleInWorkshop(tow) || VehicleInWorkshop(target) ||
         VehicleOccupied(target) || DownUntil[p] ||
@@ -234,11 +234,12 @@ stock FieldTowTick() {
             CampBlocksCrossing(a,b,x,y,z)) {FieldTowRelease(tow);continue;}
         GetVehicleVelocity(tow,x,y,z);
         new Float:speed=floatsqroot(x*x+y*y);
-        if(speed>0.48) SetVehicleVelocity(tow,x*0.48/speed,y*0.48/speed,z);
+        new Float:limit=0.48*ModPull(tow);
+        if(speed>limit) SetVehicleVelocity(tow,x*limit/speed,y*limit/speed,z);
     }
 }
 stock bool:FieldMobileService(p,van,target) {
-    if(!CarStopped(van) || VFieldBuild[van]!=3 || !CanDriveCar(p,van) || !CarJobNear(p,van) ||
+    if(!CarStopped(van) || (VFieldBuild[van]!=3 && !ModCharger(van)) || !CanDriveCar(p,van) || !CarJobNear(p,van) ||
         !CarStopped(target) || !FieldCanService(p,target) || FieldIsTowing(target) ||
         GetVehicleVirtualWorld(target)!=0 || target==van || DownUntil[p]) return false;
     new Float:x,Float:y,Float:z;

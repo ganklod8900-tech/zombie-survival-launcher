@@ -30,6 +30,7 @@ stock FieldCarCards(p,page) {
         TerminalCard(p,2,"Экспедиции за техникой","Грузовик, внедорожник и скорая","page:60");
         TerminalCard(p,3,"Осмотреть ближайшую машину","Диагностика, полевой ремонт, запчасти","vf:nearest");
         TerminalCard(p,4,"Штурман и эвакуация","Передать точку экипажу или работать с тросом","page:62");
+        TerminalCard(p,5,"Склад узлов мастерской","Детали, испытания и установка","page:67");
         return 1;
     }
     if(page==CAR_CARGO_PAGE) {
@@ -101,7 +102,7 @@ stock FieldCarCards(p,page) {
         TerminalHeader(p,"Экипаж и эвакуация");
         TerminalCard(p,0,"Передать точку экипажу","Штурману на пассажирском месте нужна активная метка","vf:share");
         v=VehicleFieldTarget(p);
-        if(v!=INVALID_VEHICLE_ID && VModel[v]==525) {
+        if(v!=INVALID_VEHICLE_ID && (VModel[v]==525 || ModWinch(v))) {
             FieldMenuStable[p]=VehicleID[v];
             if(VTowTarget[v]) TerminalCard(p,1,"Отцепить машину","Останови эвакуатор перед отцеплением","vf:untow");
             else {
@@ -109,7 +110,8 @@ stock FieldCarCards(p,page) {
                 TerminalCard(p,2,"Подтянуть лебёдкой","Подтянуть неподвижную машину на ровное место","vf:winch");
             }
         }
-        if(v!=INVALID_VEHICLE_ID && VFieldBuild[v]==5)
+        if(v!=INVALID_VEHICLE_ID && ModEquipped(v,PART_LIGHT)) TerminalCard(p,4,"Переключить экспедиционные фары","Нужен доступ к машине","mw:lights");
+        if(v!=INVALID_VEHICLE_ID && (VFieldBuild[v]==5 || ModMedic(v)))
             TerminalCard(p,3,"Помощь в салоне","Лечение напарника в стоящей машине","page:6");
         return 1;
     }
@@ -140,12 +142,13 @@ stock FieldCarCards(p,page) {
                 TerminalCard(p,row++,"Комплект и тюнинг",CarBuildName[VFieldBuild[v]],"page:57");
                 TerminalCard(p,row++,"Права на машину","Выдать руль, багажник или оба права","page:61");
             }
-            if(VFieldBuild[v]==3 && CanDriveCar(p,v)) {
+            if((VFieldBuild[v]==3 || ModCharger(v)) && CanDriveCar(p,v)) {
                 TerminalCard(p,row++,"Зарядить запасной аккумулятор","Сервисная машина · 1 топливо","vf:charge");
                 TerminalCard(p,row++,"Помочь соседней машине","Подлатать мотор в радиусе 12 м","vf:assist");
             }
-            if(VModel[v]==525) TerminalCard(p,row++,"Эвакуатор","Трос, лебёдка и отцепление","page:62");
+            if(VModel[v]==525 || ModWinch(v)) TerminalCard(p,row++,"Эвакуатор","Трос, лебёдка и отцепление","page:62");
             if(VTowSource[v] && FieldCanService(p,v)) TerminalCard(p,row++,"Снять трос с этой машины","Эвакуатор должен остановиться","vf:targetoff");
+            TerminalCard(p,row++,"Состояние узлов","Износ и причина последнего повреждения","page:71");
             TerminalCard(p,row,"Изготовить запаску","Мастерская · 1 лом, 2 ткани и инструменты","vf:craft");
         }
         case CAR_BUILD_PAGE: {
@@ -154,7 +157,7 @@ stock FieldCarCards(p,page) {
                 format(action,sizeof action,"vf:build:%d",i);
                 TerminalCard(p,row++,CarBuildName[i],i==VFieldBuild[v]?"Установлен":FieldBuildDetails[i],action);
             }
-            TerminalCard(p,row,"Покраска, колёса и обвес","Открыть прежнюю мастерскую с предпросмотром","/tune");
+            TerminalCard(p,row,"Открыть мастерскую","Узлы, склад, обвес и предпросмотр","/tune");
         }
         case CAR_BUILD_CONFIRM: {
             new current=VFieldBuild[v],build=FieldMenuBuild[p];
@@ -251,7 +254,7 @@ stock bool:FieldCarAction(p,const action[]) {
                 ok=FieldTowRelease(VTowSource[v])!=0;
         } else if(!strcmp(action,"vf:assist") || !strcmp(action,"vf:charge")) {
             new target=!strcmp(action,"vf:charge") ? v:FieldTowTarget(p,v);
-            if(target==v && CanDriveCar(p,v) && CarJobNear(p,v) && VFieldBuild[v]==3) ok=BatteryCharge(p,false);
+            if(target==v && CanDriveCar(p,v) && CarJobNear(p,v) && (VFieldBuild[v]==3 || ModCharger(v))) ok=BatteryCharge(p,false);
             else ok=FieldMobileService(p,v,target);
         }
     }

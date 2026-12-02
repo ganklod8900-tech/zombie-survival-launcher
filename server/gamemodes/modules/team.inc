@@ -18,7 +18,7 @@ stock bool:KnockDown(playerid) {
 }
 stock bool:FieldCarTreatment(helper,target) {
     new v=GetPlayerVehicleID(helper);
-    return v>0 && v<MAX_VEHICLES && VehicleID[v] && VFieldBuild[v]==5 && GetPlayerVehicleID(target)==v && CarStopped(v);
+    return v>0 && v<MAX_VEHICLES && VehicleID[v] && (VFieldBuild[v]==5 || ModMedic(v)) && GetPlayerVehicleID(target)==v && CarStopped(v);
 }
 stock bool:AidApply(helper,target,kind,bool:checkRange=true) {
     if(helper<0 || helper>=MAX_PLAYERS || target<0 || target>=MAX_PLAYERS || helper==target || !Auth[helper] || !Auth[target] || Account[helper]==Account[target] || DownUntil[helper] || (kind!=0 && kind!=1) || (checkRange && !TeamNear(helper,target))) return false;

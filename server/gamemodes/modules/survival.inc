@@ -84,7 +84,7 @@ public Tick() {
         if(Bleeding[p] && Seconds%5==0) Hurt(p,1.0);
         HudUpdate(p);
         if(Seconds%3==0) {
-            TickWasteland(p);FieldDiscoverNearby(p);FieldObserve(p);FieldObserveOwned(p);FieldRouteCheck(p);FieldLocalWeather(p);
+            TickWasteland(p);FieldDiscoverNearby(p);FieldObserve(p);FieldObserveOwned(p);ModTrialTick(p);FieldRouteCheck(p);FieldLocalWeather(p);
             if(!RichInterface[p] && !IsPlayerNPC(p) && !IsTerminalOpen(p)) InteractionHint(p);
         }
         if(Search[p]>=0) {
@@ -98,7 +98,7 @@ public Tick() {
                 new engine,lights,alarm,doors,bonnet,boot,objective; GetVehicleParamsEx(v,engine,lights,alarm,doors,bonnet,boot,objective);
                 if(!CanDriveCar(p,v)) {SetVehicleParamsEx(v,0,lights,alarm,doors,bonnet,boot,objective);RemovePlayerFromVehicle(p);continue;}
                 if(engine==1) {
-                    VFuel[v]-=100.0/2100.0*TuneFuelRate(v); VBattery[v]-=0.025; VEngine[v]-=(VMods[v][1] ? 0.003:0.01)*(1.0+0.1*VTune[v][3]);
+                    VFuel[v]-=100.0/2100.0*TuneFuelRate(v); VBattery[v]-=0.025*ModBatteryRate(v); VEngine[v]-=(VMods[v][1] ? 0.003:0.01)*(1.0+0.1*VTune[v][3]);
                     if(VFuel[v]<0.0) VFuel[v]=0.0; if(VBattery[v]<0.0) VBattery[v]=0.0; if(VEngine[v]<0.0) VEngine[v]=0.0;
                     if(VFuel[v]<=0.0 || VBattery[v]<=0.0 || VEngine[v]<=0.0) SetVehicleParamsEx(v,0,lights,alarm,doors,bonnet,boot,objective);
                 }

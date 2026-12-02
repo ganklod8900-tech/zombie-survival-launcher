@@ -285,6 +285,7 @@ stock InteractionCards(playerid) {
             TerminalCard(playerid,5,"Заправить","Потратить топливо из рюкзака","/refuel");
             TerminalCard(playerid,6,"Починить","Нужны инструменты и детали","/repair");
             TerminalCard(playerid,7,"Диагностика и оснащение","Поломки, запчасти, тюнинг и права","vf:nearby");
+            if(FieldIsDonor(id)) TerminalCard(playerid,10,"Извлечь узел для тюнинга","Нужны инструменты · один на донора","mw:salvage");
             if(NightTrunkSpace(id)) TerminalCard(playerid,8,"Выгрузить ящик конвоя","Остановись и подойди к багажнику пешком","nc:unload");
             else if(NightPhase==NIGHT_HAND && NightCarrier==Account[playerid]) TerminalCard(playerid,8,"Погрузить ящик конвоя","Нужно 8 свободных мест","nc:load");
         }

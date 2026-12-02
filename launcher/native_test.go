@@ -135,7 +135,7 @@ func TestLivingWorldMigrationAndRestore(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	execSave("DROP TABLE vehicle_role_keys; DROP TABLE vehicle_fieldwork; DROP TABLE vehicle_spares; DROP TABLE vehicle_fleets; DROP TABLE vehicle_expeditions; DROP TABLE trace_vehicle_spares; UPDATE characters SET cash=1234;")
+	execSave("DROP TABLE workshop_presets; DROP TABLE workshop_parts; DROP TABLE workshop_salvage; DROP TABLE workshop_trials; UPDATE characters SET cash=1234;")
 	for i := 0; i < 2; i++ {
 		if err := initializeSave(ctx, root); err != nil {
 			t.Fatal(err)

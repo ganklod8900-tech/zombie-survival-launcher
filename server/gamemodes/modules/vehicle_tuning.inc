@@ -8,7 +8,7 @@
 new VTune[MAX_VEHICLES][TUNE_FIELDS],VParts[MAX_VEHICLES][17];
 new Float:VOdometer[MAX_VEHICLES],Float:VLastPos[MAX_VEHICLES][3],Float:VLastHealth[MAX_VEHICLES];
 new WBase[MAX_PLAYERS];
-new WVehicle[MAX_PLAYERS],WStable[MAX_PLAYERS],WRevision[MAX_PLAYERS],WClone[MAX_PLAYERS],WUntil[MAX_PLAYERS];
+new WVehicle[MAX_PLAYERS],WStable[MAX_PLAYERS],WRevision[MAX_PLAYERS],WClone[MAX_PLAYERS],WBefore[MAX_PLAYERS],WUntil[MAX_PLAYERS];
 new WValues[MAX_PLAYERS][TUNE_FIELDS],WParts[MAX_PLAYERS][17],WCatalog[MAX_PLAYERS][194],WCatalogCount[MAX_PLAYERS];
 new Float:WPos[MAX_PLAYERS][4];
 new bool:HandlingAssist=true;
@@ -101,8 +101,8 @@ stock WorkshopPower(base) {
     if(base<1 || base>3) return 0;
     new q[350];format(q,sizeof q,"SELECT count(*) FROM bases WHERE id=%d AND generator=1 AND power=1 AND fuel>0 AND EXISTS(SELECT 1 FROM facilities WHERE base_id=%d AND kind=2);",base,base);return Scalar(q);
 }
-stock bool:CommitTuning(playerid,v,const values[],const parts[],revision,bool:checkPlace=true) {
-    if(!CarStopped(v) || !ValidTuneDraft(v,values,parts) || VOwner[v]!=Account[playerid] || VRevision[v]!=revision || DownUntil[playerid] || (checkPlace && (!WVehicle[playerid] || WVehicle[playerid]!=v || WStable[playerid]!=VehicleID[v] || WUntil[playerid]<gettime())) || !BeginPlayer(playerid)) return false;
+stock bool:CommitTuning(playerid,v,const values[],const parts[],revision,bool:checkPlace=true,bool:testDraft=false) {
+    if(!CarStopped(v) || !ValidTuneDraft(v,values,parts) || !FieldCanManage(playerid,v) || VRevision[v]!=revision || DownUntil[playerid] || (checkPlace && (!WVehicle[playerid] || WVehicle[playerid]!=v || WStable[playerid]!=VehicleID[v] || WUntil[playerid]<gettime())) || !BeginPlayer(playerid)) return false;
     if(checkPlace && (GridOff || !WorkshopPower(WBase[playerid]))) return Rollback();
     new cost=TuneCost(v,values,parts);
     if(Cash[playerid]<cost || !SnapshotVehicle(v)) return Rollback();
@@ -119,6 +119,7 @@ stock bool:CommitTuning(playerid,v,const values[],const parts[],revision,bool:ch
         format(q,sizeof q,"INSERT INTO vehicle_components VALUES(%d,%d,%d);",VehicleID[v],s,parts[s]);
         if(!SQL(q)) return Rollback();
     }
+    if((checkPlace || testDraft) && !ModStageDraft(playerid,v)) return Rollback();
     new details[100];
     format(details,sizeof details,"vehicle=%d;cost=%d",VehicleID[v],cost);
     if(!CommitPlayer(playerid,"tuning_purchase",details)) return Rollback();
@@ -127,13 +128,15 @@ stock bool:CommitTuning(playerid,v,const values[],const parts[],revision,bool:ch
     VArmour[v]=values[8];
     for(new i;i<TUNE_FIELDS;i++) VTune[v][i]=values[i];
     for(new s;s<17;s++) VParts[v][s]=parts[s];
+    if(!ModLoad(v)) {FailClosed("tuning modules");return false;}
     ApplySavedTuning(v);
     if(Spawned[playerid]) GivePlayerMoney(playerid,-cost);
     return true;
 }
 stock CancelWorkshop(playerid,bool:restore=true) {
     if(!WVehicle[playerid]) return 0;
-    new clone=WClone[playerid];
+    new clone=WClone[playerid],before=WBefore[playerid];
+    WBefore[playerid]=INVALID_VEHICLE_ID;
     WVehicle[playerid]=0;
     WClone[playerid]=INVALID_VEHICLE_ID;
     LastVehicle[playerid]=0;
@@ -148,18 +151,19 @@ stock CancelWorkshop(playerid,bool:restore=true) {
     }
     if(IsPlayerConnected(playerid)) RussianDialog(playerid,-1,DIALOG_STYLE_MSGBOX,"","","","");
     if(clone!=INVALID_VEHICLE_ID && IsValidVehicle(clone)) DestroyVehicle(clone);
+    if(before!=INVALID_VEHICLE_ID && IsValidVehicle(before)) DestroyVehicle(before);
     return 1;
 }
 stock ShowWorkshop(playerid) {
     new v=WVehicle[playerid];
     if(!v) return 0;
-    new body[700];
-    format(body,sizeof body,"Цвета %d и %d\nОкраска %d (3 — без окраски)\nСовместимые детали GTA\nМотор %d, тормоза %d, сцепление %d\nБак %d, навигатор %d, броня %d\nПодтвердить покупку за $%d\nОтменить и выйти",WValues[playerid][0],WValues[playerid][1],WValues[playerid][2],WValues[playerid][3],WValues[playerid][4],WValues[playerid][5],WValues[playerid][6],WValues[playerid][7],WValues[playerid][8],TuneCost(v,WValues[playerid],WParts[playerid]));
-    new title[320];format(title,sizeof title,"Workshop preview | experimental handling %s",HandlingAssist ? "вкл.":"выкл.");
+    new body[1000];
+    format(body,sizeof body,"Цвета %d и %d\nОкраска %d (3 — без окраски)\nСовместимые детали GTA\nМотор %d, тормоза %d, сцепление %d\nБак %d, навигатор %d, броня %d\nПодтвердить сборку за $%d\nОтменить и выйти\nУзлы, склад и сохранённые сборки",WValues[playerid][0],WValues[playerid][1],WValues[playerid][2],WValues[playerid][3],WValues[playerid][4],WValues[playerid][5],WValues[playerid][6],WValues[playerid][7],WValues[playerid][8],TuneCost(v,WValues[playerid],WParts[playerid]));
+    new title[320];format(title,sizeof title,"Мастерская · №%d",VehicleID[v]);
     return RussianDialog(playerid,TUNE_MENU,DIALOG_STYLE_LIST,title,body,"Выбрать","Отмена");
 }
 stock bool:BeginWorkshop(playerid,v) {
-    if(WVehicle[playerid] || !CarStopped(v) || VehicleInWorkshop(v) || !SupportedTuneModel(VModel[v]) || VOwner[v]!=Account[playerid] || !HasCarKey(playerid,v) || DownUntil[playerid] || GetPlayerState(playerid)!=PLAYER_STATE_ONFOOT || !PoweredWorkshop(playerid) || NearestVehicle(playerid)!=v) return false;
+    if(WVehicle[playerid] || !CarStopped(v) || VehicleInWorkshop(v) || !SupportedTuneModel(VModel[v]) || !FieldCanManage(playerid,v) || !CanDriveCar(playerid,v) || FieldIsTowing(v) || DownUntil[playerid] || GetPlayerState(playerid)!=PLAYER_STATE_ONFOOT || !PoweredWorkshop(playerid) || NearestVehicle(playerid)!=v) return false;
     for(new p;p<MAX_PLAYERS;p++) if(IsPlayerConnected(p) && GetPlayerVehicleID(p)==v) return false;
     Capture(playerid);
     WPos[playerid][0]=PX[playerid];
@@ -177,6 +181,14 @@ stock bool:BeginWorkshop(playerid,v) {
     WRevision[playerid]=VRevision[v];
     WUntil[playerid]=gettime()+120;
     WClone[playerid]=clone;
+    new before=CreateVehicle(VModel[v],x-6.2,y,z,a,VTune[v][0],VTune[v][1],-1);
+    WBefore[playerid]=before;
+    if(before!=INVALID_VEHICLE_ID) {
+        SetVehicleVirtualWorld(before,10000+playerid);
+        ApplyTuneValues(before,VTune[v],VParts[v]);
+        SetVehicleParamsEx(before,0,1,0,1,0,0,0);
+    }
+    ModResetDraft(playerid,v);
     for(new i;i<TUNE_FIELDS;i++) WValues[playerid][i]=VTune[v][i];
     for(new s;s<17;s++) WParts[playerid][s]=VParts[v][s];
     ApplyTuneValues(clone,WValues[playerid],WParts[playerid]);
@@ -185,8 +197,8 @@ stock bool:BeginWorkshop(playerid,v) {
     SetPlayerVirtualWorld(playerid,10000+playerid);
     PutPlayerInVehicle(playerid,clone,0);
     TogglePlayerControllable(playerid,false);
-    SetPlayerCameraPos(playerid,x+7,y+7,z+3);
-    SetPlayerCameraLookAt(playerid,x,y,z);
+    SetPlayerCameraPos(playerid,x+1,y+15,z+6);
+    SetPlayerCameraLookAt(playerid,before!=INVALID_VEHICLE_ID?x-2.6:x,y,z);
     ShowWorkshop(playerid);
     return true;
 }
@@ -207,6 +219,7 @@ stock ParseTuneInput(const input[],out[],max) {
     return input[at] ? -1:count;
 }
 stock WorkshopResponse(playerid,dialogid,response,listitem,const input[]) {
+    if(ModWorkshopResponse(playerid,dialogid,response,listitem)) return 1;
     if(dialogid<TUNE_MENU || dialogid>TUNE_CONFIRM) return 0;
     if(!WVehicle[playerid]) return 1;
     if(!response) {
@@ -215,7 +228,7 @@ stock WorkshopResponse(playerid,dialogid,response,listitem,const input[]) {
         return 1;
     }
     new v=WVehicle[playerid];
-    if(WUntil[playerid]<=gettime() || VehicleID[v]!=WStable[playerid] || VOwner[v]!=Account[playerid]) {
+    if(WUntil[playerid]<=gettime() || VehicleID[v]!=WStable[playerid] || !FieldCanManage(playerid,v)) {
         CancelWorkshop(playerid);
         return 1;
     }
@@ -236,18 +249,19 @@ stock WorkshopResponse(playerid,dialogid,response,listitem,const input[]) {
             }
             case 3,4:RussianDialog(playerid,TUNE_STATS,DIALOG_STYLE_INPUT,"Характеристики машины","Введи уровни: мотор, тормоза, сцепление, бак, навигатор, броня.\nУровни от 0 до 3. Навигатор: 0 или 1. Пример: 1 1 1 1 1 0.\nУсиленный двигатель и броня увеличивают расход топлива.","Примерить","Назад");
             case 5:{
-                new body[320];
-                format(body,sizeof body,"Итого $%d\nМотор %d, тормоза %d, сцепление %d\nБак %d, навигатор %d, броня %d\nСохранить изменения?",TuneCost(v,WValues[playerid],WParts[playerid]),WValues[playerid][3],WValues[playerid][4],WValues[playerid][5],WValues[playerid][6],WValues[playerid][7],WValues[playerid][8]);
+                new body[670];
+                ModCompare(playerid,v,body,sizeof body);
                 RussianDialog(playerid,TUNE_CONFIRM,DIALOG_STYLE_MSGBOX,"Подтвердить покупку тюнинга",body,"Купить","Назад");
             }
+            case 7:ModShowSlots(playerid);
             default:CancelWorkshop(playerid);
         }
         return 1;
     }
     if(dialogid==TUNE_CONFIRM) {
         new bool:ok=CommitTuning(playerid,v,WValues[playerid],WParts[playerid],WRevision[playerid]);
-        CancelWorkshop(playerid);
-        Message(playerid,ok);
+        if(ok) {CancelWorkshop(playerid);Message(playerid,true);}
+        else {RussianChat(playerid,BAD,"Проверь питание, состояние машины, деньги и место для груза.");ShowWorkshop(playerid);}
         return 1;
     }
     new temp[6],old[TUNE_FIELDS];
@@ -291,8 +305,9 @@ public HandlingTick() {
         VLastPos[v][2]=z;
         new Float:health;
         GetVehicleHealth(v,health);
-        if(VArmour[v]>0 && health>250 && health<VLastHealth[v] && VLastHealth[v]-health<300) {
-            health+=(VLastHealth[v]-health)*0.08*VArmour[v];
+        if(health<VLastHealth[v]) ModImpact(v,VLastHealth[v]-health);
+        if((VArmour[v]>0 || ModArmorFactor(v)>0.0) && health>250 && health<VLastHealth[v] && VLastHealth[v]-health<300) {
+            health+=(VLastHealth[v]-health)*(0.08*VArmour[v]+ModArmorFactor(v));
             SetVehicleHealth(v,health);
         }
         VLastHealth[v]=health;
@@ -312,16 +327,18 @@ public HandlingTick() {
         new Float:along=x*(-floatsin(heading,degrees))+y*floatcos(heading,degrees);
         if(engine==1 && VFuel[v]>0.0 && VBattery[v]>0.0 && VEngine[v]>0.0 && along>0.02 && (keys & KEY_SPRINT) && !(keys & (KEY_JUMP | KEY_HANDBRAKE)) && VTune[v][3]>0 && speed<0.65+0.08*VTune[v][3]-0.025*VArmour[v]) factor+=0.008*VTune[v][3];
         if(keys & (KEY_JUMP | KEY_HANDBRAKE)) factor-=0.02*VTune[v][4];
+        if(engine==1 && along>0.02 && speed<0.55 && ModPull(v)>1.02 && !(keys & KEY_HANDBRAKE)) factor+=0.018*(ModPull(v)-1.0);
         x*=factor;
         y*=factor;
-        if(VTune[v][5]>0 && VTyres[v]>25.0) {
+        new Float:spring=ModSpringFactor(v);
+        if((VTune[v][5]>0 || spring>1.01) && VTyres[v]>25.0) {
             new Float:a;
             GetVehicleZAngle(v,a);
-            new Float:fx=-floatsin(a,degrees),Float:fy=floatcos(a,degrees),Float:forwardSpeed=x*fx+y*fy,Float:grip=0.015*VTune[v][5];
+            new Float:fx=-floatsin(a,degrees),Float:fy=floatcos(a,degrees),Float:forwardSpeed=x*fx+y*fy,Float:grip=0.015*VTune[v][5]+0.021*(spring-1.0);
             x=x*(1-grip)+fx*forwardSpeed*grip;
             y=y*(1-grip)+fy*forwardSpeed*grip;
         }
-        if(VTune[v][3] || VTune[v][4] || VTune[v][5]) SetVehicleVelocity(v,x,y,z);
+        if(factor!=1.0 || VTune[v][5] || spring>1.01) SetVehicleVelocity(v,x,y,z);
     }
     return 1;
 }
@@ -354,7 +371,7 @@ stock StageVehicleOdometer(v) {
     return SQL(q);
 }
 stock Float:TuneFuelRate(v) {
-    return FieldFuelFactor(v)*(1.0+0.15*VTune[v][3]+0.1*VArmour[v])/(1.0+0.25*VTune[v][6]);
+    return ModFuel(v)*ModPayloadFuel(v,VehicleCapacity(v))*FieldFuelFactor(v)*(1.0+0.15*VTune[v][3]+0.1*VArmour[v])/(1.0+0.25*VTune[v][6]);
 }
 
-stock Float:RefuelAmount(v) {return 25.0/(1.0+0.25*VTune[v][6]);}
+stock Float:RefuelAmount(v) {return ModTankFill(v)*25.0/(1.0+0.25*VTune[v][6]);}

@@ -152,6 +152,8 @@ stock bool:AcceptCar(playerid,bool:checkPlace=true) {
     format(q,sizeof q,"DELETE FROM vehicle_keys WHERE vehicle_id=%d;",VehicleID[v]);
     if(!SQL(q)) return Rollback();
     format(q,sizeof q,"INSERT INTO vehicle_keys VALUES(%d,%d,%d);",VehicleID[v],Account[playerid],VKeyEpoch[v]+1);
+    if(!SQL(q)) return Rollback();
+    format(q,sizeof q,"DELETE FROM workshop_presets WHERE vehicle=%d;",VehicleID[v]);
     if(!SQL(q) || !CommitPlayer(playerid,"car_sale")) return Rollback();
     Revision[seller]++;
     VRevision[v]++;

@@ -18,6 +18,7 @@ new TerminalPeerID[MAX_PLAYERS][12],TerminalPeerGen[MAX_PLAYERS][12];
 #include "night_menu.inc"
 #include "regional_menu.inc"
 #include "vehicle_field_menu.inc"
+#include "workshop_menu.inc"
 stock bool:IsTerminalOpen(playerid) {return TerminalOpen[playerid];}
 stock TerminalClose(playerid,bool:cursor=true) {
     if(TerminalOpen[playerid]) {
@@ -376,6 +377,7 @@ stock TerminalShow(playerid,page=0) {
             TerminalCard(playerid,0,"Багажная полка","Увеличить вместимость","/upgrade rack");TerminalCard(playerid,1,"Радиатор","Улучшить охлаждение","/upgrade radiator");TerminalCard(playerid,2,"Глушитель","Снизить шум мотора","/upgrade muffler");TerminalCard(playerid,3,"Сделать аккумулятор","В мастерской с питанием","/battery craft");TerminalCard(playerid,4,"Зарядить аккумулятор","В мастерской с питанием","/battery charge");TerminalCard(playerid,5,"Установить аккумулятор","Нужен ключ от машины","/battery install");TerminalCard(playerid,6,"Снять аккумулятор","Снять с машины","/battery remove");TerminalCard(playerid,7,"Состояние аккумуляторов","Проверить заряд","/battery");
         }
         case 22:InteractionCards(playerid);
+        case MOD_DEPOT_PAGE, MOD_GIVE_PAGE, MOD_PEER_PAGE, MOD_TRACK_PAGE, MOD_STATUS_PAGE:ModDepotCards(playerid,page);
         case TARGETS_PAGE:InteractionTargets(playerid);
         case GARAGE_FIELD_PAGE, CAR_FIELD_PAGE, CAR_BUILD_PAGE, CAR_BUILD_CONFIRM, CAR_FLEET_PAGE,
              CAR_EXPEDITION_PAGE, CAR_ROLES_PAGE, CAR_CREW_PAGE, CAR_ACCOUNT_PAGE, CAR_CARGO_PAGE:FieldCarCards(playerid,page);
@@ -441,7 +443,7 @@ stock TerminalDispatch(playerid,const action[]) {
         TerminalClose(playerid);
         return MarkNearestRoadCar(playerid);
     }
-    if(FieldCarAction(playerid,action) || InteractionTargetAction(playerid,action) || RegionalAction(playerid,action) || NightMenuAction(playerid,action) || FieldMenuAction(playerid,action) ||
+    if(ModDepotAction(playerid,action) || FieldCarAction(playerid,action) || InteractionTargetAction(playerid,action) || RegionalAction(playerid,action) || NightMenuAction(playerid,action) || FieldMenuAction(playerid,action) ||
        TabletAction(playerid,action) || LivingMenuAction(playerid,action)) return 1;
     if(!strfind(action,"page:")) return TerminalShow(playerid,strval(action[5]));
     if(!strfind(action,"item:")) {TerminalItem[playerid]=strval(action[5]);return TerminalShow(playerid,10);}

@@ -33,6 +33,33 @@ new LWRaidSite[MAX_PLAYERS],LWRaidCycle[MAX_PLAYERS],LWRaidSearch[MAX_PLAYERS],L
 new LWInputKind[MAX_PLAYERS],LWInputItem[MAX_PLAYERS],SpawnShieldUntil[MAX_PLAYERS];
 new Search[MAX_PLAYERS], SearchStarted[MAX_PLAYERS], LastVehicle[MAX_PLAYERS];
 new const ItemNames[ITEMS][]={"food","water","medkit","vaccine","fuel","wood","scrap","parts","tools","cloth","bandage","splint"};
+forward bool:ModLoad(v);
+forward bool:ModCheckpoint(v);
+forward ModMarkSaved(v);
+forward bool:ModStageDraft(p,v);
+forward ModResetDraft(p,v);
+forward ModCompare(p,v,text[],size);
+forward ModWorkshopResponse(p,dialogid,response,item);
+forward ModShowSlots(p);
+forward Float:ModFuel(v);
+forward Float:ModPayloadFuel(v,capacity);
+forward Float:ModTyreFactor(v);
+forward Float:ModSpringFactor(v);
+forward Float:ModCargoWear(v);
+forward ModTrialTick(p);
+forward Float:ModPull(v);
+forward ModCargo(v);
+forward ModNoise(v,base);
+forward Float:ModTankFill(v);
+forward Float:ModBatteryRate(v);
+forward Float:ModHeat(v);
+forward Float:ModArmorFactor(v);
+forward ModImpact(v,Float:loss);
+forward ModTravel(v,Float:distance,bool:rough,bool:tow,load);
+forward bool:ModMedic(v);
+forward bool:ModStageFinding(p,site);
+forward ModAppendFinding(p,text[],size);
+forward bool:FieldCanManage(p,v);
 forward bool:LoadFieldVehicle(v);
 forward bool:FieldRescueDrive(p,v);
 forward bool:FieldHasRole(p,v,rights);
@@ -177,7 +204,9 @@ new const ItemLabels[ITEMS][]={"еда","вода","аптечка","вакци�
 #include "modules/night_convoy.inc"
 #include "modules/regional_routes.inc"
 #include "modules/vehicle_fieldwork.inc"
+#include "modules/workshop_parts.inc"
 #include "modules/vehicle_operations.inc"
+#include "modules/workshop_trials.inc"
 #include "modules/commands.inc"
 #include "modules/terminal.inc"
 #include "modules/interaction.inc"
@@ -191,13 +220,14 @@ new const ItemLabels[ITEMS][]={"еда","вода","аптечка","вакци�
 #include "modules/interaction_selftest.inc"
 #include "modules/camp_selftest.inc"
 #include "modules/living_selftest.inc"
+#include "modules/workshop_selftest.inc"
 #include "modules/vehicle_field_selftest.inc"
 #include "modules/launcher_control.inc"
 main() {}
 public OnGameModeInit() {
     SetGameModeText("Zombie Survival Co-op / 10");
     SetServerRule("coop_humans", "0"); SetServerRule("coop_human_limit", "10");
-    SetServerRule("coop_npcs", "0"); SetServerRule("coop_version", "0.19.0"); SetServerRule("coop_state", "ready");
+    SetServerRule("coop_npcs", "0"); SetServerRule("coop_version", "0.20.0"); SetServerRule("coop_state", "ready");
     UsePlayerPedAnims(); ManualVehicleEngineAndLights(); DisableInteriorEnterExits(); EnableStuntBonusForAll(false);
     Database=DB_Open("survival.sqlite");
     if (!Database) { print("FATAL: cannot open survival.sqlite"); SendRconCommand("exit"); return 0; }
@@ -223,6 +253,7 @@ public OnGameModeInit() {
     if(!RoadFleet(true)) {FailClosed("Road vehicle initialization");return 0;}
     if(!LoadRoadCaches() || !FieldJobsTick()) {FailClosed("Roadside supplies");return 0;}
     FieldRouteLoad();
+    if(!ModTrackLoad()) print("Workshop trial route unavailable: terrain validation failed");
     MarkExpeditions();LoadWastelandLandmarks();
     if(!LivingLoad()) {FailClosed("Living world initialization");return 0;}
     if(!FieldLoadOperations()) {FailClosed("Vehicle operations initialization");return 0;}
@@ -277,7 +308,7 @@ public OnPlayerDisconnect(playerid, reason) {
     CancelWorkshop(playerid);CarJob[playerid]=0;HackUntil[playerid]=0;SaleStable[playerid]=0;
     if (!IsPlayerNPC(playerid) && Auth[playerid] && Healthy) SavePlayer(playerid);
     NightLeave(playerid,false);
-    VNavAfter[playerid]=0;
+    VNavAfter[playerid]=0;ModTrialReset(playerid);
     FieldWorldReset(playerid);
     if(Auth[playerid] && Healthy && LastVehicle[playerid]>0 && VehicleID[LastVehicle[playerid]]) SaveVehicle(LastVehicle[playerid]);
     ResetTeam(playerid);
@@ -325,7 +356,7 @@ public OnPlayerSpawn(playerid) {
     if(DownUntil[playerid]) ApplyAnimation(playerid,"PED","KO_shot_front",4.1,false,false,false,true,0,SYNC_ALL);
     return 1;
 }
-public OnPlayerEnterCheckpoint(playerid) {return FieldAdvance(playerid);}
+public OnPlayerEnterCheckpoint(playerid) {return ModTrialEnter(playerid) ? 1:FieldAdvance(playerid);}
 public OnPlayerDeath(playerid,killerid,WEAPON:reason) {
     #pragma unused killerid,reason
     if(!Auth[playerid] || !Spawned[playerid] || IsPlayerNPC(playerid)) return 1;
@@ -333,6 +364,7 @@ public OnPlayerDeath(playerid,killerid,WEAPON:reason) {
     new Float:deathX=PX[playerid],Float:deathY=PY[playerid],Float:deathZ=PZ[playerid];
     LivingDeathPosition(playerid,deathX,deathY,deathZ);
     NightLeave(playerid,true);
+    ModTrialReset(playerid);
     FieldWaypointClear(playerid);FieldLight[playerid]=false;
     Spawned[playerid]=false; Search[playerid]=-1; RepairTarget[playerid]=0; Bleeding[playerid]=false; Fracture[playerid]=false;
     AssignRandomCamp(playerid); HP[playerid]=100.0; Armour[playerid]=0.0;
@@ -369,7 +401,7 @@ public OnVehicleDeath(vehicleid,killerid) {
     #pragma unused killerid
     if(vehicleid==EvacVehicle && EvacState==2) {EvacTransportLost();return 1;}
     for(new p;p<MAX_PLAYERS;p++) if(WVehicle[p]==vehicleid) CancelWorkshop(p);
-    if(VehicleID[vehicleid]) { VDead[vehicleid]=true;FieldTowVehicleGone(vehicleid); VHealth[vehicleid]=0.0; if(SaveVehicle(vehicleid)) SetTimerEx("DestroyDeadCar",100,false,"ii",vehicleid,VehicleID[vehicleid]); }
+    if(VehicleID[vehicleid]) { VDead[vehicleid]=true;ModCrash(vehicleid);FieldTowVehicleGone(vehicleid); VHealth[vehicleid]=0.0; if(SaveVehicle(vehicleid)) SetTimerEx("DestroyDeadCar",100,false,"ii",vehicleid,VehicleID[vehicleid]); }
     return 1;
 }
 

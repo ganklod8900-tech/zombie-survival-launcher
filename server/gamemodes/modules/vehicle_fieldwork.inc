@@ -43,7 +43,7 @@ stock bool:LoadFieldVehicle(v) {
     format(q,sizeof q,"SELECT COALESCE(sum(qty),0) FROM vehicle_cargo WHERE vehicle_id=%d;",VehicleID[v]);
     VPayloadWeight[v]=Scalar(q);
     VTowTarget[v]=0;VTowSource[v]=0;VTowStamp[v]=0;
-    return true;
+    return ModLoad(v);
 }
 stock bool:FieldHasRole(p,v,rights) {
     if(!Auth[p] || v<=0 || v>=MAX_VEHICLES || !VehicleID[v] || VDead[v]) return false;
@@ -84,7 +84,8 @@ stock FieldSpareCount(p) {
 stock Float:FieldFuelFactor(v) {return CarBuildFuel[VFieldBuild[v]];}
 stock FieldCargoBonus(v) {return CarBuildCargo[VFieldBuild[v]];}
 stock FieldCargoChange(v,change) {VPayloadWeight[v]+=change;}
-stock FieldNoiseRadius(v) {return VMods[v][2] ? 29:CarBuildNoise[VFieldBuild[v]];}
+stock ModBaseNoise(v) {return VMods[v][2] ? 29:CarBuildNoise[VFieldBuild[v]];}
+stock FieldNoiseRadius(v) {return ModNoise(v,ModBaseNoise(v));}
 stock bool:FieldIsDonor(v) {
     return !VOwner[v] && !VFleetCamp[v] && (VEngine[v]<35.0 || VHealth[v]<520.0) && !VLocked[v];
 }
@@ -192,14 +193,15 @@ stock bool:FieldStageTyres(v) {
 }
 stock FieldDriveWear(v,Float:x,Float:y,Float:distance) {
     if(distance<0.1) return 0;
-    new region=RegionAt(x,y);
+    new region=RegionAt(x,y),payload=VPayloadWeight[v]+NightTrunkSpace(v);
+    ModTravel(v,distance,region==REGION_RURAL || region==REGION_DESERT,VTowTarget[v]>0,payload);
     new Float:load=VTowTarget[v] ? 1.9: 1.0+float(VPayloadWeight[v]+NightTrunkSpace(v))*0.8/float(VehicleCapacity(v));
     if(region==REGION_RURAL || region==REGION_DESERT) {
-        VTyres[v]-=distance*(VFieldBuild[v]==4 ? 0.001:0.003)*load;
+        VTyres[v]-=distance*(VFieldBuild[v]==4 ? 0.001:0.003)*load/ModTyreFactor(v)/ModSpringFactor(v);
         if(VTyres[v]<0.0) VTyres[v]=0.0;
     }
     if(load>1.0) {
-        VEngine[v]-=distance*0.0015*load;
+        VEngine[v]-=distance*0.0015*load*ModHeat(v)*ModCargoWear(v)/ModSpringFactor(v);
         if(VEngine[v]<0.0) VEngine[v]=0.0;
     }
     return 1;

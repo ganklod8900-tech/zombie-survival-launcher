@@ -51,9 +51,10 @@ stock bool:TakeRoadCache(p,i) {
     new item=RoadCacheLoot(i);
     if(!Grant(p,item,1)) return Rollback();
     new bonus=FieldIncidentBonus(p,i,item);
-    if(bonus<0 || !StageXP(p,0,3) || !FieldStageCache(p,i) || !CommitPlayer(p,"roadside_search")) return Rollback();
+    if(bonus<0 || !ModStageFinding(p,i) || !StageXP(p,0,3) || !FieldStageCache(p,i) || !CommitPlayer(p,"roadside_search")) return Rollback();
     AcceptXP(p,0,3);
-    new text[120];format(text,sizeof text,bonus?"В ящике найдено: %s и припасы с места события.":"В ящике найдено: %s.",ItemLabels[item]);
+    new text[160];format(text,sizeof text,bonus?"В ящике найдено: %s и припасы с места события.":"В ящике найдено: %s.",ItemLabels[item]);
+    ModAppendFinding(p,text,sizeof text);
     HudNotice(p,text);
     return true;
 }
