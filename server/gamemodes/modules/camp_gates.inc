@@ -125,9 +125,11 @@ stock CampGateRequest(p,gate) {
     new Float:x,Float:y,Float:z;
     GetPlayerPos(p,x,y,z);
     new wait=CampBoundaryXY(x,y)==c ? 2:6;
+    if(BasePowered[c] && !BlackoutCircuit(c,1)) wait+=4;
     GateRequest[p]=c+1;
     GateReady[p]=gettime()+wait;
-    HudNotice(p,wait==2 ? "Охрана готовит выход. Оставайся у ворот.":"Карантинная проверка: 6 секунд. Оставайся у ворот.");
+    if(wait>6) HudNotice(p,"Шлюз обесточен. Охрана готовит ручное открытие.");
+    else HudNotice(p,wait==2 ? "Охрана готовит выход. Оставайся у ворот.":"Карантинная проверка: 6 секунд. Оставайся у ворот.");
     return 1;
 }
 stock TickCampGates() {

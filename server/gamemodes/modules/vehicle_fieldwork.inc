@@ -19,6 +19,7 @@ new const CarBuildNoise[]={62,41,72,64,55,64};
 new VNavAfter[MAX_PLAYERS],VTowTarget[MAX_VEHICLES],VTowStamp[MAX_VEHICLES],VTowSource[MAX_VEHICLES];
 
 stock bool:LoadFieldVehicle(v) {
+    BlackoutVehicleReset(v);
     new q[420];
     format(q,sizeof q,"SELECT build,salvage,sighted,seen_x,seen_y,seen_z,tyre_mask FROM vehicle_fieldwork WHERE vehicle_id=%d;",VehicleID[v]);
     new DBResult:r=DB_ExecuteQuery(Database,q);
@@ -167,7 +168,7 @@ stock bool:FieldSetBuild(p,v,build,bool:place=true) {
         !BeginPlayer(p)) return false;
     new q[290];
     format(q,sizeof q,"SELECT COALESCE(sum(qty),0) FROM vehicle_cargo WHERE vehicle_id=%d;",VehicleID[v]);
-    if(Scalar(q)+NightTrunkSpace(v)>VehicleCapacity(v)-FieldCargoBonus(v)+CarBuildCargo[build] ||
+    if(Scalar(q)+WorldCargoSpace(v)>VehicleCapacity(v)-FieldCargoBonus(v)+CarBuildCargo[build] ||
         !SnapshotVehicle(v) || !FieldEnsureVehicle(v) || ItemQty(p,8)<1) return Rollback();
     if(build && (!Spend(p,7,CarBuildParts[build]) || !Spend(p,6,CarBuildScrap[build]))) return Rollback();
     format(q,sizeof q,"UPDATE vehicle_fieldwork SET build=%d WHERE vehicle_id=%d;",build,VehicleID[v]);
@@ -193,9 +194,9 @@ stock bool:FieldStageTyres(v) {
 }
 stock FieldDriveWear(v,Float:x,Float:y,Float:distance) {
     if(distance<0.1) return 0;
-    new region=RegionAt(x,y),payload=VPayloadWeight[v]+NightTrunkSpace(v);
+    new region=RegionAt(x,y),payload=VPayloadWeight[v]+WorldCargoSpace(v);
     ModTravel(v,distance,region==REGION_RURAL || region==REGION_DESERT,VTowTarget[v]>0,payload);
-    new Float:load=VTowTarget[v] ? 1.9: 1.0+float(VPayloadWeight[v]+NightTrunkSpace(v))*0.8/float(VehicleCapacity(v));
+    new Float:load=VTowTarget[v] ? 1.9: 1.0+float(VPayloadWeight[v]+WorldCargoSpace(v))*0.8/float(VehicleCapacity(v));
     if(region==REGION_RURAL || region==REGION_DESERT) {
         VTyres[v]-=distance*(VFieldBuild[v]==4 ? 0.001:0.003)*load/ModTyreFactor(v)/ModSpringFactor(v);
         if(VTyres[v]<0.0) VTyres[v]=0.0;

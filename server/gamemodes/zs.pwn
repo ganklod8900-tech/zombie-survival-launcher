@@ -91,6 +91,25 @@ forward bool:FieldWaypoint(p,Float:x,Float:y,Float:z,Float:radius,const name[]="
 forward FieldObserve(p);
 forward FieldRouteCheck(p);
 forward FieldLocalWeather(p);
+forward BlackoutRefresh();
+forward BlackoutCargoSpace(v);
+forward WorldCargoSpace(v);
+forward BlackoutFuelTick();
+forward bool:RaidEnter(p,site,bool:place=true,bool:service=false);
+forward bool:BlackoutLamp(p,v,mode);
+forward bool:InteractionCandidate(playerid,Float:x,Float:y,Float:z,Float:range,&Float:best);
+forward bool:BlackoutLine(c,bit);
+forward bool:BlackoutCircuit(c,bit);
+forward BlackoutHour();
+forward bool:BlackoutNight(hour);
+forward BlackoutWeather(region,step);
+forward BlackoutNear(p,&kind,&id,&stamp,&Float:best);
+forward BlackoutTargetCards(p,kind,id);
+forward Float:BlackoutVision(p,Float:range,bool:night);
+forward BlackoutVehicleTick();
+forward BlackoutVehicleReset(v);
+forward BlackoutShaderState(p,region,weather,hour);
+forward BlackoutShaderReset(p);
 forward FieldHudUpdate(p);
 forward FieldIncidentBonus(p,site,item);
 forward bool:FieldIncidentNear(Float:x,Float:y,Float:z);
@@ -207,6 +226,7 @@ new const ItemLabels[ITEMS][]={"еда","вода","аптечка","вакци�
 #include "modules/workshop_parts.inc"
 #include "modules/vehicle_operations.inc"
 #include "modules/workshop_trials.inc"
+#include "modules/blackout.inc"
 #include "modules/commands.inc"
 #include "modules/terminal.inc"
 #include "modules/interaction.inc"
@@ -221,13 +241,14 @@ new const ItemLabels[ITEMS][]={"еда","вода","аптечка","вакци�
 #include "modules/camp_selftest.inc"
 #include "modules/living_selftest.inc"
 #include "modules/workshop_selftest.inc"
+#include "modules/blackout_selftest.inc"
 #include "modules/vehicle_field_selftest.inc"
 #include "modules/launcher_control.inc"
 main() {}
 public OnGameModeInit() {
     SetGameModeText("Zombie Survival Co-op / 10");
     SetServerRule("coop_humans", "0"); SetServerRule("coop_human_limit", "10");
-    SetServerRule("coop_npcs", "0"); SetServerRule("coop_version", "0.20.0"); SetServerRule("coop_state", "ready");
+    SetServerRule("coop_npcs", "0"); SetServerRule("coop_version", "0.21.0"); SetServerRule("coop_state", "ready");
     UsePlayerPedAnims(); ManualVehicleEngineAndLights(); DisableInteriorEnterExits(); EnableStuntBonusForAll(false);
     Database=DB_Open("survival.sqlite");
     if (!Database) { print("FATAL: cannot open survival.sqlite"); SendRconCommand("exit"); return 0; }
@@ -257,6 +278,7 @@ public OnGameModeInit() {
     MarkExpeditions();LoadWastelandLandmarks();
     if(!LivingLoad()) {FailClosed("Living world initialization");return 0;}
     if(!FieldLoadOperations()) {FailClosed("Vehicle operations initialization");return 0;}
+    if(!BlackoutLoad()) {FailClosed("Blackout map initialization");return 0;}
     if(!NightLoad()) {FailClosed("Night convoy initialization");return 0;}
     LauncherControlInit();
     SetTimer("HandlingTick",250,true);
@@ -285,6 +307,7 @@ public OnGameModeExit() {
     return 1;
 }
 public OnPlayerConnect(playerid) {
+    BlackoutShaderReset(playerid);
     CampBoundaryReset(playerid);GateHintAfter[playerid]=0;
     FieldDiscoveryNear[playerid]=0;ZAlertAfter[playerid]=0;
     RichInterface[playerid]=false;

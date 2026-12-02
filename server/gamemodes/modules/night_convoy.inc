@@ -149,7 +149,7 @@ stock bool:NightMoveTrunk(p,v,bool:load,bool:place=true) {
     new q[180],Float:x,Float:y,Float:z;
     if(load) {
         format(q,sizeof q,"SELECT COALESCE(sum(qty),0) FROM vehicle_cargo WHERE vehicle_id=%d;",VehicleID[v]);
-        if(Scalar(q)+NIGHT_SPACE>VehicleCapacity(v)) return Rollback();
+        if(Scalar(q)+NIGHT_SPACE+BlackoutCargoSpace(v)>VehicleCapacity(v)) return Rollback();
     }
     GetVehiclePos(v,x,y,z);
     if(!SnapshotVehicle(v) || !NightStage(load?NIGHT_TRUNK:NIGHT_HAND,load?0:Account[p],load?VehicleID[v]:0,x,y,z) ||
@@ -172,9 +172,11 @@ stock bool:NightDeliver(p,bool:place=true) {
 stock NightTickPlayer(p) {
     new bool:night=(World[p]==0 && Inside[p]==0 && NightDockArea(PX[p],PY[p])) ||
         (RaidCurrent(p)==NIGHT_DOCK && NightActive());
-    if(night!=NightLighting[p]) {
+    new hour=night ? 23:GetWorldTime(),current,minute;
+    GetPlayerTime(p,current,minute);
+    if(night!=NightLighting[p] || current!=hour) {
         NightLighting[p]=night;
-        SetPlayerTime(p,night ? 23:GetWorldTime(),0);
+        SetPlayerTime(p,hour,0);
     }
 }
 

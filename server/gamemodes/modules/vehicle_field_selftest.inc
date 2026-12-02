@@ -59,6 +59,7 @@ stock FieldCarsFixture() {
     Test(SaveVehicle(v) && FieldLocateOwned(p,1) && floatabs(FieldWaypointPos[p][0]-1400.0)<0.2,
         "owner waypoint uses last sighting instead of exposing a silently moved car");
     WorkshopFieldTest(p,peer,v,donor,truck,rare);
+    BlackoutTestPrepare(p,truck);
     Auth[p]=false;Auth[peer]=false;Spawned[p]=false;Spawned[peer]=false;
     printf("FIELD CARS COMPLETE healthy=%d",_:Healthy);
     return 1;
@@ -84,6 +85,7 @@ stock FieldCarsRestart() {
         new VEHICLE_PANEL_STATUS:panels,VEHICLE_DOOR_STATUS:doors,VEHICLE_LIGHT_STATUS:lights,VEHICLE_TYRE_STATUS:tyres;
         Test(GetVehicleDamageStatus(v,panels,doors,lights,tyres) && _:tyres==2,"remaining puncture restores to the real vehicle native");
         WorkshopFieldRestart(v,truck,rare);
+        BlackoutTestRestore(Account[p],truck);
     }
     Auth[p]=false;Auth[peer]=false;
     printf("FIELD CARS RESTART COMPLETE healthy=%d",_:Healthy);

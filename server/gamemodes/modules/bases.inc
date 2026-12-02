@@ -2,7 +2,7 @@
 new const Float:BasePos[3][3]={{2495.0,-1687.0,13.5},{-2105.0,-2480.0,30.6},{2025.0,1007.0,10.8}};
 new StructureDB[STRUCTURES], StructureObject[STRUCTURES], Float:StructureHP[STRUCTURES];
 new Float:StructurePos[STRUCTURES][3];
-new GeneratorObject[3],LampObject[3];
+new GeneratorObject[3],LampObject[3],bool:BasePowered[3],Float:BaseFuel[3];
 stock NearBase(playerid) {
     if(GetPlayerInterior(playerid)!=0 || GetPlayerVirtualWorld(playerid)!=0) return 0;
     for(new i;i<3;i++) if(IsPlayerInRangeOfPoint(playerid,35.0,BasePos[i][0],BasePos[i][1],BasePos[i][2])) return i+1;
@@ -12,6 +12,7 @@ stock RefreshGenerators() {
     new DBResult:r=DB_ExecuteQuery(Database,"SELECT id,generator,power,fuel FROM bases ORDER BY id;");
     for(new i;i<3 && i<DB_GetRowCount(r);i++) {
         new built=DB_GetFieldInt(r,1),on=GridOff ? 0:DB_GetFieldInt(r,2); new Float:fuel=DB_GetFieldFloat(r,3);
+        BasePowered[i]=built!=0 && DB_GetFieldInt(r,2)!=0 && fuel>0.0;BaseFuel[i]=fuel;
         if(built && GeneratorObject[i]==INVALID_OBJECT_ID) GeneratorObject[i]=CreateObject(929,BasePos[i][0]+6,BasePos[i][1]+3,BasePos[i][2]-0.7,0,0,0);
         if(on && fuel>0.0 && LampObject[i]==INVALID_OBJECT_ID) LampObject[i]=CreateObject(1294,BasePos[i][0]+7,BasePos[i][1],BasePos[i][2]+1.0,0,0,0);
         if((!on || fuel<=0.0) && LampObject[i]!=INVALID_OBJECT_ID) { DestroyObject(LampObject[i]); LampObject[i]=INVALID_OBJECT_ID; }
@@ -63,5 +64,5 @@ stock bool:GeneratorAction(playerid,const action[]) {
     } else return Rollback();
     if(!SQL(q) || (award>0 && !StageXP(playerid,1,award)) || !CommitPlayer(playerid,"generator")) return Rollback();
     if(award>0) AcceptXP(playerid,1,award);
-    RefreshGenerators(); return true;
+    RefreshGenerators();BlackoutRefresh();return true;
 }

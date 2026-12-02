@@ -66,7 +66,7 @@ stock bool:ModTrialEnter(p) {
     x-=ModTrackXY[step][0];y-=ModTrackXY[step][1];z-=ModTrackZ[step];
     if(x*x+y*y+z*z>144.0) return true;
     new target=VTowTarget[v],tow=target ? VehicleID[target]:0,
-        load=VPayloadWeight[v]+NightTrunkSpace(v)+(target?VPayloadWeight[target]+NightTrunkSpace(target):0);
+        load=VPayloadWeight[v]+WorldCargoSpace(v)+(target?VPayloadWeight[target]+WorldCargoSpace(target):0);
     if(step==0) {
         if((course==1 && !tow) || (!course && tow)) {
             HudNotice(p,course?"Сначала зацепи вторую машину.":"Для ходового испытания отцепи вторую машину.");

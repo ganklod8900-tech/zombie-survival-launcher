@@ -30,8 +30,18 @@ stock LoadVehicles() {
 }
 stock bool:SnapshotVehicle(v) {
     new Float:x,Float:y,Float:z,Float:a;
-    if(!VDead[v]) { GetVehiclePos(v,x,y,z); GetVehicleZAngle(v,a); GetVehicleHealth(v,VHealth[v]); }
-    else { new q0[128]; format(q0,sizeof q0,"SELECT x,y,z,angle FROM vehicles WHERE id=%d;",VehicleID[v]); new DBResult:r=DB_ExecuteQuery(Database,q0); x=DB_GetFieldFloat(r,0); y=DB_GetFieldFloat(r,1); z=DB_GetFieldFloat(r,2); a=DB_GetFieldFloat(r,3); DB_FreeResultSet(r); }
+    // A missing native during shutdown must not replace the last durable position.
+    new bool:live=!VDead[v] && IsValidVehicle(v) && GetVehiclePos(v,x,y,z) &&
+        (x!=0.0 || y!=0.0 || z!=0.0) && floatabs(x)<=3000.0 && floatabs(y)<=3000.0 &&
+        z>=-100.0 && z<=2000.0 && GetVehicleZAngle(v,a);
+    if(live) GetVehicleHealth(v,VHealth[v]);
+    else {
+        new q0[128];format(q0,sizeof q0,"SELECT x,y,z,angle FROM vehicles WHERE id=%d;",VehicleID[v]);
+        new DBResult:r=DB_ExecuteQuery(Database,q0);
+        if(!r || !DB_GetRowCount(r)) {if(r) DB_FreeResultSet(r);return false;}
+        x=DB_GetFieldFloat(r,0);y=DB_GetFieldFloat(r,1);z=DB_GetFieldFloat(r,2);a=DB_GetFieldFloat(r,3);
+        DB_FreeResultSet(r);
+    }
     new q[1200];
     format(q,sizeof q,"UPDATE vehicles SET x=%.5f,y=%.5f,z=%.5f,angle=%.4f,health=%.3f,fuel=%.5f,engine=%.5f,battery=%.5f,tyres=%.5f,armour_level=%d,locked=%d,destroyed=%d,revision=revision+1,updated_at=CAST((julianday('now')-2440587.5)*86400 AS INTEGER) WHERE id=%d AND revision=%d;",x,y,z,a,VHealth[v],VFuel[v],VEngine[v],VBattery[v],VTyres[v],VArmour[v],_:VLocked[v],_:VDead[v],VehicleID[v],VRevision[v]);
     if(!SQL(q)) return false;
@@ -59,7 +69,7 @@ stock bool:Transfer(playerid,bool:vehicle,target,item,count,bool:take) {
     if(vehicle && (target<=0 || target>=MAX_VEHICLES || !VehicleID[target] || VDead[target] || !CanUseCarTrunk(playerid,target) || VehicleInWorkshop(target))) return false;
     if(!BeginPlayer(playerid)) return false;
     new table[20],column[20],id,capacity;
-    if(vehicle) { table="vehicle_cargo"; column="vehicle_id"; id=VehicleID[target]; capacity=VehicleCapacity(target)-NightTrunkSpace(target); }
+    if(vehicle) { table="vehicle_cargo"; column="vehicle_id"; id=VehicleID[target]; capacity=VehicleCapacity(target)-WorldCargoSpace(target); }
     else { table="base_cargo"; column="base_id"; id=target; capacity=500; }
     new q[400]; format(q,sizeof q,"SELECT COALESCE(sum(qty),0) FROM %s WHERE %s=%d;",table,column,id);
     new stored=Scalar(q);

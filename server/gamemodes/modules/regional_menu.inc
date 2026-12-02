@@ -24,6 +24,7 @@ stock RegionalCards(p,page) {
                 TerminalCard(p,r,RegionNames[r],RegionGuide[r],action);
             }
             TerminalCard(p,5,"Слои карты","Укрытия, транспорт, опасность, задания и разведка","page:50");
+            TerminalCard(p,8,"Штат после отключения","Новые локации и электросеть","page:72");
             TerminalCard(p,6,"Метки отряда","Поставить метку или найти напарника","page:51");
             if(FieldWaypointActive[p]) TerminalCard(p,7,"Снять отметку",FieldWaypointName[p],"region:clear");
         }

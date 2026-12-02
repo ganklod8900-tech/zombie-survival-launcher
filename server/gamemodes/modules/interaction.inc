@@ -157,6 +157,7 @@ stock bool:InteractionPick(playerid,&kind,&id,&stamp) {
         InteractionCandidate(playerid,RoadCachePos[i][0],RoadCachePos[i][1],RoadCachePos[i][2],3.5,best)) {
         kind=12;id=i;stamp=0;
     }
+    BlackoutNear(playerid,kind,id,stamp,best);
     new q[500];
     GetPlayerPos(playerid,x,y,z);
     format(q,sizeof q,"SELECT id,x,y,z FROM world_traces WHERE kind=0 AND claimed_by IS NULL AND expires>%d AND (x-(%.4f))*(x-(%.4f))+(y-(%.4f))*(y-(%.4f))+(z-(%.4f))*(z-(%.4f))<9 ORDER BY id DESC LIMIT 16;",gettime(),x,x,y,y,z,z);
@@ -201,6 +202,8 @@ stock InteractionHint(playerid) {
         case 10:format(text,sizeof text,"Рядом ворота лагеря");
         case 11:format(text,sizeof text,"Рядом добыча заражённого");
         case 12:format(text,sizeof text,"Рядом ящик припасов");
+        case 14:format(text,sizeof text,"Рядом распредщит");
+        case 15:format(text,sizeof text,"Рядом объект карты");
         case 13:format(text,sizeof text,"Рядом цель ночного конвоя");
         case 9: {
             if(id==0) format(text,sizeof text,"Вскрыть дверь за 1 отмычку · есть %d",LockpickCount(playerid));
@@ -314,6 +317,7 @@ stock InteractionCards(playerid) {
             TerminalCard(playerid,0,"Открыть склад","Выбери предмет и количество","page:1");
         }
         case 9:LivingMenuCards(playerid,40);
+        case 14,15:BlackoutTargetCards(playerid,kind,id);
         case 13:NightAltCards(playerid,id);
         case 10: {
             new camp=id%CAMP_COUNT,detail[160];

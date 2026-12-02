@@ -201,7 +201,7 @@ func chooseKey(request int, choices []int) int {
 	return choices[0]
 }
 
-func writeHotkeyProfile(ctx context.Context, game, host, port string, bindings KeyBindings) error {
+func writeHotkeyProfile(ctx context.Context, game, host, port string, bindings KeyBindings, graphics GraphicsSettings) error {
 	if strings.ContainsAny(host, "\r\n;=[]") || len(host) > 253 {
 		return errors.New("Некорректный адрес для игровых клавиш")
 	}
@@ -234,6 +234,7 @@ func writeHotkeyProfile(ctx context.Context, game, host, port string, bindings K
 	if e = noLinkedParents(game, path); e != nil {
 		return e
 	}
-	return atomicWrite(path, []byte(fmt.Sprintf("[keys]\nHosts=%s\nPort=%d\nMenu=%d\nInteract=%d\n", list, n,
-		chooseKey(bindings.Menu, menuKeyChoices[:]), chooseKey(bindings.Interact, interactKeyChoices[:]))))
+	graphics = graphics.normalized()
+	return atomicWrite(path, []byte(fmt.Sprintf("[keys]\nHosts=%s\nPort=%d\nMenu=%d\nInteract=%d\n[graphics]\nPreset=%d\nEffects=%d\nBrightness=%d\n", list, n,
+		chooseKey(bindings.Menu, menuKeyChoices[:]), chooseKey(bindings.Interact, interactKeyChoices[:]), graphics.Preset, graphics.Effects, graphics.Brightness)))
 }

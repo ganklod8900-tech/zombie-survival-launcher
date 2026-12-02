@@ -6,7 +6,7 @@ stock FindRecipe(const name[]) {
     return -1;
 }
 stock bool:PoweredWorkshop(playerid) {
-    new base=NearBase(playerid); if(!base || GridOff) return false;
+    new base=NearBase(playerid); if(!base || GridOff || !BlackoutLine(base-1,4)) return false;
     new q[300];format(q,sizeof q,"SELECT count(*) FROM bases WHERE id=%d AND generator=1 AND power=1 AND fuel>0 AND EXISTS(SELECT 1 FROM facilities WHERE base_id=%d AND kind=2);",base,base); return Scalar(q)==1;
 }
 stock bool:Craft(playerid,recipe) {

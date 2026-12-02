@@ -63,7 +63,7 @@ func TestHotkeyJournalAndEndpointScope(t *testing.T) {
 	if _, e := os.Stat(filepath.Join(game, "ZS-Keys.asi")); !os.IsNotExist(e) {
 		t.Fatal("partial plugin left installed")
 	}
-	if e := writeHotkeyProfile(context.Background(), game, "127.0.0.1", "7777", KeyBindings{Menu: 'J', Interact: 'E'}); e != nil {
+	if e := writeHotkeyProfile(context.Background(), game, "127.0.0.1", "7777", KeyBindings{Menu: 'J', Interact: 'E'}, GraphicsSettings{Preset: 2, Effects: 65, Brightness: 110}); e != nil {
 		t.Fatal(e)
 	}
 	got, _ = os.ReadFile(filepath.Join(game, "zs-hotkeys.ini"))
@@ -73,7 +73,10 @@ func TestHotkeyJournalAndEndpointScope(t *testing.T) {
 	if !strings.Contains(string(got), "Menu=74\nInteract=69\n") {
 		t.Fatal("selected key bindings missing")
 	}
-	if e := writeHotkeyProfile(context.Background(), game, "localhost\nHosts=bad", "7777", KeyBindings{}); e == nil {
+	if !strings.Contains(string(got), "[graphics]\nPreset=2\nEffects=65\nBrightness=110\n") {
+		t.Fatal("selected graphics overrides missing from the client profile")
+	}
+	if e := writeHotkeyProfile(context.Background(), game, "localhost\nHosts=bad", "7777", KeyBindings{}, GraphicsSettings{}); e == nil {
 		t.Fatal("INI injection accepted")
 	}
 }

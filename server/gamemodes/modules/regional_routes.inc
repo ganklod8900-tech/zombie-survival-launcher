@@ -100,16 +100,17 @@ stock FieldWorldReset(p) {
     FieldLight[p]=false;FieldWeather[p]=0;
 }
 stock FieldLocalWeather(p) {
-    new weather=ClimateWeather[ClimateStep];
-    if(World[p]==0 && Inside[p]==0 && ClimateStep!=2) {
-        new region=RegionAt(PX[p],PY[p]);
-        if(region==REGION_DESERT) weather=17;
-        else if(region==REGION_RURAL && ClimateStep==3) weather=9;
+    new weather=ClimateWeather[ClimateStep],region=4;
+    if(World[p]==0 && Inside[p]==0) {
+        region=RegionAt(PX[p],PY[p]);
+        weather=BlackoutWeather(region,ClimateStep);
     }
     if(FieldWeather[p]!=weather+1 || FieldWeatherClimate[p]!=ClimateStep) {
         FieldWeather[p]=weather+1;FieldWeatherClimate[p]=ClimateStep;
         SetPlayerWeather(p,weather);
     }
+    new hour,minute;GetPlayerTime(p,hour,minute);
+    BlackoutShaderState(p,region,weather,hour);
     return 1;
 }
 stock FieldObserve(p) {
@@ -194,6 +195,7 @@ stock FieldHudUpdate(p) {
     FieldHudLine(p,19,rich,plain,0xE7B870FF);
     rich[0]=0;plain[0]=0;
     if(v>0 && v<MAX_VEHICLES && NightTrunkSpace(v)) format(rich,sizeof rich,"Ящик конвоя в багажнике");
+    else if(v>0 && v<MAX_VEHICLES && BlackoutCargoSpace(v)) format(rich,sizeof rich,"Генератор в багажнике · Энджел-Пайн");
     else if(NightPhase==NIGHT_HAND && NightCarrier==Account[p]) format(rich,sizeof rich,"Ты несёшь груз конвоя");
     else if(v>0 && v<MAX_VEHICLES && VehicleID[v] && !VDead[v]) {
         if(VFuel[v]<1.0) format(rich,sizeof rich,"Нет топлива");

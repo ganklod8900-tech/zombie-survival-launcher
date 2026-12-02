@@ -110,7 +110,7 @@ stock FieldCarCards(p,page) {
                 TerminalCard(p,2,"Подтянуть лебёдкой","Подтянуть неподвижную машину на ровное место","vf:winch");
             }
         }
-        if(v!=INVALID_VEHICLE_ID && ModEquipped(v,PART_LIGHT)) TerminalCard(p,4,"Переключить экспедиционные фары","Нужен доступ к машине","mw:lights");
+        if(v!=INVALID_VEHICLE_ID && GetPlayerVehicleID(p)==v) TerminalCard(p,4,"Фары и прожектор","Ближний, дальний, рабочий свет","page:75");
         if(v!=INVALID_VEHICLE_ID && (VFieldBuild[v]==5 || ModMedic(v)))
             TerminalCard(p,3,"Помощь в салоне","Лечение напарника в стоящей машине","page:6");
         return 1;

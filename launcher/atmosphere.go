@@ -77,7 +77,80 @@ func wastelandTimecycle(raw []byte) ([]byte, bool) {
 	}
 	return []byte(strings.Join(lines, "\n")), true
 }
+
+type GraphicsSettings struct {
+	Preset     int `json:"preset"`
+	Effects    int `json:"effects"`
+	Brightness int `json:"brightness"`
+}
+
+func (g GraphicsSettings) normalized() GraphicsSettings {
+	if g.Preset < 0 || g.Preset > 3 {
+		g.Preset = 0
+	}
+	if g.Effects < 0 || g.Effects > 100 {
+		g.Effects = 100
+	}
+	if g.Brightness < 90 || g.Brightness > 115 {
+		g.Brightness = 100
+	}
+	return g
+}
+
 func updateSurvivalAtmosphere(game string, restore bool) error {
+	return installTimecycle(game, restore, wastelandTimecycle)
+}
+
+// World-weather visibility stays identical across graphics presets. Only the
+// timecycle palette is graded here, independently of the optional D3D9 pass.
+func blackoutTimecycle(original []byte, graphics GraphicsSettings) ([]byte, bool) {
+	legacy, ok := wastelandTimecycle(original)
+	if !ok {
+		return nil, false
+	}
+	source, grade := strings.Split(string(original), "\n"), strings.Split(string(legacy), "\n")
+	for i, line := range source {
+		parts := strings.SplitN(line, "//", 2)
+		fields := strings.Fields(parts[0])
+		if len(fields) != 52 {
+			continue
+		}
+		styled := strings.Fields(strings.SplitN(grade[i], "//", 2)[0])
+		for j := 0; j < 21; j++ {
+			before, _ := strconv.ParseFloat(fields[j], 64)
+			after, _ := strconv.ParseFloat(styled[j], 64)
+			light := before*0.70 + after*0.30
+			if j < 9 && graphics.Preset == 0 {
+				light *= float64(graphics.Brightness) / 100
+			}
+			fields[j] = strconv.Itoa(int(math.Min(255, light) + .5))
+		}
+		if graphics.Preset == 2 && graphics.Effects > 0 {
+			amount := float64(graphics.Effects) / 100
+			// These are native world, projected light and pole shadow strengths.
+			for _, col := range []int{24, 25, 26} {
+				value, _ := strconv.ParseFloat(fields[col], 64)
+				if value >= 0 && value <= 255 {
+					fields[col] = strconv.Itoa(int(math.Min(255, value*(1+0.18*amount)) + .5))
+				}
+			}
+		}
+		source[i] = strings.Join(fields, "\t")
+		if len(parts) > 1 {
+			source[i] += " //" + parts[1]
+		}
+	}
+	return []byte(strings.Join(source, "\n")), true
+}
+
+func applyGraphicsAtmosphere(game string, graphics GraphicsSettings) error {
+	graphics = graphics.normalized()
+	return installTimecycle(game, graphics.Preset == 3, func(original []byte) ([]byte, bool) {
+		return blackoutTimecycle(original, graphics)
+	})
+}
+
+func installTimecycle(game string, restore bool, transform func([]byte) ([]byte, bool)) error {
 	target := filepath.Join(game, "data", "timecyc.dat")
 	backup := filepath.Join(game, ".zs-models", "timecyc.original.dat")
 	receiptPath := filepath.Join(game, ".zs-models", "timecyc.json")
@@ -105,7 +178,7 @@ func updateSurvivalAtmosphere(game string, restore bool) error {
 	} else if e != nil {
 		return e
 	}
-	desired, ok := wastelandTimecycle(original)
+	desired, ok := transform(original)
 	if !ok {
 		return nil
 	}
@@ -119,7 +192,7 @@ func updateSurvivalAtmosphere(game string, restore bool) error {
 		return e
 	}
 	// Also recognise the two complete states after an interrupted atomic replace.
-	if !bytes.Equal(current, original) && !bytes.Equal(current, desired) {
+	if !bytes.Equal(current, original) && !bytes.Equal(current, desired) && receipt.Installed != modelHash(current) {
 		return errors.New("timecyc.dat изменён другим модом; автоматическая замена остановлена")
 	}
 	if restore {

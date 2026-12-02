@@ -98,7 +98,7 @@ stock TuneCost(v,const values[],const parts[]) {
     return cost;
 }
 stock WorkshopPower(base) {
-    if(base<1 || base>3) return 0;
+    if(base<1 || base>3 || !BlackoutLine(base-1,4)) return 0;
     new q[350];format(q,sizeof q,"SELECT count(*) FROM bases WHERE id=%d AND generator=1 AND power=1 AND fuel>0 AND EXISTS(SELECT 1 FROM facilities WHERE base_id=%d AND kind=2);",base,base);return Scalar(q);
 }
 stock bool:CommitTuning(playerid,v,const values[],const parts[],revision,bool:checkPlace=true,bool:testDraft=false) {

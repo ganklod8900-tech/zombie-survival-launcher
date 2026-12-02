@@ -47,3 +47,39 @@ func TestTimecycleInstallRestoreAndUnknownLayouts(t *testing.T) {
 		t.Fatal("unknown layout accepted")
 	}
 }
+
+func TestBlackoutTimecycleUpgradesLegacyWithoutChangingFog(t *testing.T) {
+	game := t.TempDir()
+	if err := os.Mkdir(filepath.Join(game, "data"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(game, "data", "timecyc.dat")
+	original := sampleTimecycle()
+	if err := os.WriteFile(path, original, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := updateSurvivalAtmosphere(game, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := applyGraphicsAtmosphere(game, GraphicsSettings{Preset: 2, Effects: 100, Brightness: 100}); err != nil {
+		t.Fatal(err)
+	}
+	applied, err := os.ReadFile(path)
+	if err != nil || bytes.Equal(applied, original) {
+		t.Fatalf("new grade missing: %v", err)
+	}
+	row := strings.Fields(strings.Split(string(applied), "\n")[1])
+	if row[24] != "118" {
+		t.Fatal("high preset does not set native shadow strength")
+	}
+	if row[27] != "100" || row[28] != "100" {
+		t.Fatal("graphics preset altered the original visibility distance")
+	}
+	if err := applyGraphicsAtmosphere(game, GraphicsSettings{Preset: 3}); err != nil {
+		t.Fatal(err)
+	}
+	restored, err := os.ReadFile(path)
+	if err != nil || !bytes.Equal(restored, original) {
+		t.Fatalf("the original timecycle failed to round-trip: %v", err)
+	}
+}

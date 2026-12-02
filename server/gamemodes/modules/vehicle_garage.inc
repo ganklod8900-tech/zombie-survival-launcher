@@ -19,7 +19,7 @@ stock ShowGarage(playerid) {
     return 1;
 }
 stock bool:GarageStore(playerid,v,bool:checkPlace=true) {
-    if(!CarStopped(v) || VOwner[v]!=Account[playerid] || VehicleOccupied(v) || VehicleInWorkshop(v) || FieldIsTowing(v) || NightTrunkSpace(v) || (checkPlace && (NearBase(playerid)==0 || !CarJobNear(playerid,v))) || !BeginPlayer(playerid)) return false;
+    if(!CarStopped(v) || VOwner[v]!=Account[playerid] || VehicleOccupied(v) || VehicleInWorkshop(v) || FieldIsTowing(v) || WorldCargoSpace(v) || (checkPlace && (NearBase(playerid)==0 || !CarJobNear(playerid,v))) || !BeginPlayer(playerid)) return false;
     if(!SnapshotVehicle(v)) return Rollback();
     new q[250];
     format(q,sizeof q,"UPDATE vehicle_garage SET parked=1 WHERE vehicle_id=%d AND parked=0;",VehicleID[v]);
@@ -138,7 +138,7 @@ stock bool:AcceptCar(playerid,bool:checkPlace=true) {
         break;
     }
     new v=CarByID(SaleStable[playerid]),price=SalePrice[playerid];
-    if(seller==INVALID_PLAYER_ID || v==INVALID_VEHICLE_ID || VOwner[v]!=Account[seller] || VKeyEpoch[v]!=SaleEpoch[playerid] || VehicleInWorkshop(v) || FieldIsTowing(v) || VehicleOccupied(v) || (checkPlace && (Generation[seller]!=SaleGeneration[playerid] || !TeamNear(playerid,seller) || !CarJobNear(playerid,v))) || Cash[playerid]<price || !BeginPlayer(playerid)) return false;
+    if(seller==INVALID_PLAYER_ID || v==INVALID_VEHICLE_ID || VOwner[v]!=Account[seller] || VKeyEpoch[v]!=SaleEpoch[playerid] || BlackoutCargoSpace(v) || VehicleInWorkshop(v) || FieldIsTowing(v) || VehicleOccupied(v) || (checkPlace && (Generation[seller]!=SaleGeneration[playerid] || !TeamNear(playerid,seller) || !CarJobNear(playerid,v))) || Cash[playerid]<price || !BeginPlayer(playerid)) return false;
     if(!Snapshot(seller) || !SnapshotVehicle(v)) return Rollback();
     new q[400];
     format(q,sizeof q,"UPDATE vehicles SET owner_id=%d,locked=1 WHERE id=%d AND owner_id=%d;",Account[playerid],VehicleID[v],Account[seller]);

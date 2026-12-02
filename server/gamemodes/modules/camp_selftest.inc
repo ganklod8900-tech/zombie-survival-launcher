@@ -66,7 +66,7 @@ stock CampSelfTest() {
             }
         }
     }
-    Test(actors==12 && objects==96,"all three camp scenes load exactly once");
+    Test(actors==12 && objects==90,"all three camp scenes load exactly once, with lamps managed by the electrical circuits");
     Test(CampAt(0.0,0.0,20.0)<0 && CampAt(CampPos[0][0],CampPos[0][1],CampPos[0][2]+20.0)<0,"camp protection has spatial and height limits");
     new bool:spawnSafe=true;
     for(new c;c<CAMP_COUNT;c++) for(new attempt;attempt<100;attempt++) {

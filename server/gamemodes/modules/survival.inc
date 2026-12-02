@@ -65,6 +65,7 @@ public Tick() {
     SetServerRule("coop_humans", "%d", queryHumans); SetServerRule("coop_npcs", "%d", queryBots);
     if(!Healthy) return 1;
     Seconds++;
+    new hour=BlackoutHour();if(GetWorldTime()!=hour) SetWorldTime(hour);
     for(new p;p<MAX_PLAYERS;p++) {
         if(IsPlayerConnected(p) && !IsPlayerNPC(p) && !Auth[p] && gettime()-Joined[p]>60) Kick(p);
         if(!Auth[p] || !Spawned[p]) continue;
@@ -105,18 +106,18 @@ public Tick() {
             }
         }
     }
-    TickNoise();TickHordes();TickCampGates();InfectedBodyTick();FieldTowTick();
+    BlackoutVehicleTick();TickNoise();TickHordes();TickCampGates();InfectedBodyTick();FieldTowTick();
     if(Seconds%15==0 && (!RoadFleet() || !FieldJobsTick())) {FailClosed("Roads and field jobs update");return 1;}
     for(new p;p<MAX_PLAYERS;p++) if(Auth[p]) for(new v=1;v<MAX_VEHICLES;v++) if(VehicleID[v] && !VDead[v] && IsVehicleStreamedIn(v,p)) SetVehicleParamsForPlayer(v,p,0,VLocked[v] && !HasCarKey(p,v) && !FieldHasRole(p,v,FIELD_DRIVE));
     if(Seconds%5==0) {LivingTick(5);TickClimate();TickFacilities();TickWorldEvents();TickDistricts(gettime());AdvanceRadio(gettime());TickEvacuation();TickTraces(Seconds);}
-    if(Seconds%5==0) { SQL("UPDATE bases SET fuel=MAX(0,fuel-0.27777778),power=CASE WHEN fuel<=0.27777778 THEN 0 ELSE power END WHERE power=1;"); RefreshGenerators(); }
+    if(Seconds%5==0 && !BlackoutFuelTick()) {FailClosed("Blackout fuel tick");return 1;}
     return 1;
 }
 forward Checkpoint();
 public Checkpoint() {
     if(!Healthy) return 0;
     for(new p;p<MAX_PLAYERS;p++) if(Auth[p] && !WVehicle[p]) if(!SavePlayer(p)) return 0;
-    for(new v=1;v<MAX_VEHICLES;v++) if(VehicleID[v] && !VehicleInWorkshop(v)) if(!SaveVehicle(v)) return 0;
+    for(new v=1;v<MAX_VEHICLES;v++) if(VehicleID[v] && (VDead[v] || IsValidVehicle(v)) && !VehicleInWorkshop(v)) if(!SaveVehicle(v)) return 0;
     return 1;
 }
 public OnNPCDeath(npcid,killerid,WEAPON:reason) {

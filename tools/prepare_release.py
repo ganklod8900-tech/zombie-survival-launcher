@@ -42,5 +42,9 @@ with zipfile.ZipFile(out/'ZS-Launcher-Windows.zip','w',zipfile.ZIP_DEFLATED) as 
     for f in sorted(launcher.rglob('*')):
         if f.is_file() and f.suffix!='.lib' and (f.parent in (launcher/'assets/infected',launcher/'assets/hotkeys') or f.suffix=='.go' or f.name in ('go.mod','go.sum','server.json','THIRD_PARTY_NOTICES.md','THIRD_PARTY_LICENSES.txt') or f in (launcher/'assets/server.zip',launcher/'assets/schema.sql',launcher/'assets/client-files.json')):
             z.write(f,'ZS-Launcher/source/'+f.relative_to(launcher).as_posix())
+    for source_dir in (ROOT/'client'/'hotkeys', ROOT/'client'/'graphics'):
+        for source in sorted(source_dir.iterdir()):
+            if source.suffix in ('.c', '.h'):
+                z.write(source,'ZS-Launcher/source/'+source.relative_to(ROOT).as_posix())
 (out/'SHA256SUMS.txt').write_text(''.join(hashlib.sha256(f.read_bytes()).hexdigest()+'  '+f.name+'\n' for f in sorted(out.iterdir()) if f.name!='SHA256SUMS.txt'))
 print('Prepared',out)

@@ -196,7 +196,7 @@ stock bool:ModProjectFits(p,v) {
     new m[E_MOD_METRIC],q[200];
     if(!ModDraft(p,v,m)) return false;
     format(q,sizeof q,"SELECT COALESCE(sum(qty),0) FROM vehicle_cargo WHERE vehicle_id=%d;",VehicleID[v]);
-    return Scalar(q)+NightTrunkSpace(v)<=VehicleCapacity(v)-ModCargo(v)+m[M_CARGO];
+    return Scalar(q)+WorldCargoSpace(v)<=VehicleCapacity(v)-ModCargo(v)+m[M_CARGO];
 }
 stock bool:ModStageDraft(p,v) {
     if(!ModProjectFits(p,v)) return false;
@@ -325,7 +325,7 @@ stock ModAppendFinding(p,text[],size) {
     }
 }
 stock Float:ModPayloadFuel(v,capacity) {
-    new load=VPayloadWeight[v]+NightTrunkSpace(v);
+    new load=VPayloadWeight[v]+WorldCargoSpace(v);
     if(capacity<1) capacity=1;
     return 1.0+0.12*float(load)/float(capacity)+(VTowTarget[v]?0.20:0.0);
 }

@@ -113,4 +113,14 @@ func TestWindowsActualKeyBridgePolicy(t *testing.T) {
 	if ok != 1 {
 		t.Fatal("Windows HUD font is missing Cyrillic glyphs")
 	}
+
+	shader, err := dll.FindProc("ZS_TestAtmosphere@4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, detail := range []uintptr{0, 1} {
+		if compiled, _, _ := shader.Call(detail); compiled != 1 {
+			t.Fatalf("D3D9 graphics preset %d did not compile or rejected the atmosphere signal", detail)
+		}
+	}
 }

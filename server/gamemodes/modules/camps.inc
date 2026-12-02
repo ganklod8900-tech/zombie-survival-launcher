@@ -68,8 +68,6 @@ stock LoadCamps() {
         AddCampObject(c,1432,-5.0,0.0,0.0);
         AddCampObject(c,1432,5.0,0.0,0.0);
         AddCampObject(c,1370,0.0,12.0,0.0);
-        AddCampObject(c,1294,-12.0,0.0,0.0,90.0);
-        AddCampObject(c,1294,12.0,0.0,0.0,270.0);
         for(new side;side<2;side++) for(new segment;segment<4;segment++) AddCampObject(c,1459,side ? 13.0:-13.0,-9.0+float(segment)*6.0,0.5,90.0);
         AddCampObject(c,1459,-8.0,-13.0,0.5);
         AddCampObject(c,1459,8.0,-13.0,0.5);
@@ -177,6 +175,8 @@ stock ShowCamp(playerid) {
 }
 stock bool:CampTreatment(playerid) {
     if(PlayerCamp(playerid)<0 || !NearBase(playerid) || DownUntil[playerid] || (HP[playerid]>=100.0 && !Bleeding[playerid] && !Fracture[playerid]) || Cash[playerid]<50 || !BeginPlayer(playerid)) return false;
+    new camp=PlayerCamp(playerid);
+    if(BasePowered[camp] && !BlackoutCircuit(camp,2)) return Rollback();
     new q[250];
     format(q,sizeof q,"UPDATE characters SET cash=cash-50,health=100 WHERE account_id=%d AND cash>=50;",Account[playerid]);
     if(!SQL(q) || Scalar("SELECT changes();")!=1) return Rollback();

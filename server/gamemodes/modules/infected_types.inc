@@ -81,7 +81,7 @@ stock InfectedVisualTarget(slot,Float:x,Float:y,Float:z) {
            NearBase(p)>0 || SafeDistrict(p)>=0) continue;
         new Float:tx,Float:ty,Float:tz;GetPlayerPos(p,tx,ty,tz);
         new Float:dx=tx-x,Float:dy=ty-y,Float:distance=dx*dx+dy*dy;
-        if(distance>=nearest || !InfectedCone(angle,dx,dy,InfectedSightRange(ZKind[slot],GetPlayerSpecialAction(p)==SPECIAL_ACTION_DUCK,night,Difficulty))) continue;
+        if(distance>=nearest || !InfectedCone(angle,dx,dy,BlackoutVision(p,InfectedSightRange(ZKind[slot],GetPlayerSpecialAction(p)==SPECIAL_ACTION_DUCK,night,Difficulty),night))) continue;
         if(!InfectedBarrierView(x,y,z,tx,ty,tz) || !InfectedGroundView(x,y,z,tx,ty,tz)) continue;
         best=p;nearest=distance;
     }

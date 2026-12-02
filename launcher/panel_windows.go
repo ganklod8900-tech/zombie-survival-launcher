@@ -15,6 +15,7 @@ var panel, installField, cacheField, speedField, serverField, autoField, newsFie
 var accountField, friendsField, credentialsField uintptr
 var toolField, portSettingsField, menuKeyField, interactKeyField uintptr
 var panelButtonsStart int
+var graphicsField, effectsField, brightnessField uintptr
 var preferences Settings
 var hostManager HostController
 var lastCode = "idle"
@@ -118,7 +119,18 @@ func openPanel() {
 	ctl("STATIC", "При следующем запуске", 0, 578, 575, 282, 26, 0)
 	hostStatusField = ctl("EDIT", "", 0x00800844, 20, 610, 840, 65, 0)
 	refreshHostLabel()
-	ctl("STATIC", "Модели и освещение: исходные файлы сохранены.", 0, 20, 694, 560, 26, 0)
+	graphics := preferences.Graphics.normalized()
+	ctl("STATIC", "Графика", 0, 20, 684, 83, 22, 0)
+	graphicsField = ctl("COMBOBOX", "", 0x00210003, 103, 682, 155, 135, 0)
+	for _, label := range []string{"Лёгкая", "Средняя", "Высокая", "Исходная"} {
+		sendMessage.Call(graphicsField, 0x143, 0, up(label))
+	}
+	sendMessage.Call(graphicsField, 0x14E, uintptr(graphics.Preset), 0)
+	ctl("STATIC", "Сила эффектов", 0, 273, 684, 120, 24, 0)
+	effectsField = ctl("EDIT", strconv.Itoa(graphics.Effects), 0x00812080, 398, 681, 45, 28, 0)
+	ctl("STATIC", "Яркость", 0, 458, 684, 73, 24, 0)
+	brightnessField = ctl("EDIT", strconv.Itoa(graphics.Brightness), 0x00812080, 533, 681, 45, 28, 0)
+	ctl("STATIC", "Эффекты 0–100 · яркость 90–115. Изменения при запуске игры.", 0, 20, 717, 570, 23, 0)
 	modelLabel := "Вернуть вид GTA"
 	if preferences.ClassicModels {
 		modelLabel = "Включить вид зомби"
@@ -169,6 +181,16 @@ func panelSettings() error {
 	if menu < uintptr(len(menuKeyChoices)) && use < uintptr(len(interactKeyChoices)) {
 		s.Keys = KeyBindings{Menu: menuKeyChoices[menu], Interact: interactKeyChoices[use]}
 	}
+	preset, _, _ := sendMessage.Call(graphicsField, 0x147, 0, 0)
+	if preset > 3 {
+		return fmt.Errorf("Выбери графический пресет")
+	}
+	effects, effectsErr := strconv.Atoi(strings.TrimSpace(text(effectsField)))
+	brightness, brightnessErr := strconv.Atoi(strings.TrimSpace(text(brightnessField)))
+	if effectsErr != nil || effects < 0 || effects > 100 || brightnessErr != nil || brightness < 90 || brightness > 115 {
+		return fmt.Errorf("Сила эффектов должна быть от 0 до 100, яркость от 90 до 115")
+	}
+	s.Graphics = GraphicsSettings{Preset: int(preset), Effects: effects, Brightness: brightness}
 	checked, _, _ := sendMessage.Call(autoField, 0xF0, 0, 0)
 	s.AutoStatus = checked == 1
 	if e = prepareCache(cacheRoot(s, appDir), appDir); e != nil {
@@ -198,9 +220,6 @@ func panelCommand(id int) bool {
 		restore := !s.ClassicModels
 		startTask("Меняю модели…", func() (string, string, error) {
 			if e := updateSurvivalModels(rootContext, s.Game, restore); e != nil {
-				return "", "", e
-			}
-			if e := updateSurvivalAtmosphere(s.Game, restore); e != nil {
 				return "", "", e
 			}
 			s.ClassicModels = restore

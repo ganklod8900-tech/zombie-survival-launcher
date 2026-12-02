@@ -56,10 +56,8 @@ func preparePlayClient(ctx context.Context, s Settings) error {
 			return e
 		}
 	}
-	if !s.ClassicModels {
-		if e := updateSurvivalAtmosphere(s.Game, false); e != nil {
-			return e
-		}
+	if e := applyGraphicsAtmosphere(s.Game, s.Graphics); e != nil {
+		post(result{Text: "Использую исходную цветокоррекцию. " + e.Error()})
 	}
 	return nil
 }
@@ -146,7 +144,7 @@ func playSelected(own bool) {
 				}
 				post(result{Text: "Сервер проверен: клиент 0.3.7-R5 поддерживается. Подключаю…"})
 				post(result{Stage: 3, Text: "3 из 3 · Подключаю к миру. В игре нажми Ctrl+V и Enter для входа."})
-				if e := writeHotkeyProfile(ctx, s.Game, s.Host, s.Port, s.Keys); e != nil {
+				if e := writeHotkeyProfile(ctx, s.Game, s.Host, s.Port, s.Keys, s.Graphics); e != nil {
 					return e
 				}
 				args, e := launchArgs(s, password)

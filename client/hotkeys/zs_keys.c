@@ -73,6 +73,11 @@ static BOOL CALLBACK find_window(HWND window,LPARAM unused) {
 static DWORD WINAPI initialise(void *unused) {
  (void)unused;HMODULE module=0;for(int i=0;i<1800&&!module;i++){module=GetModuleHandleA("samp.dll");if(!module)Sleep(100);}
  if(!module||!verified_samp(module))return 0;samp=(uintptr_t)module;
+ graphics_profile=GetPrivateProfileIntW(L"graphics",L"Preset",0,ini);
+ graphics_strength=GetPrivateProfileIntW(L"graphics",L"Effects",100,ini);
+ graphics_brightness=GetPrivateProfileIntW(L"graphics",L"Brightness",100,ini);
+ if(graphics_strength>100)graphics_strength=100;
+ if(graphics_brightness<90||graphics_brightness>115)graphics_brightness=100;
  install_text_message=RegisterWindowMessageW(L"ZS.InstallUnicodeText.1");
  UINT configured=GetPrivateProfileIntW(L"keys",L"Menu",'M',ini);
  if(configured=='M'||configured=='J'||configured=='K')menu_key=configured;

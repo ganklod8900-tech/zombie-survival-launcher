@@ -6,6 +6,7 @@
 #include <d3d9.h>
 #include <d3dx9.h>
 #include "zs_font.h"
+#include "../graphics/zs_atmosphere.h"
 
 typedef void (__attribute__((thiscall)) *SampDraw)(void *);
 static int text_bridge;
@@ -36,9 +37,16 @@ static int ui_server(void) {
     return enabled;
 }
 
+static void __attribute__((thiscall)) draw_textdraw_pool(void *object) {
+    if (ui_server()) draw_atmosphere((IDirect3DDevice9 *)pointer(samp+0x26EB40));
+    else graphics_signal_at=0;
+    ((SampDraw)(samp+0x1E830))(object);
+}
+
 static void __attribute__((thiscall)) draw_textdraw(void *object) {
     SampDraw original = (SampDraw)(samp + 0xB3480);
     const unsigned char *td = object;
+    if (td && !memcmp(td,"!ZSG!",5) && ui_server()) {read_graphics_signal((const char *)td);return;}
     if (!td || !ui_prefix((const char *)td) || !ui_server()) {
         original(object);
         return;
@@ -134,6 +142,10 @@ static void install_text_bridge(void) {
     const unsigned char text_call[5]={0xE8,0x2A,0x4C,0x09,0x00};
     const unsigned char chat_call[5]={0xE8,0x7A,0x23,0xFF,0xFF};
     text_bridge = redirect_call(samp+0x1E851,text_call,(uintptr_t)draw_textdraw);
-    if (text_bridge) redirect_call(samp+0x75A81,chat_call,(uintptr_t)draw_chat);
+    if (text_bridge) {
+        redirect_call(samp+0x75A81,chat_call,(uintptr_t)draw_chat);
+        const unsigned char pool_call[5]={0xE8,0xE7,0x97,0xF5,0xFF};
+        if (graphics_profile==1 || graphics_profile==2) redirect_call(samp+0xC5044,pool_call,(uintptr_t)draw_textdraw_pool);
+    }
 }
 #endif
