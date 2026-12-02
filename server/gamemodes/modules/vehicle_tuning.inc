@@ -281,11 +281,11 @@ public HandlingTick() {
     for(new p;p<MAX_PLAYERS;p++) if(WVehicle[p] && WUntil[p]<=gettime()) CancelWorkshop(p);
     for(new p;p<MAX_PLAYERS;p++) if(Auth[p] && Spawned[p] && !DownUntil[p] && !WVehicle[p] && GetPlayerState(p)==PLAYER_STATE_DRIVER) {
         new v=GetPlayerVehicleID(p);
-        if(!VehicleID[v] || VDead[v] || !SupportedTuneModel(VModel[v]) || !CanDriveCar(p,v)) continue;
+        if(!VehicleID[v] || VDead[v] || !CanDriveCar(p,v)) continue;
         new Float:x,Float:y,Float:z;
         GetVehiclePos(v,x,y,z);
         new Float:distance=floatsqroot((x-VLastPos[v][0])*(x-VLastPos[v][0])+(y-VLastPos[v][1])*(y-VLastPos[v][1])+(z-VLastPos[v][2])*(z-VLastPos[v][2]));
-        if(distance<100.0) VOdometer[v]+=distance/1000.0;
+        if(distance<100.0) {VOdometer[v]+=distance/1000.0;FieldDriveWear(v,x,y,distance); }
         VLastPos[v][0]=x;
         VLastPos[v][1]=y;
         VLastPos[v][2]=z;
@@ -296,6 +296,11 @@ public HandlingTick() {
             SetVehicleHealth(v,health);
         }
         VLastHealth[v]=health;
+        if(VTyres[v]<25.0) {
+            GetVehicleVelocity(v,x,y,z);
+            new Float:flatSpeed=floatsqroot(x*x+y*y);
+            if(flatSpeed>0.34 && floatabs(z)<0.10) SetVehicleVelocity(v,x*0.34/flatSpeed,y*0.34/flatSpeed,z);
+        }
         if(!HandlingAssist) continue;
         new KEY:keys,updown,leftright;
         GetPlayerKeys(p,keys,updown,leftright);
@@ -349,7 +354,7 @@ stock StageVehicleOdometer(v) {
     return SQL(q);
 }
 stock Float:TuneFuelRate(v) {
-    return (1.0+0.15*VTune[v][3]+0.1*VArmour[v])/(1.0+0.25*VTune[v][6]);
+    return FieldFuelFactor(v)*(1.0+0.15*VTune[v][3]+0.1*VArmour[v])/(1.0+0.25*VTune[v][6]);
 }
 
 stock Float:RefuelAmount(v) {return 25.0/(1.0+0.25*VTune[v][6]);}

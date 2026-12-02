@@ -63,7 +63,7 @@ stock ItemQty(playerid,item) {
     new q[160]; format(q,sizeof q,"SELECT qty FROM inventory WHERE account_id=%d AND item=%d;",Account[playerid],item); return Scalar(q);
 }
 stock BagSize(playerid) {
-    new q[350]; format(q,sizeof q,"SELECT COALESCE(sum(qty),0)+(SELECT count(*) FROM battery_packs WHERE account_id=%d)+COALESCE((SELECT qty FROM lockpick_tools WHERE account_id=%d),0) FROM inventory WHERE account_id=%d;",Account[playerid],Account[playerid],Account[playerid]); return Scalar(q);
+    new q[350]; format(q,sizeof q,"SELECT COALESCE(sum(qty),0)+(SELECT count(*) FROM battery_packs WHERE account_id=%d)+COALESCE((SELECT qty FROM lockpick_tools WHERE account_id=%d),0) FROM inventory WHERE account_id=%d;",Account[playerid],Account[playerid],Account[playerid]); return Scalar(q)+FieldSpareCount(playerid);
 }
 stock bool:Spend(playerid,item,amount) {
     if(item<0 || item>=ITEMS || amount<1 || amount>2000) return false;

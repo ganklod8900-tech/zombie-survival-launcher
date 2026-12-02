@@ -31,8 +31,10 @@ stock RegionalSelfTest(p) {
     Test(HudSetPosition(p,0),"default HUD position can be restored");
     Test(FieldToggleLight(p) && IsPlayerAttachedObjectSlotUsed(p,FIELD_FLASH_SLOT) &&
         FieldToggleLight(p) && !IsPlayerAttachedObjectSlotUsed(p,FIELD_FLASH_SLOT),"flashlight uses an actual attached object and turns off");
-    new incident=-1;
+    new incident=-1,q[230];
     for(new region;region<FIELD_REGIONS;region++) if(FieldIncidentKind(region)!=1 && FieldIncidentSite(region)>=0) {
+        format(q,sizeof q,"SELECT count(*) FROM field_incident_claim WHERE region=%d AND cycle=%d;",region,FieldIncidentCycle());
+        if(Scalar(q)>0) continue;
         incident=FieldIncidentSite(region);break;
     }
     new now=gettime();

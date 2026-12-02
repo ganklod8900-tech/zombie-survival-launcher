@@ -33,7 +33,7 @@ stock TickNoise() {
     for(new v=1;v<MAX_VEHICLES;v++) if(VehicleID[v] && !VDead[v]) {
         new engine,lights,alarm,doors,bonnet,boot,objective;GetVehicleParamsEx(v,engine,lights,alarm,doors,bonnet,boot,objective);
         if(AlarmUntil[v]>0 && AlarmUntil[v]<=gettime()) {SetVehicleParamsEx(v,engine,lights,0,doors,bonnet,boot,objective);AlarmUntil[v]=0;alarm=0;}
-        if(engine==1 || alarm==1) {new Float:x,Float:y,Float:z;GetVehiclePos(v,x,y,z);EmitNoise(1000+v,x,y,z,alarm==1 ? 132.0:VMods[v][2] ? 29.0:62.0,3);}
+        if(engine==1 || alarm==1) {new Float:x,Float:y,Float:z;GetVehiclePos(v,x,y,z);EmitNoise(1000+v,x,y,z,alarm==1 ? 132.0:float(FieldNoiseRadius(v)),3);}
     }
 
 }

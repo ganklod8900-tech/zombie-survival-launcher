@@ -284,7 +284,7 @@ stock InteractionCards(playerid) {
             TerminalCard(playerid,4,"Багажник","Выбери предмет для передачи","page:1");
             TerminalCard(playerid,5,"Заправить","Потратить топливо из рюкзака","/refuel");
             TerminalCard(playerid,6,"Починить","Нужны инструменты и детали","/repair");
-            TerminalCard(playerid,7,"Тюнинг","Нужна мастерская с питанием","/tune");
+            TerminalCard(playerid,7,"Диагностика и оснащение","Поломки, запчасти, тюнинг и права","vf:nearby");
             if(NightTrunkSpace(id)) TerminalCard(playerid,8,"Выгрузить ящик конвоя","Остановись и подойди к багажнику пешком","nc:unload");
             else if(NightPhase==NIGHT_HAND && NightCarrier==Account[playerid]) TerminalCard(playerid,8,"Погрузить ящик конвоя","Нужно 8 свободных мест","nc:load");
         }
@@ -333,6 +333,10 @@ stock InteractionCards(playerid) {
             else format(detail,sizeof detail,"Свободное место в рюкзаке · добыча общая");
             TerminalCard(playerid,0,"Обыскать ящик",detail,"road-cache");
             TerminalCard(playerid,1,"Доска отряда","Проверить, есть ли здесь цель отряда","page:45");
+            for(new s;s<sizeof CarRescueSlots;s++) if(CarRescueSlots[s]==id && FieldRescueStatus(s)==1) {
+                format(action,sizeof action,"vf:takekey:%d",s);
+                TerminalCard(playerid,2,"Искать ключ от редкой машины","Подойдёт для запуска после ремонта",action);
+            }
         }
         case 11: {
             TerminalHeader(playerid,"Добыча заражённого");

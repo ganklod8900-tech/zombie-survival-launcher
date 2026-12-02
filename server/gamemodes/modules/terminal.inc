@@ -17,6 +17,7 @@ new TerminalPeerID[MAX_PLAYERS][12],TerminalPeerGen[MAX_PLAYERS][12];
 #include "field_menu.inc"
 #include "night_menu.inc"
 #include "regional_menu.inc"
+#include "vehicle_field_menu.inc"
 stock bool:IsTerminalOpen(playerid) {return TerminalOpen[playerid];}
 stock TerminalClose(playerid,bool:cursor=true) {
     if(TerminalOpen[playerid]) {
@@ -186,7 +187,7 @@ stock TerminalShow(playerid,page=0) {
             TerminalCard(playerid,5,"Изготовление","Инструменты, ключи, рецепты","page:2");
             TerminalCard(playerid,6,"Здоровье","Раны и лечение","page:8");
             TerminalCard(playerid,7,"Стройки и питание","Баррикады и генератор","page:7");
-            TerminalCard(playerid,8,"Мой гараж","Личные машины и восстановление","page:4");
+            TerminalCard(playerid,8,"Машины пустоши","Гаражи, диагностика и вылазки за техникой","page:55");
             TerminalCard(playerid,9,"Интерфейс","Размер и вид индикаторов","page:42");
             TerminalCard(playerid,10,"Сохранить сейчас","Автосохранение включено","/save");
             TerminalCard(playerid,11,"Первая вылазка","Тайник, возврат и набор новичка","page:44");
@@ -220,7 +221,7 @@ stock TerminalShow(playerid,page=0) {
             TerminalCard(playerid,6,"Сделать ключ","После взлома, если машину можно забрать","/keycraft");
             TerminalCard(playerid,7,"Сменить замки","Старые ключи перестанут работать","/rekey");
             TerminalCard(playerid,8,"Багажник","Выбери предмет в рюкзаке","page:1");
-            TerminalCard(playerid,9,"Владельцы ключей","Проверить доступ","/keys");
+            TerminalCard(playerid,9,"Диагностика и права","Осмотр, ремонт, тюнинг и доступ","vf:nearest");
             TerminalCard(playerid,10,"Убрать в гараж","Выйди из своей машины в лагере","/garage store");
             TerminalCard(playerid,11,"Передать ключ","Выбери напарника рядом","peer:keys give");
         }
@@ -300,11 +301,20 @@ stock TerminalShow(playerid,page=0) {
             TerminalCard(playerid,5,"Назад в рюкзак","Выбрать другой предмет","page:1");
         }
         case 11: {
-            TerminalHeader(playerid,"Действия с личной машиной");
+            new summary[155],lookup[550];
+            format(lookup,sizeof lookup,"SELECT COALESCE(sum(qty),0),CAST(v.engine AS INTEGER),CAST(v.battery AS INTEGER),CAST(v.health AS INTEGER),g.parked,v.destroyed FROM vehicles v LEFT JOIN vehicle_cargo c ON c.vehicle_id=v.id JOIN vehicle_garage g ON g.vehicle_id=v.id WHERE v.id=%d AND v.owner_id=%d;",TerminalItem[playerid],Account[playerid]);
+            new DBResult:vehicle=DB_ExecuteQuery(Database,lookup);
+            if(vehicle && DB_GetRowCount(vehicle)>0) {
+                format(summary,sizeof summary,"%s · груз %d · мотор %d%% · заряд %d%%",DB_GetFieldInt(vehicle,5)?"Разбита":DB_GetFieldInt(vehicle,4)?"В гараже":"На карте",
+                    DB_GetFieldInt(vehicle,0),DB_GetFieldInt(vehicle,1),DB_GetFieldInt(vehicle,2));
+            }
+            if(vehicle) DB_FreeResultSet(vehicle);
+            TerminalHeader(playerid,summary[0]?summary:"Действия с личной машиной");
             new action[64];format(action,sizeof action,"/garage get %d",TerminalItem[playerid]);TerminalCard(playerid,0,"Забрать машину","В лагере нужно свободное место",action);
             format(action,sizeof action,"/garage locate %d",TerminalItem[playerid]);TerminalCard(playerid,1,"Найти на карте","Поставить метку на машину",action);
             format(action,sizeof action,"/garage recover %d",TerminalItem[playerid]);format(TerminalPrompt[playerid],80,"%s",action);
-            TerminalCard(playerid,2,"Восстановить машину","Требуется подтверждение","confirm:recover");TerminalCard(playerid,3,"Вернуться в гараж","Выбрать другую машину","page:4");
+            TerminalCard(playerid,2,"Восстановить машину","Требуется подтверждение","confirm:recover");
+            TerminalCard(playerid,4,"Содержимое багажника","Посмотреть сохранённый список припасов","page:64");TerminalCard(playerid,3,"Вернуться в гараж","Выбрать другую машину","page:4");
         }
         case 12: {
             TerminalHeader(playerid,"Выбери напарника в сети");
@@ -367,6 +377,8 @@ stock TerminalShow(playerid,page=0) {
         }
         case 22:InteractionCards(playerid);
         case TARGETS_PAGE:InteractionTargets(playerid);
+        case GARAGE_FIELD_PAGE, CAR_FIELD_PAGE, CAR_BUILD_PAGE, CAR_BUILD_CONFIRM, CAR_FLEET_PAGE,
+             CAR_EXPEDITION_PAGE, CAR_ROLES_PAGE, CAR_CREW_PAGE, CAR_ACCOUNT_PAGE, CAR_CARGO_PAGE:FieldCarCards(playerid,page);
         case FIELD_INTRO_PAGE:FieldIntroCards(playerid);
         case FIELD_BOARD_PAGE:FieldBoardCards(playerid);
         case FIELD_JOB_PAGE:FieldJobCards(playerid);
@@ -429,7 +441,7 @@ stock TerminalDispatch(playerid,const action[]) {
         TerminalClose(playerid);
         return MarkNearestRoadCar(playerid);
     }
-    if(InteractionTargetAction(playerid,action) || RegionalAction(playerid,action) || NightMenuAction(playerid,action) || FieldMenuAction(playerid,action) ||
+    if(FieldCarAction(playerid,action) || InteractionTargetAction(playerid,action) || RegionalAction(playerid,action) || NightMenuAction(playerid,action) || FieldMenuAction(playerid,action) ||
        TabletAction(playerid,action) || LivingMenuAction(playerid,action)) return 1;
     if(!strfind(action,"page:")) return TerminalShow(playerid,strval(action[5]));
     if(!strfind(action,"item:")) {TerminalItem[playerid]=strval(action[5]);return TerminalShow(playerid,10);}

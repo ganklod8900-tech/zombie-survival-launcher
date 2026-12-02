@@ -17,7 +17,7 @@ stock bool:LoadCarSecurity(v) {
     VKeyEpoch[v]=DB_GetFieldInt(r,0);
     VRebuilt[v]=DB_GetFieldInt(r,1);
     DB_FreeResultSet(r);
-    return true;
+    return LoadFieldVehicle(v);
 }
 stock bool:LoadAllCarSecurity() {
     for(new v=1;v<MAX_VEHICLES;v++) if(VehicleID[v] && !LoadCarSecurity(v)) return false;
@@ -29,11 +29,15 @@ stock bool:HasCarKey(playerid,v) {
     format(q,sizeof q,"SELECT count(*) FROM vehicle_keys JOIN vehicle_security USING(vehicle_id) WHERE vehicle_id=%d AND account_id=%d AND vehicle_keys.epoch=vehicle_security.epoch;",VehicleID[v],Account[playerid]);
     return Scalar(q)==1;
 }
+stock bool:CarTemporaryDrive(p,v) {
+    return v>0 && v<MAX_VEHICLES && VehicleID[v] && !VDead[v] &&
+        ((HackStable[p]==VehicleID[v] && HackEpoch[p]==VKeyEpoch[v] && HackUntil[p]>gettime()) || FieldRescueDrive(p,v));
+}
 stock bool:CanDriveCar(playerid,v) {
-    return HasCarKey(playerid,v) || (v>0 && v<MAX_VEHICLES && VehicleID[v] && HackStable[playerid]==VehicleID[v] && HackEpoch[playerid]==VKeyEpoch[v] && HackUntil[playerid]>gettime());
+    return HasCarKey(playerid,v) || FieldHasRole(playerid,v,FIELD_DRIVE) || CarTemporaryDrive(playerid,v);
 }
 stock bool:CarAccess(playerid,v) {
-    return v>0 && v<MAX_VEHICLES && VehicleID[v] && !VDead[v] && (!VLocked[v] || HasCarKey(playerid,v));
+    return v>0 && v<MAX_VEHICLES && VehicleID[v] && !VDead[v] && (!VLocked[v] || HasCarKey(playerid,v) || FieldHasRole(playerid,v,FIELD_DRIVE));
 }
 stock LockpickCount(playerid) {
     new q[180];
@@ -68,7 +72,7 @@ stock bool:ConsumeLockpick(playerid) {
 stock bool:BeginCarJob(playerid,v,kind) {
     if(kind<1 || kind>3 || CarJob[playerid] || DownUntil[playerid] || !CarJobNear(playerid,v) || VehicleInWorkshop(v)) return false;
     if(kind==1) {
-        if(HasCarKey(playerid,v) || !VLocked[v] || !ConsumeLockpick(playerid)) return false;
+        if(VFleetCamp[v] || HasCarKey(playerid,v) || !VLocked[v] || !ConsumeLockpick(playerid)) return false;
         new e,l,a,d,b,t,o;
         GetVehicleParamsEx(v,e,l,a,d,b,t,o);
         if(VLocked[v]) {
@@ -79,8 +83,8 @@ stock bool:BeginCarJob(playerid,v,kind) {
             EmitNoise(1000+v,x,y,z,132.0,20);
         }
     }
-    else if(kind==3) {if(VLocked[v] || HasCarKey(playerid,v)) return false;}
-    else if(VOwner[v] || ActiveOwned(Account[playerid])>=2 || HackStable[playerid]!=VehicleID[v] || HackEpoch[playerid]!=VKeyEpoch[v] || HackUntil[playerid]<=gettime() || ItemQty(playerid,8)<1 || ItemQty(playerid,7)<2 || ItemQty(playerid,6)<2) return false;
+    else if(kind==3) {if(VFleetCamp[v] || VLocked[v] || HasCarKey(playerid,v)) return false;}
+    else if(VFleetCamp[v] || VOwner[v] || ActiveOwned(Account[playerid])>=2 || !CarTemporaryDrive(playerid,v) || ItemQty(playerid,8)<1 || ItemQty(playerid,7)<2 || ItemQty(playerid,6)<2) return false;
     CarJob[playerid]=kind;
     CarJobStable[playerid]=VehicleID[v];
     CarJobEpoch[playerid]=VKeyEpoch[v];
@@ -92,7 +96,7 @@ stock bool:BeginCarJob(playerid,v,kind) {
 }
 stock bool:FinishCarJob(playerid,v,kind,epoch,bool:checkPlace=true) {
     if(checkPlace && (CarJob[playerid]!=kind || CarJobStable[playerid]!=VehicleID[v] || CarJobUntil[playerid]>gettime())) return false;
-    if((kind<1 || kind>3) || !CarStopped(v) || VKeyEpoch[v]!=epoch || DownUntil[playerid] || VehicleInWorkshop(v) || (checkPlace && !CarJobNear(playerid,v)) || !BeginPlayer(playerid)) return false;
+    if((kind<1 || kind>3) || !CarStopped(v) || VFleetCamp[v] || VKeyEpoch[v]!=epoch || DownUntil[playerid] || VehicleInWorkshop(v) || (checkPlace && !CarJobNear(playerid,v)) || !BeginPlayer(playerid)) return false;
     if(!SnapshotVehicle(v)) return Rollback();
     new q[450];
     if(kind==1) {
@@ -114,7 +118,7 @@ stock bool:FinishCarJob(playerid,v,kind,epoch,bool:checkPlace=true) {
         if(checkPlace) HudNotice(playerid,"Зажигание подключено на 10 минут. Для владения сделай ключ.");
     }
     else {
-        if(VOwner[v] || ActiveOwned(Account[playerid])>=2 || HackStable[playerid]!=VehicleID[v] || HackEpoch[playerid]!=epoch || HackUntil[playerid]<=gettime() || ItemQty(playerid,8)<1 || !Spend(playerid,7,2) || !Spend(playerid,6,2)) return Rollback();
+        if(VOwner[v] || ActiveOwned(Account[playerid])>=2 || !CarTemporaryDrive(playerid,v) || ItemQty(playerid,8)<1 || !Spend(playerid,7,2) || !Spend(playerid,6,2)) return Rollback();
         format(q,sizeof q,"UPDATE vehicles SET owner_id=%d,locked=1 WHERE id=%d AND owner_id IS NULL;",Account[playerid],VehicleID[v]);
         if(!SQL(q) || Scalar("SELECT changes();")!=1) return Rollback();
         format(q,sizeof q,"UPDATE vehicle_security SET epoch=epoch+1,rebuilt=1,broken=0 WHERE vehicle_id=%d AND epoch=%d;",VehicleID[v],epoch);
@@ -181,7 +185,10 @@ stock bool:RevokeCarKey(playerid,v,account) {
     if(account<=0 || account==Account[playerid] || !CarStopped(v) || VOwner[v]!=Account[playerid] || !CarJobNear(playerid,v) || !BeginPlayer(playerid)) return false;
     new q[250];
     format(q,sizeof q,"DELETE FROM vehicle_keys WHERE vehicle_id=%d AND account_id=%d;",VehicleID[v],account);
-    if(!SQL(q) || Scalar("SELECT changes();")!=1 || !CommitPlayer(playerid,"revoke_car_key")) return Rollback();
+    if(!SQL(q)) return Rollback();
+    new legacy=Scalar("SELECT changes();");
+    format(q,sizeof q,"DELETE FROM vehicle_role_keys WHERE vehicle_id=%d AND account_id=%d;",VehicleID[v],account);
+    if(!SQL(q) || legacy+Scalar("SELECT changes();")<1 || !CommitPlayer(playerid,"revoke_car_key")) return Rollback();
     return true;
 }
 stock ShowCarKeys(playerid,v) {

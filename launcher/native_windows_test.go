@@ -52,9 +52,11 @@ func TestWindowsRealOpenMPGracefulStop(t *testing.T) {
 			{"livingtest.flag", "LIVING SELFTEST COMPLETE healthy=1"},
 			{"livingrestart.flag", "LIVING RESTART COMPLETE healthy=1"},
 			{"nightrecover.flag", "NIGHT RECOVERY COMPLETE healthy=1"},
+			{"fieldcars.flag", "FIELD CARS COMPLETE healthy=1"},
+			{"fieldcarsrestart.flag", "FIELD CARS RESTART COMPLETE healthy=1"},
 		} {
 			// Keep the living fixtures together, with their own independent save.
-			if check.flag == "livingtest.flag" {
+			if check.flag == "livingtest.flag" || check.flag == "fieldcars.flag" {
 				for _, suffix := range []string{"", "-wal", "-shm"} {
 					if e := os.Remove(savePath(probe) + suffix); e != nil && !os.IsNotExist(e) {
 						t.Fatal(e)

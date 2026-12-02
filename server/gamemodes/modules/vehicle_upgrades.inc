@@ -8,7 +8,7 @@ stock bool:LoadVehicleMods() {
     }
     return true;
 }
-stock VehicleCapacity(v) {return Capacity(VModel[v])+(VMods[v][0] ? 20:0);}
+stock VehicleCapacity(v) {return Capacity(VModel[v])+(VMods[v][0] ? 20:0)+FieldCargoBonus(v);}
 stock UpgradeKind(const name[]) {if(!strcmp(name,"rack",true)) return 0;if(!strcmp(name,"radiator",true)) return 1;if(!strcmp(name,"muffler",true)) return 2;return -1;}
 stock bool:CarStopped(v) {if(v<=0 || v>=MAX_VEHICLES || !VehicleID[v] || VDead[v] || !IsValidVehicle(v)) return false;new Float:x,Float:y,Float:z;GetVehicleVelocity(v,x,y,z);return x*x+y*y+z*z<0.01;}
 stock bool:UpgradeCar(playerid,v,kind,bool:checkPlace=true) {
@@ -33,7 +33,7 @@ stock bool:BatteryCharge(playerid,bool:checkPlace=true) {
     if(!SQL(q) || Scalar("SELECT changes();")!=1 || !Spend(playerid,4,1) || !CommitPlayer(playerid,"battery_charge")) return Rollback();return true;
 }
 stock bool:BatteryCar(playerid,v,bool:remove,bool:checkPlace=true) {
-    if(VehicleInWorkshop(v) || !CarStopped(v) || DownUntil[playerid] || VOwner[v]!=Account[playerid] || (checkPlace && (NearestVehicle(playerid)!=v || GetPlayerState(playerid)!=PLAYER_STATE_ONFOOT)) || !BeginPlayer(playerid)) return false;
+    if(VehicleInWorkshop(v) || !CarStopped(v) || DownUntil[playerid] || (remove ? VOwner[v]!=Account[playerid] : !FieldCanService(playerid,v)) || (checkPlace && (NearestVehicle(playerid)!=v || GetPlayerState(playerid)!=PLAYER_STATE_ONFOOT)) || !BeginPlayer(playerid)) return false;
     if(!SnapshotVehicle(v)) return Rollback();new q[350],Float:charge;
     if(remove) {
         if(VBattery[v]<=0.0 || BatteryCount(playerid)>=2 || BagSize(playerid)>=20) return Rollback();

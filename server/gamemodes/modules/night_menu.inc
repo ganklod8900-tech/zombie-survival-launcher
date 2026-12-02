@@ -16,6 +16,7 @@ stock NightCards(p) {
             new Float:x,Float:y,Float:z;
             if(NightPoint(NIGHT_SIDE,x,y,z)) TerminalCard(p,2,"Отметить служебный вход","Тихий подход · сразу за внутренней дверью","nc:side");
             TerminalCard(p,3,"Найти транспорт","В багажнике должно быть 8 свободных мест","road:near");
+            TerminalCard(p,4,"Техника в доках","Экспедиции за грузовиком и другой техникой","page:60");
         }
         case NIGHT_HAND: {
             TerminalCard(p,1,"Отметить Энджел-Пайн","Через южный шлюз · разгрузка внутри лагеря","nc:camp");
@@ -26,6 +27,7 @@ stock NightCards(p) {
             TerminalCard(p,1,"Отметить машину с грузом","У остановленной машины нажми Alt → Выгрузить ящик","nc:car");
             TerminalCard(p,2,"Отметить Энджел-Пайн","Через южный шлюз · разгрузка внутри лагеря","nc:camp");
             TerminalCard(p,3,"Дороги и обходы из доков","Проверь проезды и скопления заражённых","region:pick:1");
+            TerminalCard(p,4,"Гараж отряда","Отметить общий эвакуатор","page:59");
         }
         case NIGHT_GROUND: TerminalCard(p,1,"Отметить ящик","Подойди и нажми Alt → Поднять ящик","nc:ground");
     }

@@ -36,7 +36,7 @@ stock bool:SnapshotVehicle(v) {
     format(q,sizeof q,"UPDATE vehicles SET x=%.5f,y=%.5f,z=%.5f,angle=%.4f,health=%.3f,fuel=%.5f,engine=%.5f,battery=%.5f,tyres=%.5f,armour_level=%d,locked=%d,destroyed=%d,revision=revision+1,updated_at=CAST((julianday('now')-2440587.5)*86400 AS INTEGER) WHERE id=%d AND revision=%d;",x,y,z,a,VHealth[v],VFuel[v],VEngine[v],VBattery[v],VTyres[v],VArmour[v],_:VLocked[v],_:VDead[v],VehicleID[v],VRevision[v]);
     if(!SQL(q)) return false;
     if(Scalar("SELECT changes();")!=1) { FailClosed("Vehicle revision conflict"); return false; }
-    return StageVehicleOdometer(v)!=0 && NightVehicleCheckpoint(v);
+    return StageVehicleOdometer(v)!=0 && NightVehicleCheckpoint(v) && FieldStageTyres(v);
 }
 stock bool:SaveVehicle(v) {
     if(!Healthy || !SQL("BEGIN IMMEDIATE;")) return false;
@@ -56,7 +56,7 @@ stock NearestVehicle(playerid) {
 }
 stock bool:Transfer(playerid,bool:vehicle,target,item,count,bool:take) {
     if(item<0 || item>=ITEMS || count<1 || count>80) return false;
-    if(vehicle && (target<=0 || target>=MAX_VEHICLES || !VehicleID[target] || VDead[target] || !CarAccess(playerid,target) || VehicleInWorkshop(target))) return false;
+    if(vehicle && (target<=0 || target>=MAX_VEHICLES || !VehicleID[target] || VDead[target] || !CanUseCarTrunk(playerid,target) || VehicleInWorkshop(target))) return false;
     if(!BeginPlayer(playerid)) return false;
     new table[20],column[20],id,capacity;
     if(vehicle) { table="vehicle_cargo"; column="vehicle_id"; id=VehicleID[target]; capacity=VehicleCapacity(target)-NightTrunkSpace(target); }
@@ -75,7 +75,9 @@ stock bool:Transfer(playerid,bool:vehicle,target,item,count,bool:take) {
         if(!SQL(q)) return Rollback();
     }
     new details[128];format(details,sizeof details,"container=%s;id=%d;item=%d;qty=%d;take=%d",table,id,item,count,_:take);
-    return CommitPlayer(playerid,"transfer",details);
+    if(!CommitPlayer(playerid,"transfer",details)) return false;
+    if(vehicle) FieldCargoChange(target,take?-count:count);
+    return true;
 }
 stock bool:VehicleAction(playerid,v,const action[]) {
     if(v==INVALID_VEHICLE_ID || !VehicleID[v] || VDead[v]) return false;

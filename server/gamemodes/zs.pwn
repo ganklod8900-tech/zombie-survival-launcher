@@ -6,6 +6,10 @@
 #define COLOR 0xAADDFFFF
 #define BAD 0xFF8888FF
 #define ITEMS 12
+#define FIELD_DRIVE 1
+#define FIELD_TRUNK 2
+#define FIELD_BOTH 3
+new VFieldBuild[MAX_VEHICLES],VFleetCamp[MAX_VEHICLES];
 #define LOGIN_DIALOG 100
 new DB:Database;
 new bool:Healthy=true;
@@ -29,6 +33,25 @@ new LWRaidSite[MAX_PLAYERS],LWRaidCycle[MAX_PLAYERS],LWRaidSearch[MAX_PLAYERS],L
 new LWInputKind[MAX_PLAYERS],LWInputItem[MAX_PLAYERS],SpawnShieldUntil[MAX_PLAYERS];
 new Search[MAX_PLAYERS], SearchStarted[MAX_PLAYERS], LastVehicle[MAX_PLAYERS];
 new const ItemNames[ITEMS][]={"food","water","medkit","vaccine","fuel","wood","scrap","parts","tools","cloth","bandage","splint"};
+forward bool:LoadFieldVehicle(v);
+forward bool:FieldRescueDrive(p,v);
+forward bool:FieldHasRole(p,v,rights);
+forward bool:CanUseCarTrunk(p,v);
+forward bool:FieldCanService(p,v);
+forward FieldSpareCount(p);
+forward Float:FieldFuelFactor(v);
+forward FieldNoiseRadius(v);
+forward FieldCargoBonus(v);
+forward FieldCargoChange(v,change);
+forward bool:FieldIsTowing(v);
+forward FieldTowVehicleGone(v);
+forward FieldTowTick();
+forward FieldObserveOwned(p);
+forward bool:FieldLocateOwned(p,stable);
+forward bool:FieldStageTyres(v);
+forward bool:FieldSetTyreMask(v,mask);
+forward FieldDriveWear(v,Float:x,Float:y,Float:distance);
+forward FieldRangeKm(v,build);
 forward InfectedFootsteps(p);
 forward MarkNearestRoadCar(p);
 forward MarkCampEntrance(p,c);
@@ -153,6 +176,8 @@ new const ItemLabels[ITEMS][]={"еда","вода","аптечка","вакци�
 #include "modules/field_jobs.inc"
 #include "modules/night_convoy.inc"
 #include "modules/regional_routes.inc"
+#include "modules/vehicle_fieldwork.inc"
+#include "modules/vehicle_operations.inc"
 #include "modules/commands.inc"
 #include "modules/terminal.inc"
 #include "modules/interaction.inc"
@@ -166,12 +191,13 @@ new const ItemLabels[ITEMS][]={"еда","вода","аптечка","вакци�
 #include "modules/interaction_selftest.inc"
 #include "modules/camp_selftest.inc"
 #include "modules/living_selftest.inc"
+#include "modules/vehicle_field_selftest.inc"
 #include "modules/launcher_control.inc"
 main() {}
 public OnGameModeInit() {
     SetGameModeText("Zombie Survival Co-op / 10");
     SetServerRule("coop_humans", "0"); SetServerRule("coop_human_limit", "10");
-    SetServerRule("coop_npcs", "0"); SetServerRule("coop_version", "0.18.0"); SetServerRule("coop_state", "ready");
+    SetServerRule("coop_npcs", "0"); SetServerRule("coop_version", "0.19.0"); SetServerRule("coop_state", "ready");
     UsePlayerPedAnims(); ManualVehicleEngineAndLights(); DisableInteriorEnterExits(); EnableStuntBonusForAll(false);
     Database=DB_Open("survival.sqlite");
     if (!Database) { print("FATAL: cannot open survival.sqlite"); SendRconCommand("exit"); return 0; }
@@ -199,6 +225,7 @@ public OnGameModeInit() {
     FieldRouteLoad();
     MarkExpeditions();LoadWastelandLandmarks();
     if(!LivingLoad()) {FailClosed("Living world initialization");return 0;}
+    if(!FieldLoadOperations()) {FailClosed("Vehicle operations initialization");return 0;}
     if(!NightLoad()) {FailClosed("Night convoy initialization");return 0;}
     LauncherControlInit();
     SetTimer("HandlingTick",250,true);
@@ -207,6 +234,8 @@ public OnGameModeInit() {
     if (fexist("migrationcheck.flag") || fexist("v2migrationcheck.flag") || fexist("v3migrationcheck.flag") || fexist("v4migrationcheck.flag")) { MigrationTest(fexist("v2migrationcheck.flag")!=0 || fexist("v3migrationcheck.flag")!=0 || fexist("v4migrationcheck.flag")!=0); SendRconCommand("exit"); return 1; }
     if(fexist("campaignmid.flag")) {CampaignMidPrepare();SendRconCommand("exit");return 1;}
     if(fexist("campaignresume.flag")) {CampaignMidResume();SendRconCommand("exit");return 1;}
+    if(fexist("fieldcars.flag")) {FieldCarsFixture();SendRconCommand("exit");return 1;}
+    if(fexist("fieldcarsrestart.flag")) {FieldCarsRestart();SendRconCommand("exit");return 1;}
     if(fexist("livingtest.flag")) {LivingTest();SendRconCommand("exit");return 1;}
     if(fexist("livingrestart.flag")) {LivingRestartTest();SendRconCommand("exit");return 1;}
     if(fexist("nightrecover.flag")) {NightRecoverTest();SendRconCommand("exit");return 1;}
@@ -248,6 +277,7 @@ public OnPlayerDisconnect(playerid, reason) {
     CancelWorkshop(playerid);CarJob[playerid]=0;HackUntil[playerid]=0;SaleStable[playerid]=0;
     if (!IsPlayerNPC(playerid) && Auth[playerid] && Healthy) SavePlayer(playerid);
     NightLeave(playerid,false);
+    VNavAfter[playerid]=0;
     FieldWorldReset(playerid);
     if(Auth[playerid] && Healthy && LastVehicle[playerid]>0 && VehicleID[LastVehicle[playerid]]) SaveVehicle(LastVehicle[playerid]);
     ResetTeam(playerid);
@@ -339,7 +369,7 @@ public OnVehicleDeath(vehicleid,killerid) {
     #pragma unused killerid
     if(vehicleid==EvacVehicle && EvacState==2) {EvacTransportLost();return 1;}
     for(new p;p<MAX_PLAYERS;p++) if(WVehicle[p]==vehicleid) CancelWorkshop(p);
-    if(VehicleID[vehicleid]) { VDead[vehicleid]=true; VHealth[vehicleid]=0.0; if(SaveVehicle(vehicleid)) SetTimerEx("DestroyDeadCar",100,false,"ii",vehicleid,VehicleID[vehicleid]); }
+    if(VehicleID[vehicleid]) { VDead[vehicleid]=true;FieldTowVehicleGone(vehicleid); VHealth[vehicleid]=0.0; if(SaveVehicle(vehicleid)) SetTimerEx("DestroyDeadCar",100,false,"ii",vehicleid,VehicleID[vehicleid]); }
     return 1;
 }
 

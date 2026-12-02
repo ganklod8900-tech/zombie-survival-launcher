@@ -142,7 +142,7 @@ stock bool:NightTake(p,bool:place=true) {
     return NightRead();
 }
 stock bool:NightMoveTrunk(p,v,bool:load,bool:place=true) {
-    if(!CarStopped(v) || GetVehicleVirtualWorld(v)!=0 || VehicleInWorkshop(v) || !CarAccess(p,v) || DownUntil[p] ||
+    if(!CarStopped(v) || GetVehicleVirtualWorld(v)!=0 || VehicleInWorkshop(v) || !CanUseCarTrunk(p,v) || DownUntil[p] ||
        (place && (!CarJobNear(p,v) || World[p]!=0 || Inside[p]!=0))) return false;
     if(load ? (NightPhase!=NIGHT_HAND || Account[p]!=NightCarrier) : !NightTrunkSpace(v)) return false;
     if(!BeginPlayer(p)) return false;

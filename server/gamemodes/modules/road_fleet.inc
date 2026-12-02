@@ -33,15 +33,24 @@ stock bool:RoadPlant(slot,bool:force=false) {
     if(!force) for(new p;p<MAX_PLAYERS;p++) if(Auth[p] && Spawned[p] && GetPlayerVirtualWorld(p)==0 && IsPlayerInRangeOfPoint(p,180.0,x,y,z)) return false;
     new model=RegionCarModel(slot/ROAD_CARS_PER_LOCATION,slot),v=CreateVehicle(model,x,y,z,angle,-1,-1,-1);
     if(v==INVALID_VEHICLE_ID) return false;
-    new q[420],stable,bool:ok=SQL("BEGIN IMMEDIATE;");
+    new q[420],stable,bool:ok=SQL("BEGIN IMMEDIATE;"),bool:flat;
     if(ok) {
-        format(q,sizeof q,"INSERT INTO vehicles(model,x,y,z,angle,locked,fuel,health,engine,battery,tyres) VALUES(%d,%.3f,%.3f,%.3f,%.3f,%d,%d,%d,%d,%d,%d);",model,x,y,z,angle,_:(slot%5!=0),24+slot%39,720+slot%201,55+slot%43,30+slot%61,55+slot%41);
+        new location=slot/ROAD_CARS_PER_LOCATION,bool:starter=(location==0 || location==16 || location==39),
+            bool:donor=!starter && slot%11==4;
+        flat=!starter && slot%9==5;
+        format(q,sizeof q,"INSERT INTO vehicles(model,x,y,z,angle,locked,fuel,health,engine,battery,tyres) VALUES(%d,%.3f,%.3f,%.3f,%.3f,%d,%d,%d,%d,%d,%d);",
+            model,x,y,z,angle,_:(!starter && !donor && slot%5!=0),(!starter && slot%9==1)?0:24+slot%39,
+            donor?495:720+slot%201,donor?0:55+slot%43,(!starter && slot%9==3)?0:30+slot%61,flat?14:55+slot%41);
         ok=SQL(q);
     }
     if(ok) {
         stable=Scalar("SELECT last_insert_rowid();");
         format(q,sizeof q,"UPDATE road_vehicle_slots SET vehicle_id=%d,ready=0 WHERE id=%d AND vehicle_id IS NULL;",stable,slot);
         ok=SQL(q) && Scalar("SELECT changes();")==1;
+    }
+    if(ok && flat) {
+        format(q,sizeof q,"INSERT INTO vehicle_fieldwork(vehicle_id,tyre_mask) VALUES(%d,1);",stable);
+        ok=SQL(q);
     }
     if(ok) ok=SQL("COMMIT;");
     if(!ok) {Rollback();DestroyVehicle(v);return false;}
@@ -96,7 +105,7 @@ stock bool:RoadSceneryClear(Float:x,Float:y,Float:z,Float:radius) {
 }
 
 stock bool:RoadCarAvailable(v) {
-    if(!VehicleID[v] || VDead[v] || VOwner[v] || !IsValidVehicle(v) || GetVehicleVirtualWorld(v)!=0 ||
+    if(!VehicleID[v] || VDead[v] || VOwner[v] || VFleetCamp[v] || !IsValidVehicle(v) || GetVehicleVirtualWorld(v)!=0 ||
        VehicleInWorkshop(v) || !CarStopped(v)) return false;
     new Float:health;GetVehicleHealth(v,health);
     if(health<=251.0) return false;

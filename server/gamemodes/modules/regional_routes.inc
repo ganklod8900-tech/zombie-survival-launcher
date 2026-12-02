@@ -188,13 +188,19 @@ stock FieldHudUpdate(p) {
     rich[0]=0;plain[0]=0;
     new v=GetPlayerVehicleID(p);
     if(v>0 && v<MAX_VEHICLES && VehicleID[v] && !VDead[v]) {
-        format(rich,sizeof rich,"Топливо %d%% · мотор %d%% · заряд %d%%",HudPercent(VFuel[v]),HudPercent(VEngine[v]),HudPercent(VBattery[v]));
-        format(plain,sizeof plain,"%d%% / %d%% / %d%%",HudPercent(VFuel[v]),HudPercent(VEngine[v]),HudPercent(VBattery[v]));
+        format(rich,sizeof rich,"Топливо %d%% · мотор %d%% · заряд %d%% · %d км",HudPercent(VFuel[v]),HudPercent(VEngine[v]),HudPercent(VBattery[v]),FieldRangeKm(v,VFieldBuild[v]));
+        format(plain,sizeof plain,"%d%% / %d%% / %d%%   %d km",HudPercent(VFuel[v]),HudPercent(VEngine[v]),HudPercent(VBattery[v]),FieldRangeKm(v,VFieldBuild[v]));
     }
     FieldHudLine(p,19,rich,plain,0xE7B870FF);
     rich[0]=0;plain[0]=0;
     if(v>0 && v<MAX_VEHICLES && NightTrunkSpace(v)) format(rich,sizeof rich,"Ящик конвоя в багажнике");
     else if(NightPhase==NIGHT_HAND && NightCarrier==Account[p]) format(rich,sizeof rich,"Ты несёшь груз конвоя");
+    else if(v>0 && v<MAX_VEHICLES && VehicleID[v] && !VDead[v]) {
+        if(VFuel[v]<1.0) format(rich,sizeof rich,"Нет топлива");
+        else if(VBattery[v]<1.0) format(rich,sizeof rich,"Разряжен аккумулятор");
+        else if(VEngine[v]<1.0) format(rich,sizeof rich,"Двигатель сломан");
+        else if(VTyres[v]<25.0) format(rich,sizeof rich,"Шины изношены · нужна запаска");
+    }
     if(rich[0]) format(plain,sizeof plain,"+");
     FieldHudLine(p,20,rich,plain,0xB5E6ACFF);
     rich[0]=0;plain[0]=0;

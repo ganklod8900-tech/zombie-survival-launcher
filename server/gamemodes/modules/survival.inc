@@ -84,7 +84,7 @@ public Tick() {
         if(Bleeding[p] && Seconds%5==0) Hurt(p,1.0);
         HudUpdate(p);
         if(Seconds%3==0) {
-            TickWasteland(p);FieldDiscoverNearby(p);FieldObserve(p);FieldRouteCheck(p);FieldLocalWeather(p);
+            TickWasteland(p);FieldDiscoverNearby(p);FieldObserve(p);FieldObserveOwned(p);FieldRouteCheck(p);FieldLocalWeather(p);
             if(!RichInterface[p] && !IsPlayerNPC(p) && !IsTerminalOpen(p)) InteractionHint(p);
         }
         if(Search[p]>=0) {
@@ -105,9 +105,9 @@ public Tick() {
             }
         }
     }
-    TickNoise();TickHordes();TickCampGates();InfectedBodyTick();
+    TickNoise();TickHordes();TickCampGates();InfectedBodyTick();FieldTowTick();
     if(Seconds%15==0 && (!RoadFleet() || !FieldJobsTick())) {FailClosed("Roads and field jobs update");return 1;}
-    for(new p;p<MAX_PLAYERS;p++) if(Auth[p]) for(new v=1;v<MAX_VEHICLES;v++) if(VehicleID[v] && !VDead[v] && IsVehicleStreamedIn(v,p)) SetVehicleParamsForPlayer(v,p,0,VLocked[v] && !HasCarKey(p,v));
+    for(new p;p<MAX_PLAYERS;p++) if(Auth[p]) for(new v=1;v<MAX_VEHICLES;v++) if(VehicleID[v] && !VDead[v] && IsVehicleStreamedIn(v,p)) SetVehicleParamsForPlayer(v,p,0,VLocked[v] && !HasCarKey(p,v) && !FieldHasRole(p,v,FIELD_DRIVE));
     if(Seconds%5==0) {LivingTick(5);TickClimate();TickFacilities();TickWorldEvents();TickDistricts(gettime());AdvanceRadio(gettime());TickEvacuation();TickTraces(Seconds);}
     if(Seconds%5==0) { SQL("UPDATE bases SET fuel=MAX(0,fuel-0.27777778),power=CASE WHEN fuel<=0.27777778 THEN 0 ELSE power END WHERE power=1;"); RefreshGenerators(); }
     return 1;

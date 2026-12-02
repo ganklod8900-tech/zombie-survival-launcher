@@ -308,7 +308,7 @@ public OnPlayerCommandText(playerid,cmdtext[]) {
     }
     if(!strcmp(cmd,"/trunk",true) || !strcmp(cmd,"/stash",true)) {
         new bool:vehicle=!strcmp(cmd,"/trunk",true),target=vehicle ? NearestVehicle(playerid):NearBase(playerid);
-        if(vehicle && target!=INVALID_VEHICLE_ID && !CarAccess(playerid,target)) {
+        if(vehicle && target!=INVALID_VEHICLE_ID && !CanUseCarTrunk(playerid,target)) {
             Message(playerid,false);
             return 1;
         }
