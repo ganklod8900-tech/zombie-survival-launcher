@@ -22,7 +22,7 @@ new WeaponPendingUntil[MAX_PLAYERS][13];
 new InteractionKind[MAX_PLAYERS],InteractionID[MAX_PLAYERS],InteractionStamp[MAX_PLAYERS];
 new Cash[MAX_PLAYERS],XP[MAX_PLAYERS][3],Inside[MAX_PLAYERS],World[MAX_PLAYERS];
 new bool:LivingReady;
-new bool:RichInterface[MAX_PLAYERS];
+new bool:RichInterface[MAX_PLAYERS],bool:StreetEffectsReady[MAX_PLAYERS];
 new LWTier[3],LWDefense[3],LWMorale[3],LWHeat[3],LWPerks[MAX_PLAYERS][4];
 new LWCampChoice[MAX_PLAYERS],LWChoice[MAX_PLAYERS],LWOffset[MAX_PLAYERS];
 new LWHordeState[3],LWHordeTarget[3],LWHordeStrength[3],LWHordeKills[3],LWHordeEpoch[3];
@@ -258,7 +258,7 @@ main() {}
 public OnGameModeInit() {
     SetGameModeText("Zombie Survival Co-op / 10");
     SetServerRule("coop_humans", "0"); SetServerRule("coop_human_limit", "10");
-    SetServerRule("coop_npcs", "0"); SetServerRule("coop_version", "0.24.0"); SetServerRule("coop_state", "ready");
+    SetServerRule("coop_npcs", "0"); SetServerRule("coop_version", "0.25.0"); SetServerRule("coop_state", "ready");
     UsePlayerPedAnims(); ManualVehicleEngineAndLights(); DisableInteriorEnterExits(); EnableStuntBonusForAll(false);
     Database=DB_Open("survival.sqlite");
     if (!Database) { print("FATAL: cannot open survival.sqlite"); SendRconCommand("exit"); return 0; }
@@ -324,7 +324,7 @@ public OnPlayerConnect(playerid) {
     CampBoundaryReset(playerid);GateHintAfter[playerid]=0;
     FieldDiscoveryNear[playerid]=0;ZAlertAfter[playerid]=0;
     HudProbeClear(playerid);HudEnableAfter[playerid]=0;
-    RichInterface[playerid]=false;
+    RichInterface[playerid]=false;StreetEffectsReady[playerid]=false;
     if (IsPlayerNPC(playerid)) return 1;
     LivingPlayerExit(playerid);TerminalClose(playerid);InteractionReset(playerid);TerminalInputKind[playerid]=0;ClearWasteland(playerid);HudDestroy(playerid);HudNoticeUntil[playerid]=0;ScreamNoticeAfter[playerid]=0;CampSelection[playerid]=-1;
     CommandAt[playerid]=0;MenuRequestAt[playerid]=0;CarJob[playerid]=0;HackUntil[playerid]=0;SaleStable[playerid]=0;WVehicle[playerid]=0;WClone[playerid]=INVALID_VEHICLE_ID;

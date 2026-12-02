@@ -1,0 +1,36 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestGraphicsReportUsesRenderedFrames(t *testing.T) {
+	s := defaults()
+	if s.Graphics.Preset != 1 {
+		t.Fatal("new installations should use medium graphics")
+	}
+	s.Game = t.TempDir()
+	if err := resetGraphicsReport(s.Game); err != nil {
+		t.Fatal(err)
+	}
+	if readGraphicsReport(s.Game) != nil {
+		t.Fatal("empty report cannot establish that rendering is active")
+	}
+	path := filepath.Join(s.Game, graphicsReportName)
+	report := "preset=1\npost_hook=1\nworld_hook=1\nshader=0\nstreet=1\nfps=59\n"
+	if err := os.WriteFile(path, []byte(report), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got := graphicsStatusLine(s); !strings.Contains(got, "Шейдер —") || !strings.Contains(got, "сцена да · 59 FPS") {
+		t.Fatal(got)
+	}
+	if err := os.WriteFile(path, []byte(report+"fps=2000\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if readGraphicsReport(s.Game) != nil {
+		t.Fatal("invalid result was passed into diagnostics")
+	}
+}

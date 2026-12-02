@@ -167,6 +167,9 @@ func playSelected(own bool) {
 				if e = ctx.Err(); e != nil {
 					return e
 				}
+				if e := resetGraphicsReport(s.Game); e != nil {
+					recordDiagnostic("graphics_report_init_" + diagnosticCode(e))
+				}
 				cmd := exec.Command(clientFile, args...)
 				cmd.Dir = s.Game
 				return startDetached(cmd)

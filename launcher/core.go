@@ -54,7 +54,7 @@ type Settings struct {
 }
 
 func defaults() Settings {
-	return Settings{ModelChoiceVersion: 1, Host: "127.0.0.1", Port: "7777", Name: "Survivor", AutoStatus: true, Graphics: GraphicsSettings{Effects: 100, Brightness: 100}}
+	return Settings{ModelChoiceVersion: 1, Host: "127.0.0.1", Port: "7777", Name: "Survivor", AutoStatus: true, Graphics: GraphicsSettings{Preset: 1, Effects: 100, Brightness: 100}}
 }
 func loadSettings(file string) Settings {
 	s := defaults()

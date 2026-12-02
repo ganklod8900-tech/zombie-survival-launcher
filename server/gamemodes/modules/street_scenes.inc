@@ -1,0 +1,47 @@
+// Authored street shoulders. The centres stay clear for cars and NPCs.
+enum E_STREET { Float:StreetX, Float:StreetY, Float:StreetHeading, StreetRegion };
+new const StreetScene[][E_STREET]={
+    {2480.0,-1730.0,180.0,REGION_LS}, {2462.0,-1749.0,90.0,REGION_LS},
+    {2424.0,-1750.0,90.0,REGION_LS}, {2480.0,-1782.0,90.0,REGION_LS},
+    {2231.0,-1729.0,90.0,REGION_LS}, {2039.0,-1733.0,90.0,REGION_LS},
+    {-1830.0,-140.0,0.0,REGION_SF}, {-1949.0,-480.0,0.0,REGION_SF},
+    {-2144.0,-610.0,90.0,REGION_SF},
+    {2025.0,942.0,180.0,REGION_LV}, {2171.0,935.0,90.0,REGION_LV},
+    {2200.0,1665.0,90.0,REGION_LV}, {2358.0,2140.0,90.0,REGION_LV},
+    {-710.0,950.0,90.0,REGION_DESERT}, {65.0,1175.0,90.0,REGION_DESERT},
+    {688.0,1937.0,90.0,REGION_DESERT},
+    {-2104.0,-2540.0,180.0,REGION_RURAL}, {-2125.0,-2407.0,90.0,REGION_RURAL},
+    {-2201.0,-2350.0,90.0,REGION_RURAL}, {-2213.0,-2244.0,45.0,REGION_RURAL}
+};
+
+// A small cross-section confirms the anchor is on usable ground and not the
+// roof of a building next to the street.
+stock bool:StreetSceneGround(s,&Float:z) {
+    return TerrainWalkable(StreetScene[s][StreetX],StreetScene[s][StreetY],z);
+}
+stock StreetShoulder(p,model,Float:x,Float:y,Float:z,Float:dz,Float:angle,Float:draw=175.0) {
+    new Float:ground;
+    if(WasteCount[p]>=WASTE_OBJECTS || !TerrainWalkable(x,y,ground) || floatabs(ground-z)>1.7 ||
+        CampBoundaryXY(x,y)>=0 || !RoadSceneryClear(x,y,ground,5.5)) return 0;
+    new obj=CreatePlayerObject(p,model,x,y,ground+dz,0.0,0.0,angle,draw);
+    if(!IsValidPlayerObject(p,obj)) return 0;
+    WasteObjects[p][WasteCount[p]++]=obj;
+    return 1;
+}
+stock StreamStreetScenes(p,Float:px,Float:py,Float:pz) {
+    new const props[5][4]={{1459,1264,800,1447},{3577,1264,1370,1425},{12957,1264,1459,1257},
+        {839,1264,3265,1238},{654,1442,685,1459}};
+    for(new s;s<sizeof StreetScene;s++) {
+        new Float:x=StreetScene[s][StreetX],Float:y=StreetScene[s][StreetY],Float:z;
+        if((px-x)*(px-x)+(py-y)*(py-y)>230.0*230.0 || !StreetSceneGround(s,z) || floatabs(z-pz)>23.0) continue;
+        new region=StreetScene[s][StreetRegion];
+        new Float:a=StreetScene[s][StreetHeading],Float:dx=floatsin(a,degrees),Float:dy=floatcos(a,degrees);
+        for(new side=-1;side<=1;side+=2) {
+            new Float:sx=x+dy*float(side)*12.5,Float:sy=y-dx*float(side)*12.5;
+            StreetShoulder(p,props[region][0],sx,sy,z,region==REGION_RURAL?0.0:0.6,a);
+            StreetShoulder(p,props[region][1],sx+dx*4.5,sy+dy*4.5,z,0.34,a+21.0,105.0);
+            StreetShoulder(p,props[region][2],sx-dx*5.4,sy-dy*5.4,z,0.23,a+36.0,135.0);
+            StreetShoulder(p,props[region][3],sx-dx*9.4,sy-dy*9.4,z,0.75,a);
+        }
+    }
+}

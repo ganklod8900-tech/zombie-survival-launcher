@@ -102,6 +102,7 @@ stock TabletMap(p) {
         TerminalCard(p,7,"Придорожные точки","Ближайшие завалы и тайники","page:43");
         TerminalCard(p,8,"Регионы и маршруты","Проезды, обходы и разведка","page:48");
         TerminalCard(p,9,"Штат после отключения","Новые зоны и электросеть","page:72");
+        TerminalCard(p,10,"Улицы Гроув","Отметить квартал за южными воротами","street:grove");
         return 1;
     }
     TerminalDraw[p][56]=HudSprite(p,53.0,122.0,258.0,218.0,0x16232EFF);
@@ -168,6 +169,7 @@ stock TabletMap(p) {
     TerminalCard(p,4,"Активность орд","Группы и предупреждения","lwpage:38");
     TerminalCard(p,5,"Вылазки","Выбрать здание","lwpage:31");
     TerminalCard(p,6,"Штат после отключения","Новые зоны и электросеть","page:72");
+    TerminalCard(p,7,"Улицы Гроув","Квартал за южными воротами","street:grove");
     return 1;
 }
 
@@ -191,6 +193,13 @@ stock TabletRoadCacheList(p) {
     }
 }
 stock bool:TabletAction(p,const action[]) {
+    if(!strcmp(action,"street:grove")) {
+        TerminalClose(p);
+        new Float:z;
+        if(StreetSceneGround(0,z) && FieldWaypoint(p,StreetScene[0][StreetX],StreetScene[0][StreetY],z+0.9,4.0,"Улицы Гроув"))
+            HudNotice(p,"Квартал Гроув отмечен на радаре.");
+        return true;
+    }
     if(!strcmp(action,"interface-preview")) {
         TerminalClose(p);
         if(HudProbeBegin(p)) HudNotice(p,"Проверяю графический клиент. HUD включится автоматически.");

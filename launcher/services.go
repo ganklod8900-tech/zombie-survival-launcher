@@ -18,7 +18,7 @@ import (
 	"time"
 )
 
-const launcherVersion = "0.24.0"
+const launcherVersion = "0.25.0"
 
 func cacheRoot(s Settings, base string) string {
 	if s.CacheDir != "" {
@@ -186,6 +186,7 @@ type diagnostics struct {
 	ClientCacheOK bool              `json:"official_launcher_hash_ok"`
 	HostRunning   bool              `json:"host_running"`
 	LastCode      string            `json:"last_operation_code"`
+	Graphics      *graphicsReport   `json:"graphics,omitempty"`
 }
 
 func exportDiagnostics(file string, s Settings, base string, source UpdateSource, hostRunning bool, code string) error {
@@ -194,7 +195,7 @@ func exportDiagnostics(file string, s Settings, base string, source UpdateSource
 	diagnosticMu.Lock()
 	events := append([]diagnosticEvent(nil), diagnosticEvents...)
 	diagnosticMu.Unlock()
-	report := diagnostics{Events: events, Version: launcherVersion, OS: runtime.GOOS, Arch: runtime.GOARCH, GameOK: validateGame(s.Game) == nil, ClientOK: clientComponents(s.Game, os.Getenv("LOCALAPPDATA")) == nil, PublisherOK: signedErr == nil, ClientCacheOK: hashMatches(filepath.Join(root, "openmp", "omp-launcher.exe"), clientSHA), HostRunning: hostRunning, LastCode: code}
+	report := diagnostics{Events: events, Version: launcherVersion, OS: runtime.GOOS, Arch: runtime.GOARCH, GameOK: validateGame(s.Game) == nil, ClientOK: clientComponents(s.Game, os.Getenv("LOCALAPPDATA")) == nil, PublisherOK: signedErr == nil, ClientCacheOK: hashMatches(filepath.Join(root, "openmp", "omp-launcher.exe"), clientSHA), HostRunning: hostRunning, LastCode: code, Graphics: readGraphicsReport(s.Game)}
 	b, e := json.MarshalIndent(report, "", "  ")
 	if e != nil {
 		return e

@@ -14,13 +14,16 @@ import (
 
 // Edit selected PC texture dictionaries in the player's own game. Alpha,
 // compressed texel indices, UVs and unsupported encodings are preserved.
-const maxWorldDictionaries = 28
+const maxWorldDictionaries = 64
 
 func worldDictionary(name string) bool {
 	if !strings.HasSuffix(name, ".txd") || strings.ContainsAny(name, "/\\:") {
 		return false
 	}
-	return matchesTexture(name, "road", "freeway", "tarmac", "dock", "wharf", "sawmill", "warehouse", "hospital", "vegstrip", "vgsn", "stormdrain", "sw_", "cs_", "des_", "lawn", "lanroad", "laeroad", "vege", "countr", "ce_", "law", "lahills", "sfw", "sfn", "sfse", "vgse", "vgsw", "vegas", "carpark", "retail")
+	return matchesTexture(name, "road", "freeway", "tarmac", "dock", "port", "wharf", "sawmill", "warehouse",
+		"hospital", "vegstrip", "vgsn", "stormdrain", "sw_", "cs_", "des_", "lawn", "vege",
+		"countr", "ce_", "law", "lahills", "sfw", "sfn", "sfse", "vgse", "vgsw", "vegas", "carpark", "retail",
+		"gang", "eastls", "lae", "las", "ganton", "grove", "store", "strip", "neon", "shop")
 }
 
 func matchesTexture(name string, markers ...string) bool {
@@ -33,10 +36,14 @@ func matchesTexture(name string, markers ...string) bool {
 }
 
 func surfacePalette(dictionary, name string) (kind int) {
-	if matchesTexture(name, "lod", "glass", "window", "alpha", "logo", "font", "detail", "shadow", "sky", "traffic", "water") {
+	if matchesTexture(name, "lod", "glass", "alpha", "logo", "font", "detail", "shadow", "sky", "traffic", "water") {
 		return 0
 	}
 	switch {
+	case matchesTexture(name, "window", "shopfront", "storefront"):
+		return 7
+	case matchesTexture(name, "sign", "billboard", "neon", "marking", "roadline"):
+		return 6
 	case matchesTexture(name, "road", "tarmac", "asphalt", "freeway", "junction", "pavement", "sidewalk"):
 		return 1
 	case matchesTexture(name, "metal", "barrier", "steel", "corrug", "girder", "container", "shutter", "rust"):
@@ -65,23 +72,40 @@ func materialTone(kind, w, h, x, y, r, g, b int) (int, int, int) {
 		case 1:
 			seam := .48 + .14*math.Sin(v*13) + .034*math.Sin(v*43)
 			if math.Abs(u-seam) < .012+1/float64(w) && v > .18 && v < .92 {
-				shade -= 15
+				shade -= 28
 			}
 			branch := .31 + .53*v + .018*math.Sin(v*61)
 			if v < .51 && v > .34 && math.Abs(u-branch) < .013 {
-				shade -= 8
+				shade -= 18
 			}
 		case 2:
-			shade += 7*math.Sin(u*41+math.Sin(v*18)) + 4*math.Sin(v*35)
+			shade += 12*math.Sin(u*41+math.Sin(v*18)) + 7*math.Sin(v*35)
 		case 3:
-			shade += 9 * math.Sin(u*61+2*math.Sin(v*9))
+			shade += 14 * math.Sin(u*61+2*math.Sin(v*9))
 		case 4:
-			shade += 5 * math.Sin(u*19) * math.Sin(v*27)
+			shade += 11 * math.Sin(u*19) * math.Sin(v*27)
+			if u > .17 && u < .82 {
+				shade -= 19 * math.Pow((math.Sin(u*73)+1)*.5, 7) * v
+			}
+			if v > .73 {
+				shade -= (v - .73) * 42
+			}
 		case 5:
-			shade += 6 * math.Sin((u-v)*28)
+			shade += 9 * math.Sin((u-v)*28)
+		case 6:
+			shade += 11*math.Sin(u*19+v*27) - 9*v
+		case 7:
+			// Dark openings sit behind irregular strips of sun-bleached board.
+			plank := math.Mod(v*4+.15*u, 1)
+			if u > .06 && u < .96 && plank > .14 && plank < .78 {
+				shade += 28 + 9*math.Sin(v*215+math.Sin(u*7))
+				r, g, b = (r+210)/3, (g+168)/3, (b+119)/3
+			} else {
+				r, g, b = r/3, g/3, b/3
+			}
 		}
 	}
-	warm := [][3]float64{{}, {.92, .94, .96}, {.99, .90, .84}, {.98, .93, .84}, {.95, .95, .92}, {1.0, .95, .85}}
+	warm := [][3]float64{{}, {.81, .84, .87}, {.97, .83, .71}, {.95, .86, .74}, {.88, .86, .79}, {1.0, .91, .77}, {.78, .74, .67}, {.91, .85, .75}}
 	channel := func(value int, factor float64) int {
 		return int(math.Max(0, math.Min(255, float64(value)*factor+shade)))
 	}
@@ -146,6 +170,10 @@ func ageNativeTexture(data []byte, dictionary string) bool {
 	w, h := int(le.Uint16(data[80:])), int(le.Uint16(data[82:]))
 	mips, format := int(data[85]), le.Uint32(data[76:])
 	if w < 16 || w > 1024 || h < 16 || h > 1024 || mips < 1 || mips > 11 {
+		return false
+	}
+	// Translucent windows need their original silhouette and lighting.
+	if kind == 7 && (data[87]&1 != 0 || (format != 0x31545844 && format != 22)) {
 		return false
 	}
 	updated := append([]byte(nil), data...)
@@ -244,10 +272,13 @@ func updateWorldMaterials(ctx context.Context, game string, restore bool) error 
 		if receipt.Original[name] != "" {
 			return 0
 		}
-		if matchesTexture(name, "road", "tarmac", "freeway") {
+		if matchesTexture(name, "grove", "ganton", "laeroad", "eastls", "lae", "dock", "wharf", "sawmill", "vegstrip", "vegas", "neon") {
 			return 1
 		}
-		return 2
+		if matchesTexture(name, "road", "tarmac", "freeway", "store", "shop", "retail") {
+			return 2
+		}
+		return 3
 	}
 	sort.Slice(names, func(i, j int) bool {
 		a, b := priority(names[i]), priority(names[j])

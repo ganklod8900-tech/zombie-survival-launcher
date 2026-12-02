@@ -5,7 +5,7 @@
 
 static unsigned graphics_profile, graphics_strength=100, graphics_brightness=100;
 static unsigned graphics_weather, graphics_region, graphics_hour;
-static DWORD graphics_signal_at;
+static DWORD graphics_signal_at, atmosphere_drawn_at;
 
 static int read_graphics_signal(const char *text) {
     if (memcmp(text,"!ZSG!",5)) return 0;
@@ -39,8 +39,8 @@ static const char atmosphere_hlsl[]=
     "src+=0.10*(src-nearby);\n"
     "#endif\n"
     "float luminance=dot(src,float3(0.22,0.70,0.08));"
-    "float contrast=1+0.06*effects.w;"
-    "float3 graded=((lerp(src,luminance.xxx,0.12)-0.45)*contrast+0.45)*scene.rgb;"
+    "float contrast=1.12+0.08*effects.w;"
+    "float3 graded=((lerp(src,luminance.xxx,0.28)-0.45)*contrast+0.45)*scene.rgb;"
     "graded+=halo*(0.09+0.045*effects.w);"
     "return float4(saturate(lerp(src,graded,effects.z)*scene.a),1);"
     "}";
@@ -113,14 +113,14 @@ static void draw_atmosphere(IDirect3DDevice9 *device) {
     HRESULT copied=IDirect3DDevice9_StretchRect(device,target,NULL,copy,NULL,D3DTEXF_NONE);
     if (FAILED(IDirect3DDevice9_BeginScene(device)) || FAILED(copied)) goto done;
 
-    static const float tint[5][3]={{1.027f,1.0f,.975f},{.94f,.99f,1.039f},{1.036f,.983f,1.006f},
-                                  {1.065f,1.012f,.937f},{.969f,1.028f,.967f}};
+    static const float tint[5][3]={{1.04f,.99f,.93f},{.87f,.98f,1.06f},{1.04f,.94f,1.018f},
+                                  {1.075f,1.004f,.87f},{.92f,1.04f,.958f}};
     float width=(float)surface.Width,height=(float)surface.Height;
     float effect_amount=(float)graphics_strength/100.0f;
     float light=(float)graphics_brightness/100.0f;
-    float darkness=graphics_hour<6 || graphics_hour>=21 ? .97f : 1.0f;
+    float darkness=graphics_hour<6 || graphics_hour>=21 ? .87f : .98f;
     float rain=graphics_weather==8 || graphics_weather==16 ? 1.0f : 0.0f;
-    const float constants[8]={tint[graphics_region][0],tint[graphics_region][1],tint[graphics_region][2],light*darkness,
+    const float constants[8]={tint[graphics_region][0],tint[graphics_region][1],tint[graphics_region][2],light*(1.0f+(darkness-1.0f)*effect_amount),
                               1.0f/width,1.0f/height,effect_amount,rain};
     const float vertices[][6]={{-.5f,-.5f,0,1,0,0},{width-.5f,-.5f,0,1,1,0},
                                {-.5f,height-.5f,0,1,0,1},{width-.5f,height-.5f,0,1,1,1}};
@@ -143,7 +143,8 @@ static void draw_atmosphere(IDirect3DDevice9 *device) {
     IDirect3DDevice9_SetRenderState(device,D3DRS_CULLMODE,D3DCULL_NONE);
     IDirect3DDevice9_SetRenderState(device,D3DRS_FOGENABLE,FALSE);
     IDirect3DDevice9_SetRenderState(device,D3DRS_COLORWRITEENABLE,15);
-    IDirect3DDevice9_DrawPrimitiveUP(device,D3DPT_TRIANGLESTRIP,2,vertices,sizeof(vertices[0]));
+    if (SUCCEEDED(IDirect3DDevice9_DrawPrimitiveUP(device,D3DPT_TRIANGLESTRIP,2,vertices,sizeof(vertices[0]))))
+        atmosphere_drawn_at=GetTickCount();
     IDirect3DStateBlock9_Apply(state);
 done:
     if (state) IDirect3DStateBlock9_Release(state);

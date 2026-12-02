@@ -133,3 +133,15 @@ func TestWorldMaterialsWorkBesideInfectedPackAndRestore(t *testing.T) {
 		t.Fatal("toggling textures duplicated the already backed archive data")
 	}
 }
+
+func TestPaintedStorefrontPreservesTranslucentWindow(t *testing.T) {
+	pixels := bytes.Repeat([]byte{120, 155, 170, 255}, 256)
+	painted := testRoadTXD("eastls_storefront", 22, pixels)
+	if after, ok := agedDictionary(painted, "eastls_retail.txd"); !ok || bytes.Equal(after, painted) {
+		t.Fatal("opaque shopfront didn't acquire the boarded treatment")
+	}
+	glass := testRoadTXD("eastls_storefront", 21, pixels)
+	if _, ok := agedDictionary(glass, "eastls_retail.txd"); ok {
+		t.Fatal("potentially transparent storefront was changed")
+	}
+}

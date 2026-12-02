@@ -51,7 +51,7 @@ static LRESULT CALLBACK window_proc(HWND window,UINT message,WPARAM w,LPARAM l) 
  if(message==ui_ready_message&&ui_ready_message){
   uintptr_t input=pointer(samp+0x26EB84);
   if(input&&ui_server()&&w>0&&w<=99999999){
-   char command[32];snprintf(command,sizeof command,"/zsui %lu",(unsigned long)w);
+   char command[32];snprintf(command,sizeof command,"/zsui %lu scene",(unsigned long)w);
    send_command(input,command);
   }
   return 0;
@@ -141,7 +141,10 @@ __declspec(dllexport) int WINAPI ZS_TestCyrillicFont(void) {
 BOOL WINAPI DllMain(HINSTANCE instance,DWORD reason,LPVOID reserved) {
  (void)reserved;if(reason!=DLL_PROCESS_ATTACH)return TRUE;DisableThreadLibraryCalls(instance);
  wchar_t path[MAX_PATH];if(!GetModuleFileNameW(0,path,MAX_PATH))return TRUE;wchar_t *name=wcsrchr(path,L'\\');if(!name||_wcsicmp(name+1,L"gta_sa.exe"))return TRUE;
- if(wcslen(path)+16>=MAX_PATH)return TRUE;wcscpy(ini,path);wcsrchr(ini,L'\\')[1]=0;wcscat(ini,L"zs-hotkeys.ini");
+ if((size_t)(name-path)+sizeof(L"zs-graphics-status.txt")/sizeof(wchar_t)+1>MAX_PATH)return TRUE;
+ name[1]=0;
+ wcscpy(ini,path);wcscat(ini,L"zs-hotkeys.ini");
+ wcscpy(graphics_report_file,path);wcscat(graphics_report_file,L"zs-graphics-status.txt");
  HMODULE pinned;GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_PIN,(LPCSTR)instance,&pinned);
  HANDLE thread=CreateThread(0,0,initialise,0,0,0);if(thread)CloseHandle(thread);return TRUE;
 }

@@ -13,7 +13,7 @@ typedef struct { float x,y,z; DWORD diffuse; } ZSVisualVertex;
 static ZSVisual visual_points[ZS_VISUAL_MAX];
 static char visual_source[ZS_VISUAL_TEXT];
 static unsigned visual_wet,visual_count,graphics_world=1;
-static DWORD visual_seen;
+static DWORD visual_seen, world_drawn_at;
 
 static void clear_visual(void) {
     visual_seen=0;
@@ -50,7 +50,7 @@ static int read_world_signal(const char *text) {
         int k,x,y,z,angle,size;
         if (count==ZS_VISUAL_MAX || !visual_number(&scan,&k,',') || !visual_number(&scan,&x,',') ||
             !visual_number(&scan,&y,',') || !visual_number(&scan,&z,',') || !visual_number(&scan,&angle,',') ||
-            !visual_number(&scan,&size,';') || k<1 || k>9 || abs(x)>=30000 || abs(y)>=30000 ||
+            !visual_number(&scan,&size,';') || k<1 || k>15 || abs(x)>=30000 || abs(y)>=30000 ||
             z< -10000 || z>170000 || angle<0 || angle>=360 || size<2 || size>270) {
             clear_visual();
             return 1;
@@ -138,6 +138,66 @@ static void visual_body_dirt(IDirect3DDevice9 *device,const ZSVisual *v,ZSVec ah
     }
 }
 
+static void draw_street_effect(IDirect3DDevice9 *device,const ZSVisual *v,ZSVec ahead,ZSVec side,
+                               ZSVec camera_right,ZSVec camera_up,float clock,float strength) {
+    static const DWORD lamp[]={0x00EDB362u,0x009BB9CFu,0x00D687C0u,0x00EAB278u,0x00C4C9A1u};
+    ZSVec p=v->p;
+    float wet=visual_wet/9.0f;
+    DWORD alpha;
+    switch (v->kind) {
+    case 10:
+        alpha=(DWORD)(strength*(v->size<3.0f?87.0f:133.0f));
+        IDirect3DDevice9_SetRenderState(device,D3DRS_DESTBLEND,D3DBLEND_ONE);
+        visual_disk(device,p,ahead,side,v->size,v->size*.62f,(alpha<<24)|(v->size<3.0f?0x00DDD9C5u:lamp[graphics_region]));
+        if (v->size>=7.0f) visual_disk(device,p,ahead,side,v->size*.68f,v->size*.36f,((alpha/2u)<<24)|0x00EFCC8Cu);
+        IDirect3DDevice9_SetRenderState(device,D3DRS_DESTBLEND,D3DBLEND_INVSRCALPHA);
+        break;
+    case 11:
+        alpha=(DWORD)(strength*wet*126.0f);
+        visual_disk(device,p,ahead,side,v->size,v->size*.74f,(alpha<<24)|0x00162429u);
+        break;
+    case 15:
+        alpha=(DWORD)(strength*wet*157.0f);
+        visual_disk(device,p,ahead,side,v->size,v->size*.53f,(alpha<<24)|0x00253541u);
+        p=visual_offset(p,side,v->size*.13f);
+        p.z+=.014f;
+        visual_disk(device,p,ahead,side,v->size*.69f,v->size*.18f,((alpha/3u)<<24)|0x009EB3BCu);
+        if (visual_wet>=8) {
+            float ripple=fmodf(clock*1.25f+p.x*.01f+3.0f,1.0f);
+            if (ripple<0) ripple+=1;
+            alpha=(DWORD)((1.0f-ripple)*strength*70.0f);
+            visual_disk(device,p,ahead,side,ripple*.52f+.08f,ripple*.39f+.07f,(alpha<<24)|0x00AFC3CFu);
+        }
+        break;
+    case 12:
+    case 14: {
+        const int fog=v->kind==12, wisps=graphics_profile==2?4:2;
+        for (int i=0;i<wisps;i++) {
+            float phase=fmodf(clock*(fog?.11f:.30f)+i*.38f,1.0f);
+            ZSVec drift=visual_offset(p,ahead,(phase-.5f)*v->size*2.1f);
+            drift=visual_offset(drift,side,(i%2?1.0f:-1.0f)*v->size*.28f);
+            drift.z+=(fog?.4f:.24f)*sinf(phase*3.1416f);
+            alpha=(DWORD)(strength*(fog?92.0f:89.0f)*sinf(phase*3.1416f));
+            visual_disk(device,drift,camera_right,camera_up,v->size*.67f,
+                        v->size*(fog?.126f:.08f),(alpha<<24)|(fog?0x00AFBEC0u:0x00BA9367u));
+        }
+        break;
+    }
+    case 13:
+        for (int wheel=-1;wheel<=1;wheel+=2) {
+            for (int i=0;i<(graphics_profile==2?4:2);i++) {
+                float phase=fmodf(clock*3.1f+i*.27f+(wheel+1)*.13f,1.0f);
+                ZSVec spray=visual_offset(p,ahead,-phase*v->size);
+                spray=visual_offset(spray,side,wheel*(.72f+.53f*phase));
+                spray.z+=sinf(phase*3.1416f)*.53f;
+                alpha=(DWORD)(strength*wet*(1.0f-phase)*132.0f);
+                visual_disk(device,spray,camera_right,camera_up,.12f+phase*.39f,.10f+phase*.27f,(alpha<<24)|0x00B4CCD4u);
+            }
+        }
+        break;
+    }
+}
+
 static int visual_matrices(IDirect3DDevice9 *device,D3DMATRIX *view,D3DMATRIX *proj) {
     if (FAILED(IDirect3DDevice9_GetTransform(device,D3DTS_VIEW,view)) ||
         FAILED(IDirect3DDevice9_GetTransform(device,D3DTS_PROJECTION,proj))) return 0;
@@ -196,7 +256,9 @@ static void draw_world_graphics(IDirect3DDevice9 *device) {
         const ZSVisual *v=&visual_points[i];
         float angle=(float)v->angle*.01745329252f;
         ZSVec p=v->p,ahead={-sinf(angle),cosf(angle),0},side={ahead.y,-ahead.x,0};
-        if (v->kind==1) {
+        if (v->kind>=10) {
+            draw_street_effect(device,v,ahead,side,camera_right,camera_up,clock,strength);
+        } else if (v->kind==1) {
             DWORD alpha=(DWORD)(strength*100.0f);
             visual_disk(device,p,ahead,side,v->size,v->size>.9f?v->size*.57f:v->size*.77f,alpha<<24);
         } else if (v->kind==2 || v->kind==9) {
@@ -237,6 +299,7 @@ static void draw_world_graphics(IDirect3DDevice9 *device) {
     }
     IDirect3DStateBlock9_Apply(state);
     IDirect3DStateBlock9_Release(state);
+    world_drawn_at=now;
 }
 
 typedef IDirect3D9 * (WINAPI *ZSCreateD3D9)(UINT);
@@ -273,11 +336,17 @@ __declspec(dllexport) int WINAPI ZS_TestWorldDepth(void) {
         FAILED(IDirect3DDevice9_GetRenderTarget(device,0,&target)) ||
         FAILED(IDirect3DDevice9_CreateOffscreenPlainSurface(device,320,240,D3DFMT_X8R8G8B8,D3DPOOL_SYSTEMMEM,&readback,NULL))) goto done;
     graphics_profile=2;
-    for (int occluded=0;occluded<=1;occluded++) {
+    for (int sample=0;sample<5;sample++) {
+        int occluded=sample==1 || sample==4;
         float scene_depth=occluded?.5f:1.0f;
         if (FAILED(IDirect3DDevice9_Clear(device,0,NULL,D3DCLEAR_TARGET|D3DCLEAR_ZBUFFER,0x00C0C0C0,scene_depth,0)) ||
             FAILED(IDirect3DDevice9_BeginScene(device))) goto done;
-        read_world_signal("!ZSV!0;1,0,0,0,0,20;");
+        static const char *scenes[]={
+            "!ZSV!0;1,0,0,0,0,20;","!ZSV!0;1,0,0,0,0,20;",
+            "!ZSV!0;10,0,0,0,0,58;","!ZSV!9;11,0,0,0,0,60;15,0,0,0,0,24;",
+            "!ZSV!9;11,0,0,0,0,60;15,0,0,0,0,24;"
+        };
+        read_world_signal(scenes[sample]);
         draw_world_graphics(device);
         clear_visual();
         if (FAILED(IDirect3DDevice9_EndScene(device)) ||
@@ -285,8 +354,10 @@ __declspec(dllexport) int WINAPI ZS_TestWorldDepth(void) {
         D3DLOCKED_RECT lock;
         if (FAILED(IDirect3DSurface9_LockRect(readback,&lock,NULL,D3DLOCK_READONLY))) goto done;
         const unsigned char *pixel=(const unsigned char *)lock.pBits+120*lock.Pitch+160*4;
-        int ok=occluded?(pixel[0]==192 && pixel[1]==192 && pixel[2]==192):
-                          (pixel[0]<175 && pixel[1]<175 && pixel[2]<175);
+        int ok;
+        if (occluded) ok=pixel[0]==192 && pixel[1]==192 && pixel[2]==192;
+        else if (sample==2) ok=pixel[1]>218 && pixel[2]>223;
+        else ok=pixel[0]<175 && pixel[1]<175 && pixel[2]<175;
         IDirect3DSurface9_UnlockRect(readback);
         if (!ok) goto done;
     }
@@ -303,8 +374,8 @@ done:
 
 __declspec(dllexport) int WINAPI ZS_TestWorldGraphics(void) {
     clear_visual();
-    if (!read_world_signal("!ZSV!7;2,-21900,-23680,3100,90,120;1,4,5,12,0,6;") || visual_count!=2 ||
-        visual_wet!=7 || visual_points[0].kind!=2 || visual_points[0].angle!=90) return 0;
+    if (!read_world_signal("!ZSV!7;2,-21900,-23680,3100,90,120;1,4,5,12,0,6;15,4,5,12,0,24;") || visual_count!=3 ||
+        visual_wet!=7 || visual_points[0].kind!=2 || visual_points[0].angle!=90 || visual_points[2].kind!=15) return 0;
     if (!read_world_signal("!ZSV!9;2,70000,0,0,0,4;") || visual_count) return 0;
     if (!read_world_signal("!ZSV!0;9,0,0,89,360,4;") || visual_count) return 0;
     return !read_world_signal("other") && read_world_signal("!ZSV!0;");

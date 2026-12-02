@@ -9,6 +9,7 @@
 #include "zs_ui.h"
 #include "../graphics/zs_atmosphere.h"
 #include "../graphics/zs_world.h"
+#include "zs_graphics_status.h"
 
 typedef void (__attribute__((thiscall)) *SampDraw)(void *);
 static int text_bridge;
@@ -51,8 +52,10 @@ static int ui_server(void) {
 }
 
 static void __attribute__((thiscall)) draw_textdraw_pool(void *object) {
-    if (ui_server()) draw_atmosphere((IDirect3DDevice9 *)pointer(samp+0x26EB40));
-    else {graphics_signal_at=0;clear_visual();}
+    if (ui_server()) {
+        draw_atmosphere((IDirect3DDevice9 *)pointer(samp+0x26EB40));
+        sample_graphics_frame();
+    } else {graphics_signal_at=0;clear_visual();graphics_sample_started=0;}
     ((SampDraw)(samp+0x1E830))(object);
 }
 
@@ -190,9 +193,10 @@ static void install_text_bridge(void) {
         redirect_call(samp+0x75A81,chat_call,(uintptr_t)draw_chat);
         const unsigned char pool_call[5]={0xE8,0xE7,0x97,0xF5,0xFF};
         if (graphics_profile==1 || graphics_profile==2) {
-            redirect_call(samp+0xC5044,pool_call,(uintptr_t)draw_textdraw_pool);
-            if (graphics_world) redirect_world_draw();
+            graphics_post_hook=redirect_call(samp+0xC5044,pool_call,(uintptr_t)draw_textdraw_pool);
+            graphics_world_hook=graphics_world && redirect_world_draw();
         }
     }
+    write_graphics_report(0);
 }
 #endif

@@ -117,10 +117,14 @@ func blackoutTimecycle(original []byte, graphics GraphicsSettings) ([]byte, bool
 			continue
 		}
 		styled := strings.Fields(strings.SplitN(grade[i], "//", 2)[0])
+		weight := 0.58
+		if graphics.Preset == 0 {
+			weight = 0.47
+		}
 		for j := 0; j < 21; j++ {
 			before, _ := strconv.ParseFloat(fields[j], 64)
 			after, _ := strconv.ParseFloat(styled[j], 64)
-			light := before*0.70 + after*0.30
+			light := before*(1-weight) + after*weight
 			if j < 9 && graphics.Preset == 0 {
 				light *= float64(graphics.Brightness) / 100
 			}

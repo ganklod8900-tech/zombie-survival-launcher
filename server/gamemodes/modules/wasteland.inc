@@ -19,6 +19,8 @@ stock WasteProp(playerid,model,Float:x,Float:y,Float:offset,Float:angle,Float:dr
     return 1;
 }
 
+#include "street_scenes.inc"
+
 stock WasteSet(playerid,Float:x,Float:y,Float:angle,kind,bool:major=false) {
     new Float:z;
     if(!TerrainWalkable(x,y,z) || CampPerimeter(x,y,76.0)>=0) return 0;
@@ -117,6 +119,7 @@ stock TickWasteland(playerid,bool:force=false) {
     new cx=floatround((x+3000.0)/144.0,floatround_floor),cy=floatround((y+3000.0)/144.0,floatround_floor),cell=cx+cy*43;
     if(!force && WasteCell[playerid]==cell) return 1;
     ClearWasteland(playerid);WasteCell[playerid]=cell;
+    StreamStreetScenes(playerid,x,y,z);
     // Forest detail appears close to the route. Simple distant fir groups
     // provide a skyline around the same authored clearings.
     if(RegionAt(x,y)==REGION_RURAL && x< -1200.0) {

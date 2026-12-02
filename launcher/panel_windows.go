@@ -134,7 +134,7 @@ func openPanel() {
 	if !graphics.StockMaterials {
 		sendMessage.Call(stockMaterialsField, 0xF1, 1, 0)
 	}
-	ctl("STATIC", "При следующем запуске GTA", 0, 588, 718, 270, 22, 0)
+	ctl("STATIC", graphicsStatusLine(settings()), 0, 556, 718, 304, 24, 0)
 	modelLabel := "Вернуть вид GTA"
 	if preferences.ClassicModels {
 		modelLabel = "Включить вид зомби"

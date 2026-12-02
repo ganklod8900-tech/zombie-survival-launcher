@@ -51,9 +51,10 @@ stock HudProbeBegin(p) {
     PlayerTextDrawShow(p,HudProbeDraw[p]);
     return 1;
 }
-stock HudProbeAccept(p,nonce) {
+stock HudProbeAccept(p,nonce,bool:streetEffects=false) {
     if(!nonce || nonce!=HudProbeNonce[p] || !Healthy || !Auth[p] || !Spawned[p]) return 0;
     HudProbeClear(p);
+    StreetEffectsReady[p]=streetEffects;
     new now=gettime();
     // Finish reading any currently open list before switching its renderer.
     if(IsTerminalOpen(p) || GetPlayerDialogID(p)>=0) {
