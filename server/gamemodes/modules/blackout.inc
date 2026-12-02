@@ -47,7 +47,7 @@ new Float:BlackoutPanel[3][3];
 stock BlackoutHour() {return (gettime()/180)%24;}
 stock bool:BlackoutNight(hour) {return hour>=21 || hour<6;}
 stock BlackoutWeather(region,step) {
-    new const weather[5][4]={{0,4,8,20},{5,9,8,10},{3,4,16,2},{17,18,19,17},{6,9,8,20}};
+    new const weather[5][4]={{0,4,8,3},{6,9,8,7},{11,12,16,10},{17,18,19,17},{13,15,16,14}};
     return weather[region][step];
 }
 stock BlackoutProp(model,Float:x,Float:y,Float:dz,Float:angle,Float:base,bool:road=false) {

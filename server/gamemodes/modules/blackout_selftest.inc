@@ -23,7 +23,9 @@ stock BlackoutTestPrepare(p,v) {
         "the panel requires the actual loaded vehicle nearby");
     FieldCarsPosition(v,BlackoutPanel[1][0]+14.0,BlackoutPanel[1][1],BlackoutPanel[1][2]);
     Test(SaveVehicle(v) && BlackoutChange(p,3,1) && !BlackoutLine(1,GRID_PERIMETER),"the perimeter switch is persisted independently");
-    Test(BlackoutWeather(1,1)!=BlackoutWeather(3,1) && BlackoutNight(23) && !BlackoutNight(10),
+    new bool:outdoor=true;
+    for(new r;r<5;r++) for(new step;step<4;step++) if(BlackoutWeather(r,step)<0 || BlackoutWeather(r,step)>19) outdoor=false;
+    Test(outdoor && BlackoutWeather(1,1)!=BlackoutWeather(3,1) && BlackoutNight(23) && !BlackoutNight(10),
         "the native weather and shared day-night input differ by region");
 }
 stock BlackoutTestRestore(account,v) {
