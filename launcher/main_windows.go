@@ -73,6 +73,8 @@ type result struct {
 	GameStarting, OwnGame                bool
 	Address                              string
 	LauncherUpdate                       string
+	Transfer                             bool
+	DownloadPercent                      int
 }
 
 var messages = make(chan result, 128)
@@ -122,7 +124,12 @@ func text(h uintptr) string {
 	user32.NewProc("GetWindowTextW").Call(h, uintptr(unsafe.Pointer(&b[0])), uintptr(len(b)))
 	return syscall.UTF16ToString(b)
 }
-func status(s string) { setText.Call(statusField, up(s)) }
+func status(s string) {
+	setText.Call(statusField, up(s))
+	if settingsNotice != 0 && busy {
+		setText.Call(settingsNotice, up(s))
+	}
+}
 func errorBox(e error) {
 	user32.NewProc("MessageBoxW").Call(hwnd, up(e.Error()), up("Zombie Survival"), 0x10)
 }
@@ -191,6 +198,9 @@ func startTask(initial string, fn func() (string, string, error)) {
 	showStage(0)
 	setText.Call(playButton, up("ПОДГОТОВКА…"))
 	showControl(cancelButton, operationCancel != nil)
+	if settingsCancel != 0 {
+		showControl(settingsCancel, operationCancel != nil)
+	}
 	for _, h := range []uintptr{nameField, invitationField} {
 		user32.NewProc("EnableWindow").Call(h, 0)
 	}
@@ -356,8 +366,8 @@ func command(id int) {
 			status("Источник обновлений ещё не опубликован. Владелец должен задать updates_url и updates_key в server.json.")
 			return
 		}
-		startTask("Проверяю подписанное обновление…", func() (string, string, error) {
-			version, e := syncRelease(rootContext, updateSource, filepath.Join(cacheRoot(preferences, appDir), "releases"), func(s string) { post(result{Text: s}) })
+		startCancelableTask("Проверяю подписанное обновление…", func(ctx context.Context) (string, string, error) {
+			version, e := syncRelease(ctx, updateSource, filepath.Join(cacheRoot(preferences, appDir), "releases"), func(s string) { post(result{Text: s}) })
 			if e == nil && versionGreater(version, launcherVersion) {
 				return "Мод " + version + " проверен. Для игры с ним открой «Обновить лаунчер». Текущий мир доступен.", "", nil
 			}
@@ -488,6 +498,9 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 				if r.Stage > 0 {
 					showStage(r.Stage)
 				}
+				if r.Transfer && busy {
+					setStageProgress(float64(playStage) + 0.9*float64(r.DownloadPercent)/100)
+				}
 				if r.World != nil && r.WorldSerial == worldProbeSerial {
 					worldProbeBusy = false
 					currentWorld = *r.World
@@ -522,6 +535,9 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 					hostOperation = false
 					operationCancel = nil
 					showControl(cancelButton, false)
+					if settingsCancel != 0 {
+						showControl(settingsCancel, false)
+					}
 					for _, h := range []uintptr{nameField, invitationField} {
 						user32.NewProc("EnableWindow").Call(h, 1)
 					}
@@ -560,6 +576,10 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 		if h != hwnd {
 			break
 		}
+		if w == 3 {
+			animateStageProgress()
+			return 0
+		}
 		if w == 2 {
 			monitorGame()
 			updatePlayLabel()
@@ -592,6 +612,7 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 			friendsField = 0
 			savesList = 0
 			settingsNotice = 0
+			settingsCancel = 0
 			return 0
 		}
 		requestClose()
@@ -774,7 +795,6 @@ func showStage(stage int) {
 	if stage >= 0 && stage < len(labels) {
 		playStage = stage
 		setText.Call(worldStage, up(labels[stage]))
-		r := nativeRect{int32(px(606)), int32(px(498)), int32(px(898)), int32(px(506))}
-		user32.NewProc("InvalidateRect").Call(hwnd, uintptr(unsafe.Pointer(&r)), 0)
+		setStageProgress(float64(stage))
 	}
 }

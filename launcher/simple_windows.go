@@ -14,18 +14,19 @@ import (
 )
 
 const (
-	ownModeID     = 130
-	friendModeID  = 131
-	cancelPlayID  = 132
-	inviteID      = 133
-	makeInviteID  = 134
-	exitID        = 135
-	toolRunID     = 136
-	stopHomeID    = 137
-	savesHomeID   = 139
-	repairHomeID  = 140
-	historyHomeID = 141
-	journalHomeID = 142
+	passwordLabelID = 140
+	ownModeID       = 130
+	friendModeID    = 131
+	cancelPlayID    = 132
+	inviteID        = 133
+	makeInviteID    = 134
+	exitID          = 135
+	toolRunID       = 136
+	stopHomeID      = 137
+	savesHomeID     = 139
+	repairHomeID    = 140
+	historyHomeID   = 141
+	journalHomeID   = 142
 )
 
 var invitationField, modeTitle, modeHint, ownModeButton, friendModeButton, cancelButton, gameSummary uintptr
@@ -62,12 +63,13 @@ func buildMainScreen(s Settings) {
 	inviteLabel := control("STATIC", "Приглашение или адрес сервера", 0, 45, 403, 490, 23, 0)
 	invitationField = field("", 45, 430, 490, false)
 	sendMessage.Call(invitationField, 0xC5, 4096, 0)
-	passwordField = field("", 45, 470, 235, true)
+	passwordLabel := control("STATIC", "Пароль сервера, если нужен", 0, 45, 466, 235, 23, passwordLabelID)
+	passwordField = field("", 45, 490, 235, true)
 	sendMessage.Call(passwordField, 0xC5, 128, 0)
 	sendMessage.Call(passwordField, 0x1501, 1, up("Пароль сервера"))
-	historyField = control("COMBOBOX", "", 0x00210003, 292, 470, 243, 180, historyHomeID)
+	historyField = control("COMBOBOX", "", 0x00210003, 292, 490, 243, 180, historyHomeID)
 	refreshServerHistory()
-	friendControls = []uintptr{inviteLabel, invitationField, passwordField, historyField}
+	friendControls = []uintptr{inviteLabel, invitationField, passwordLabel, passwordField, historyField}
 	if i, e := loadInvitation(appDir); e == nil {
 		if code, e := encodeInvitation(i); e == nil {
 			setText.Call(invitationField, up(code))
@@ -227,6 +229,9 @@ func startCancelableTask(initial string, fn func(context.Context) (string, strin
 		return
 	}
 	ctx, cancel := context.WithCancel(rootContext)
+	ctx = withDownloadProgress(ctx, func(percent int) {
+		post(result{Transfer: true, DownloadPercent: percent})
+	})
 	operationCancel = cancel
 	startTask(initial, func() (string, string, error) { defer cancel(); return fn(ctx) })
 }
@@ -400,8 +405,6 @@ func handleSimpleCommand(id int) bool {
 		} else if err = shell(file); err != nil {
 			errorBox(err)
 		}
-	case repairHomeID:
-		command(clientID)
 	case toolRunID:
 		toolCommand()
 	default:

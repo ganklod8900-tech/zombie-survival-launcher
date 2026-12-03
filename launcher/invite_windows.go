@@ -21,6 +21,7 @@ func openInviteWindow() {
 	}
 	instance, _, _ := kernel32.NewProc("GetModuleHandleW").Call(0)
 	inviteWindow, _, _ = createWindow.Call(0, up("ZSCoopLauncherWindow"), up("Пригласить друга в мой мир"), 0x00CA0000, 150, 100, uintptr(px(720)), uintptr(px(540)), hwnd, 0, instance, 0)
+	darkTitleBar(inviteWindow)
 	ctl := func(class, label string, style uint32, x, y, w, h, id int) uintptr {
 		return controlAt(inviteWindow, class, label, style, x, y, w, h, id)
 	}
@@ -28,13 +29,13 @@ func openInviteWindow() {
 	ctl("STATIC", "Ник друга (латиница, цифры, _)", 0, 24, 65, 660, 24, 0)
 	inviteName = ctl("EDIT", "", 0x00810080, 24, 93, 660, 30, 0)
 	sendMessage.Call(inviteName, 0xC5, 24, 0)
-	ctl("STATIC", "Твой адрес в общем VPN или локальной сети", 0, 24, 143, 660, 24, 0)
+	ctl("STATIC", "Адрес для друга в LAN, VPN или интернете", 0, 24, 143, 660, 24, 0)
 	address := preferences.InviteHost
 	if address == "" {
 		address = suggestedLANAddress()
 	}
 	inviteAddress = ctl("EDIT", address, 0x00810080, 24, 171, 660, 30, 0)
-	ctl("STATIC", "Например 26.12.34.56 — адрес из VPN. Друг должен быть в той же сети.\r\nПри добавлении игрока мир кратко перезапустится. Прогресс сохранится.", 0, 24, 218, 660, 52, 0)
+	ctl("STATIC", "Адрес LAN или VPN доступен друзьям в той же сети. Доступ из интернета не проверен.\r\nПри добавлении нового игрока мир может кратко перезапуститься.", 0, 24, 218, 660, 52, 0)
 	makeButton := ctl("BUTTON", "Создать и скопировать приглашение", 0x10001, 24, 286, 660, 44, makeInviteID)
 	buttons = append(buttons, makeButton)
 	ctl("STATIC", "Приглашение личное: отправь его только этому другу.", 0, 24, 350, 660, 24, 0)
