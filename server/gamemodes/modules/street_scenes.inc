@@ -2,7 +2,7 @@
 enum E_STREET { Float:StreetX, Float:StreetY, Float:StreetHeading, StreetRegion };
 new const StreetScene[][E_STREET]={
     {2480.0,-1730.0,180.0,REGION_LS}, {2462.0,-1749.0,90.0,REGION_LS},
-    {2424.0,-1750.0,90.0,REGION_LS}, {2480.0,-1782.0,90.0,REGION_LS},
+    {2418.0,-1750.0,90.0,REGION_LS}, {2480.0,-1782.0,90.0,REGION_LS},
     {2231.0,-1729.0,90.0,REGION_LS}, {2039.0,-1733.0,90.0,REGION_LS},
     {-1830.0,-140.0,0.0,REGION_SF}, {-1949.0,-480.0,0.0,REGION_SF},
     {-2144.0,-610.0,90.0,REGION_SF},
