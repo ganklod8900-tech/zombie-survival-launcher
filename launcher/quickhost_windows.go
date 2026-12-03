@@ -101,16 +101,17 @@ func playSelected(own bool) {
 		status("Клиент уже запускает GTA.")
 		return
 	}
+	clearLaunchIssue()
 	s := settings()
 	var invitation Invitation
 	passwordInput := text(passwordField)
 	if own {
 		if !accountNameRE.MatchString(s.Name) {
-			errorBox(fmt.Errorf("Ник: 3–24 латинских буквы, цифры или _. Например Survivor"))
+			presentLaunchIssue(launchIssue{title: "Проверь ник", reason: "Подойдут 3–24 латинские буквы, цифры или _. Например Survivor.", code: "nickname", action: editNicknameAction})
 			return
 		}
-		if _, err := strconv.Atoi(s.Port); err != nil {
-			errorBox(fmt.Errorf("Укажи порт UDP в настройках сервера"))
+		if port, err := strconv.Atoi(s.Port); err != nil || port < 1 || port > 65535 {
+			presentLaunchIssue(launchIssue{title: "Проверь порт", reason: "Выбери порт UDP от 1 до 65535.", code: "port", action: portSettingsAction})
 			return
 		}
 		if !hostManager.Running() && checkLocalPort(s.Port) != nil {
@@ -121,20 +122,14 @@ func playSelected(own bool) {
 			}
 			port := strconv.Itoa(listener.LocalAddr().(*net.UDPAddr).Port)
 			listener.Close()
-			reply, _, _ := user32.NewProc("MessageBoxW").Call(hwnd,
-				up("Порт "+s.Port+" недоступен. Запустить на свободном порту "+port+"?"),
-				up("Порт локального мира"), 0x24)
-			if reply != 6 {
-				return
-			}
-			s.Port = port
-			setText.Call(portField, up(port))
+			presentLaunchIssue(launchIssue{title: "Порт уже занят", reason: "Порт " + s.Port + " недоступен. Можно запустить мир на порту " + port + ".", code: "port_busy", action: usePortAction, port: port})
+			return
 		}
 	} else {
 		var err error
 		invitation, err = joinTarget(text(invitationField), s.Name, passwordInput)
 		if err != nil {
-			errorBox(err)
+			presentLaunchIssue(launchIssue{title: "Проверь приглашение или адрес", reason: err.Error(), code: "friend_address", action: editAddressAction})
 			return
 		}
 		if invitation.Token != "" {
@@ -153,12 +148,14 @@ func playSelected(own bool) {
 	hostOperation = own
 	startCancelableTask("Готовлю игру…", func(ctx context.Context) (string, string, error) {
 		token, password := invitation.Token, invitation.Password
+		var serverName string
 		if !own {
-			post(result{Stage: 1, Text: "Проверяем адрес, доступность и версию сервера…"})
+			post(result{Stage: 1, StageLabel: "Проверяем адрес друга", Text: "Проверяем доступность и версию сервера…"})
 			info, err := queryServer(ctx, s.Host, s.Port)
 			if err != nil {
-				return "", "", fmt.Errorf("Сервер %s не отвечает. Проверь адрес или попроси друга запустить мир: %w", net.JoinHostPort(s.Host, s.Port), err)
+				return "", "", launchIssue{title: "Сервер друга не отвечает", reason: "Проверь " + net.JoinHostPort(s.Host, s.Port) + " и повтори вход.", code: "friend_offline", action: retryLaunchAction, cause: err}
 			}
+			serverName = info.Name
 			if err = checkFriendServer(info, password); err != nil {
 				return "", "", err
 			}
@@ -212,7 +209,7 @@ func playSelected(own bool) {
 				if !own {
 					info, err := queryServer(ctx, s.Host, s.Port)
 					if err != nil {
-						return fmt.Errorf("Сервер друга перестал отвечать: %w", err)
+						return launchIssue{title: "Сервер друга перестал отвечать", reason: "Проверь адрес мира и повтори вход.", code: "friend_offline", action: retryLaunchAction, cause: err}
 					}
 					if err = checkFriendServer(info, password); err != nil {
 						return err
@@ -244,7 +241,7 @@ func playSelected(own bool) {
 				if err := startDetached(cmd); err != nil {
 					return err
 				}
-				launched := result{GameStarting: true, OwnGame: own}
+				launched := result{GameStarting: true, OwnGame: own, Connection: gameConnection{Host: s.Host, Port: s.Port, Player: s.Name, ServerName: serverName}}
 				if !own {
 					launched.Address = net.JoinHostPort(s.Host, s.Port)
 				}
@@ -262,20 +259,20 @@ func playSelected(own bool) {
 
 func checkFriendServer(info ServerInfo, password string) error {
 	if info.State != "" && info.State != "ready" {
-		return fmt.Errorf("Сервер ответил, но мир ещё не готов. Попроси друга проверить сохранения и повтори вход")
+		return launchIssue{title: "Мир друга ещё не готов", reason: "Попроси друга проверить сохранения, затем повтори вход.", code: "world_pending", action: retryLaunchAction}
 	}
 	if !accepts037(info) {
 		reported := strings.TrimSpace(info.AllowedClients)
 		if reported == "" {
 			reported = "сервер не сообщил"
 		}
-		return fmt.Errorf("Клиент 0.3.7-R5 несовместим или не подтверждён. Версии сервера: %s. Попроси хоста обновить мод и перезапустить мир", reported)
+		return launchIssue{title: "Версии не совпали", reason: fmt.Sprintf("Клиент 0.3.7-R5 · сервер %s. Сверь версию с другом.", reported), code: "protocol", action: filesAction}
 	}
 	if info.HumanLimit > 0 && info.Humans >= info.HumanLimit {
-		return fmt.Errorf("Мир заполнен: %d из %d игроков. Повтори подключение, когда освободится место", info.Humans, info.HumanLimit)
+		return launchIssue{title: "Свободных мест нет", reason: fmt.Sprintf("%d из %d игроков. Повтори вход, когда освободится место.", info.Humans, info.HumanLimit), code: "world_full", action: retryLaunchAction}
 	}
 	if info.PasswordRequired && password == "" {
-		return fmt.Errorf("Сервер защищён паролем. Введи его под адресом или используй личное приглашение")
+		return launchIssue{title: "Сервер просит пароль", reason: "Введи пароль под адресом или вставь личное приглашение.", code: "password", action: editPasswordAction}
 	}
 	return nil
 }

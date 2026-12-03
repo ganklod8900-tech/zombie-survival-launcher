@@ -488,7 +488,7 @@ func (h *HostController) Manage(ctx context.Context, root, action, file string) 
 	defer h.operation.Unlock()
 	switch action {
 	case "backup":
-		_, e := backupSave(ctx, savePath(root), filepath.Join(root, "scriptfiles", "backups"))
+		_, e := backupSaveKind(ctx, savePath(root), filepath.Join(root, "scriptfiles", "backups"), "manual")
 		return e
 	case "restore":
 		if h.Running() {

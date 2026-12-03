@@ -18,7 +18,7 @@ import (
 	"time"
 )
 
-const launcherVersion = "0.28.0"
+const launcherVersion = "0.29.0"
 
 func cacheRoot(s Settings, base string) string {
 	if s.CacheDir != "" {
@@ -189,14 +189,17 @@ type diagnostics struct {
 	Graphics      *graphicsReport   `json:"graphics,omitempty"`
 }
 
-func exportDiagnostics(file string, s Settings, base string, source UpdateSource, hostRunning bool, code string) error {
+func buildDiagnostics(s Settings, base string, source UpdateSource, hostRunning bool, code string) ([]byte, error) {
 	root := cacheRoot(s, base)
 	_, signedErr := cachedServer(filepath.Join(root, "releases"), source)
 	diagnosticMu.Lock()
 	events := append([]diagnosticEvent(nil), diagnosticEvents...)
 	diagnosticMu.Unlock()
 	report := diagnostics{Events: events, Version: launcherVersion, OS: runtime.GOOS, Arch: runtime.GOARCH, GameOK: validateGame(s.Game) == nil, ClientOK: clientComponents(s.Game, os.Getenv("LOCALAPPDATA")) == nil, PublisherOK: signedErr == nil, ClientCacheOK: hashMatches(filepath.Join(root, "openmp", "omp-launcher.exe"), clientSHA), HostRunning: hostRunning, LastCode: code, Graphics: readGraphicsReport(s.Game)}
-	b, e := json.MarshalIndent(report, "", "  ")
+	return json.MarshalIndent(report, "", "  ")
+}
+func exportDiagnostics(file string, s Settings, base string, source UpdateSource, hostRunning bool, code string) error {
+	b, e := buildDiagnostics(s, base, source, hostRunning, code)
 	if e != nil {
 		return e
 	}

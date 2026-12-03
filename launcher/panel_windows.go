@@ -21,6 +21,10 @@ var toolField, portSettingsField, menuKeyField, interactKeyField uintptr
 var settingsTabs [6][]uintptr
 var settingsPage int
 var keepRunningField, savesList, settingsNotice, useEmbeddedField, settingsCancel uintptr
+var settingsHeading, graphicDescription, graphicsReportLabel, sceneField, saveWorldLabel, backupMeta, diagnosticPreview uintptr
+var graphAdvanced []uintptr
+var graphicsExpanded bool
+var settingsChanged bool
 var worldBackups []string
 var graphicsField, effectsField, brightnessField, stockMaterialsField uintptr
 var graphicsOptions [7]uintptr
@@ -53,6 +57,17 @@ const (
 	tabFirstID        = 150
 )
 
+const (
+	graphicsPresetFirstID = 180
+	graphicsAdvancedID    = 184
+	backupVerifyID        = 185
+	backupsComboID        = 186
+	diagnosticPreviewID   = 187
+)
+
+var settingsCategories = [...]string{"Игра", "Графика", "Мой сервер", "Сохранения", "Файлы", "Диагностика"}
+var settingsTitles = [...]string{"Игра и управление", "Графика и фон", "Мой сервер", "Миры и сохранения", "Файлы и обновления", "Диагностика"}
+
 func hideConsole(c *exec.Cmd) { c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true} }
 func openPanel()              { openPanelTab(0) }
 func openPanelTab(first int) {
@@ -62,15 +77,23 @@ func openPanelTab(first int) {
 		return
 	}
 	instance, _, _ := kernel32.NewProc("GetModuleHandleW").Call(0)
-	panel, _, _ = createWindow.Call(0, up("ZSCoopLauncherWindow"), up("Настройки · Zombie Survival"), 0x00CA0000, 120, 50, uintptr(px(900)), uintptr(px(550)), hwnd, 0, instance, 0)
+	panel, _, _ = createWindow.Call(0, up("ZSCoopLauncherWindow"), up("Настройки · Zombie Survival"), 0x00CA0000, integer(-2147483648), 0, uintptr(px(992)), uintptr(px(644)), hwnd, 0, instance, 0)
 	if panel == 0 {
 		errorBox(fmt.Errorf("Не удалось открыть настройки"))
 		return
 	}
 	darkTitleBar(panel)
 	settingsTabs = [6][]uintptr{}
+	settingsChanged = false
+	graphicsExpanded = false
+	graphAdvanced = nil
 	page := -1
 	ctl := func(class, caption string, style uint32, x, y, w, h, id int) uintptr {
+		if page >= 0 {
+			x = 203 + x*87/100
+			w = w * 87 / 100
+			y -= 6
+		}
 		control := controlAt(panel, class, caption, style, x, y, w, h, id)
 		if page >= 0 {
 			settingsTabs[page] = append(settingsTabs[page], control)
@@ -103,15 +126,23 @@ func openPanelTab(first int) {
 		}
 		return 0
 	}
-	for i, name := range []string{"Игра", "Графика", "Сервер", "Сохранения", "Файлы", "Диагностика"} {
-		btn(name, 18+i*143, 18, 135, tabFirstID+i)
+	for i, name := range settingsCategories {
+		btn(name, 22, 100+i*50, 158, tabFirstID+i)
 	}
-	btn("Сохранить настройки", 20, 450, 245, applyID)
-	settingsNotice = ctl("STATIC", "", 0, 282, 452, 417, 47, 0)
-	settingsCancel = ctl("BUTTON", "Отменить", 0x10000, 714, 450, 131, 38, cancelPlayID)
+	brand := ctl("STATIC", "Настройки", 0, 23, 31, 158, 36, 0)
+	sendMessage.Call(brand, 0x30, fontStatus, 1)
+	settingsHeading = ctl("STATIC", "", 0, 220, 28, 738, 43, 0)
+	sendMessage.Call(settingsHeading, 0x30, headerFont, 1)
+	btn("Сохранить настройки", 220, 553, 227, applyID)
+	settingsNotice = ctl("STATIC", "", 0, 468, 545, 367, 60, 0)
+	settingsCancel = ctl("BUTTON", "Отменить", 0x10000, 843, 553, 113, 38, cancelPlayID)
 	showControl(settingsCancel, false)
 	page = 0
-	lab("Классическая GTA San Andreas", 20, 85, 350)
+	gamePath := settings().Game
+	if gamePath == "" {
+		gamePath = "Папка GTA ещё не выбрана"
+	}
+	lab(gamePath, 20, 85, 824)
 	btn("Выбрать GTA…", 20, 124, 245, chooseID)
 	btn("Восстановить интерфейс", 278, 124, 260, clientID)
 	lab("Клавиша планшета", 20, 192, 220)
@@ -119,26 +150,41 @@ func openPanelTab(first int) {
 	lab("Действие рядом", 278, 192, 220)
 	interactKeyField = combo(278, 220, 220, []string{"Alt", "E", "U"}, keyIndex(preferences.Keys.Interact, interactKeyChoices[:]))
 	lab("Современный HUD включается после установки клиентского модуля.", 20, 283, 830)
-	btn("Включить ссылки приглашений", 20, 341, 300, registerInvitesID)
+	btn("Включить ссылки приглашений", 20, 341, 320, registerInvitesID)
+	btn("Установить свою GTA из ZIP…", 20, 394, 320, zipID)
+	btn("Открыть свой установщик…", 350, 394, 320, installerID)
 	page = 1
 	graphics := preferences.Graphics.normalized()
-	lab("Профиль графики", 20, 85, 230)
-	graphicsField = combo(20, 113, 230, []string{"Лёгкий", "Средний", "Высокий", "Исходная графика GTA"}, graphics.Preset)
-	lab("Сила эффектов (0–100)", 279, 85, 250)
-	effectsField = edit(strconv.Itoa(graphics.Effects), 279, 113, 195)
-	lab("Яркость (90–115)", 540, 85, 230)
-	brightnessField = edit(strconv.Itoa(graphics.Brightness), 540, 113, 195)
-	lab("На лёгком профиле проще дальние модели. На среднем и высоком больше деталей и эффектов.", 20, 157, 835)
-	stockMaterialsField = check("Материалы мира «Пустошь»", 20, 200, 420, !graphics.StockMaterials)
-	for i, label := range []string{"Цветокоррекция", "Свечение", "Сглаживание", "Мягкие тени", "Дальние ориентиры", "Хвойные группы", "Небо и облака"} {
-		graphicsOptions[i] = check(label, 20+(i%3)*280, 234+(i/3)*33, 270, graphics.Disabled&(1<<i) == 0)
+	for i, label := range []string{"Лёгкий", "Средний", "Высокий", "Исходный"} {
+		btn(label, 20+209*i, 85, 198, graphicsPresetFirstID+i)
 	}
-	lab(graphicsStatusLine(settings())+"  ·  Ctrl+F9 — замер, Ctrl+F10 — сравнение", 20, 340, 845)
+	graphicsField = combo(20, 110, 150, []string{"Лёгкий", "Средний", "Высокий", "Исходный"}, graphics.Preset)
+	graphicDescription = ctl("STATIC", "", 0, 20, 140, 821, 48, 0)
+	btn("Отдельные эффекты…", 20, 182, 241, graphicsAdvancedID)
+	lab("Фон лаунчера", 280, 182, 240)
+	selectedScene := 0
+	for i, scene := range []string{"", "docks", "grove", "forest", "desert"} {
+		if scene == preferences.LauncherScene {
+			selectedScene = i
+		}
+	}
+	sceneField = combo(490, 181, 353, []string{"По месту сохранения", "Доки", "Гроув", "Лесной лагерь", "Пустынная вышка"}, selectedScene)
+	beforeAdvanced := len(settingsTabs[1])
+	lab("Сила эффектов (0–100)", 20, 239, 250)
+	effectsField = edit(strconv.Itoa(graphics.Effects), 20, 265, 192)
+	lab("Яркость (90–115)", 286, 239, 240)
+	brightnessField = edit(strconv.Itoa(graphics.Brightness), 286, 265, 192)
+	stockMaterialsField = check("Материалы мира «Пустошь»", 20, 310, 418, !graphics.StockMaterials)
+	for i, label := range []string{"Цветокоррекция", "Свечение", "Сглаживание", "Мягкие тени", "Дальние ориентиры", "Хвойные группы", "Небо и облака"} {
+		graphicsOptions[i] = check(label, 20+(i%3)*280, 346+(i/3)*32, 270, graphics.Disabled&(1<<i) == 0)
+	}
+	graphAdvanced = append(graphAdvanced, settingsTabs[1][beforeAdvanced:]...)
+	graphicsReportLabel = ctl("STATIC", "", 0, 20, 450, 822, 46, 0)
 	modelLabel := "Вернуть исходные модели GTA"
 	if preferences.ClassicModels {
 		modelLabel = "Включить модели заражённых"
 	}
-	btn(modelLabel, 20, 376, 335, modelToggleID)
+	btn(modelLabel, 20, 496, 398, modelToggleID)
 	page = 2
 	lab("Сервер Zombie Survival · до 10 игроков", 20, 85, 700)
 	friendsField = check("Разрешить подключения друзей из LAN / VPN", 20, 114, 630, preferences.HostFriends)
@@ -152,66 +198,118 @@ func openPanelTab(first int) {
 	btn("Сбросить токен", 554, 281, 250, resetTokenID)
 	credentialsField = ctl("EDIT", "", 0x00A00844, 20, 335, 825, 72, 0)
 	page = 3
-	lab("Резервные копии текущего мира", 20, 85, 825)
-	savesList = combo(20, 115, 825, nil, 0)
-	btn("Создать копию", 20, 167, 245, backupID)
-	btn("Экспортировать копию…", 280, 167, 270, exportSaveID)
-	btn("Восстановить выбранную", 563, 167, 282, restoreSelectedID)
-	btn("Импортировать сохранение…", 20, 220, 365, restoreID)
-	lab("Перед восстановлением лаунчер остановит мир, а прежнюю базу оставит в резервной копии.", 20, 291, 825)
+	saveWorldLabel = ctl("STATIC", "", 0, 20, 83, 825, 53, 0)
+	lab("Резервная копия", 20, 150, 820)
+	savesList = ctl("COMBOBOX", "", 0x00210003, 20, 176, 825, 178, backupsComboID)
+	backupMeta = ctl("STATIC", "", 0, 20, 217, 823, 43, 0)
+	btn("Создать копию", 20, 276, 245, backupID)
+	btn("Экспортировать копию…", 280, 276, 270, exportSaveID)
+	btn("Восстановить выбранную", 563, 276, 282, restoreSelectedID)
+	btn("Импортировать копию…", 20, 331, 336, restoreID)
+	btn("Проверить выбранную", 380, 331, 285, backupVerifyID)
+	lab("Перед восстановлением текущий мир сохранится отдельной копией.", 20, 395, 825)
 	page = 4
-	lab("Папка своего мира", 20, 81, 820)
-	serverField = edit(preferences.HostDir, 20, 107, 680)
-	btn("Выбрать…", 714, 103, 131, hostBrowseID)
-	lab("Папка загрузки компонентов", 20, 155, 820)
-	cacheField = edit(cacheRoot(preferences, appDir), 20, 181, 680)
-	btn("Выбрать…", 714, 177, 131, cacheBrowseID)
-	lab("Папка для установки GTA из ZIP", 20, 229, 820)
-	installField = edit(preferences.InstallDir, 20, 255, 680)
-	btn("Выбрать…", 714, 251, 131, installBrowseID)
-	lab("Лимит загрузки, МБ/с (0 — без лимита)", 20, 312, 365)
-	speedField = edit(strconv.Itoa(preferences.LimitMiB), 390, 306, 70)
-	useEmbeddedField = check("Использовать встроенный пакет мода", 495, 307, 350, preferences.UseEmbeddedMod)
-	btn("Обновить мод", 20, 361, 213, updateID)
-	btn("Проверить файлы", 248, 361, 225, checkID)
-	btn("Обновить лаунчер", 495, 361, 205, updateProgramID)
-	btn("Очистить кэш", 714, 361, 131, cleanID)
-	btn("Экспортировать сервер…", 580, 404, 265, serverID)
+	lab("Лаунчер v"+launcherVersion+" · Клиент open.mp 0.3.7-R5", 20, 76, 820)
+	lab("Папка своего мира", 20, 114, 820)
+	serverField = edit(preferences.HostDir, 20, 141, 680)
+	btn("Выбрать…", 714, 137, 131, hostBrowseID)
+	lab("Папка загрузки компонентов", 20, 189, 820)
+	cacheField = edit(cacheRoot(preferences, appDir), 20, 215, 680)
+	btn("Выбрать…", 714, 211, 131, cacheBrowseID)
+	lab("Папка для установки GTA из ZIP", 20, 263, 820)
+	installField = edit(preferences.InstallDir, 20, 289, 680)
+	btn("Выбрать…", 714, 285, 131, installBrowseID)
+	lab("Лимит загрузки, МБ/с (0 — без лимита)", 20, 346, 365)
+	speedField = edit(strconv.Itoa(preferences.LimitMiB), 390, 340, 70)
+	useEmbeddedField = check("Использовать встроенный пакет мода", 495, 341, 350, preferences.UseEmbeddedMod)
+	btn("Обновить мод", 20, 395, 213, updateID)
+	btn("Проверить файлы", 248, 395, 225, checkID)
+	btn("Обновить лаунчер", 495, 395, 205, updateProgramID)
+	btn("Очистить кэш", 714, 395, 131, cleanID)
+	btn("Экспортировать сервер…", 580, 438, 265, serverID)
 	page = 5
 	lab("Лаунчер v"+launcherVersion+" для Windows", 20, 90, 805)
 	autoField = check("Проверять состояние сервера автоматически", 20, 130, 660, preferences.AutoStatus)
-	btn("Экспортировать диагностику…", 20, 186, 330, diagID)
+	btn("Показать отчёт", 20, 186, 330, diagnosticPreviewID)
 	btn("Открыть журнал сервера", 367, 186, 270, journalHomeID)
 	btn("Открыть папку лаунчера", 20, 240, 330, folderID)
 	btn("Новости проекта", 367, 240, 270, newsID)
-	lab("Диагностика содержит версии, проверки файлов и коды операций. Пароли и личные токены исключены.", 20, 308, 820)
+	diagnosticPreview = ctl("EDIT", "Отчёт содержит версии, состояние компонентов и коды операций.", 0x00A00844, 20, 308, 825, 136, 0)
+	btn("Сохранить отчёт в ZIP…", 20, 465, 365, diagID)
 	refreshHostLabel()
 	showSettingsPage(first)
+	settingsChanged = false
 	user32.NewProc("ShowWindow").Call(panel, 1)
+}
+
+func selectedBackup() string {
+	index, _, _ := sendMessage.Call(savesList, 0x147, 0, 0)
+	if index >= uintptr(len(worldBackups)) {
+		return ""
+	}
+	return worldBackups[index]
 }
 
 func refreshBackups() {
 	if savesList == 0 {
 		return
 	}
+	selected := selectedBackup()
 	worldBackups, _ = filepath.Glob(filepath.Join(preferences.HostDir, "scriptfiles", "backups", "survival-*.sqlite"))
 	sort.Sort(sort.Reverse(sort.StringSlice(worldBackups)))
 	sendMessage.Call(savesList, 0x14B, 0, 0)
-	for _, file := range worldBackups {
+	index := 0
+	for i, file := range worldBackups {
 		label := filepath.Base(file)
 		if info, err := os.Stat(file); err == nil {
-			label = info.ModTime().Local().Format("02.01.2006  15:04:05") + " · " + label
+			label = info.ModTime().Local().Format("02.01.2006 15:04:05")
+		}
+		if file == selected {
+			index = i
 		}
 		sendMessage.Call(savesList, 0x143, 0, up(label))
 	}
-	sendMessage.Call(savesList, 0x14E, 0, 0)
 	if len(worldBackups) == 0 {
-		sendMessage.Call(savesList, 0x143, 0, up("Копий пока нет"))
-		sendMessage.Call(savesList, 0x14E, 0, 0)
+		sendMessage.Call(savesList, 0x143, 0, up("Резервных копий пока нет"))
 	}
+	sendMessage.Call(savesList, 0x14E, uintptr(index), 0)
+	title := currentWorld.location
+	if title == "" {
+		title = "Локальный мир"
+	}
+	if currentWorld.saved != "" {
+		title += " · " + currentWorld.saved
+	}
+	setText.Call(saveWorldLabel, up(title))
+	describeBackupSelection()
 }
+
+func describeBackupSelection() {
+	sel := selectedBackup()
+	if sel == "" {
+		setText.Call(backupMeta, up("Создай первую копию перед сменой настроек мира."))
+		return
+	}
+	info, err := os.Stat(sel)
+	if err != nil {
+		setText.Call(backupMeta, up("Файл копии отсутствует."))
+		return
+	}
+	kind := "Резервная копия"
+	if label, err := os.ReadFile(sel + ".source"); err == nil {
+		switch string(label) {
+		case "manual":
+			kind = "Ручная копия"
+		case "auto":
+			kind = "Автоматическая копия"
+		}
+	}
+	setText.Call(backupMeta, up(fmt.Sprintf("%s · %.1f МБ · SQLite", kind, float64(info.Size())/(1<<20))))
+}
+
 func showSettingsPage(page int) {
 	settingsPage = page
+	setText.Call(settingsHeading, up(settingsTitles[page]))
 	for i, controls := range settingsTabs {
 		for _, control := range controls {
 			showControl(control, i == page)
@@ -219,10 +317,36 @@ func showSettingsPage(page int) {
 		tab, _, _ := user32.NewProc("GetDlgItem").Call(panel, uintptr(tabFirstID+i))
 		user32.NewProc("InvalidateRect").Call(tab, 0, 1)
 	}
+	showControl(graphicsField, false)
+	if page == 1 {
+		for _, control := range graphAdvanced {
+			showControl(control, graphicsExpanded)
+		}
+		refreshGraphicsDescription()
+	}
 	if page == 3 {
 		refreshBackups()
 	}
 }
+
+func refreshGraphicsDescription() {
+	selected, _, _ := sendMessage.Call(graphicsField, 0x147, 0, 0)
+	descriptions := []string{"Упрощённые дальние модели и меньше атмосферных эффектов.", "Больше деталей районов, мягкий свет и погодные эффекты.", "Максимум деталей, плотнее атмосфера и больше источников света.", "Исходная графика GTA. Параметры применятся при следующем запуске."}
+	if selected < uintptr(len(descriptions)) {
+		setText.Call(graphicDescription, up(descriptions[selected]))
+	}
+	s := settings()
+	if selected != uintptr(s.Graphics.normalized().Preset) {
+		setText.Call(graphicsReportLabel, up("Новый профиль применится после сохранения и следующего запуска GTA."))
+	} else {
+		setText.Call(graphicsReportLabel, up(graphicsStatusLine(s)+" · Ctrl+F9 — замер, Ctrl+F10 — сравнение"))
+	}
+	for i := range descriptions {
+		h, _, _ := user32.NewProc("GetDlgItem").Call(panel, uintptr(graphicsPresetFirstID+i))
+		user32.NewProc("InvalidateRect").Call(h, 0, 1)
+	}
+}
+
 func refreshHostLabel() {
 	s := "Сервер лаунчера остановлен. Копии сохраняются в scriptfiles/backups."
 	hostManager.mu.Lock()
@@ -260,6 +384,9 @@ func panelSettings() error {
 	s.KeepWorldOpen = keep != 1
 	embedded, _, _ := sendMessage.Call(useEmbeddedField, 0xF0, 0, 0)
 	s.UseEmbeddedMod = embedded == 1
+	if i, _, _ := sendMessage.Call(sceneField, 0x147, 0, 0); i < 5 {
+		s.LauncherScene = []string{"", "docks", "grove", "forest", "desert"}[i]
+	}
 	n, e := strconv.Atoi(strings.TrimSpace(text(speedField)))
 	if e != nil || n < 0 || n > 128 {
 		return fmt.Errorf("Лимит загрузки: целое число от 0 до 128 МБ/с")
@@ -297,6 +424,8 @@ func panelSettings() error {
 		return e
 	}
 	preferences = s
+	settingsChanged = false
+	repaintWorldScene()
 	hostManager.SetRoot(s.HostDir)
 	worldProbeSerial++
 	worldProbeBusy = false
@@ -311,7 +440,34 @@ func panelCommand(id int) bool {
 		showSettingsPage(id - tabFirstID)
 		return true
 	}
+	if id >= graphicsPresetFirstID && id < graphicsAdvancedID {
+		sendMessage.Call(graphicsField, 0x14E, uintptr(id-graphicsPresetFirstID), 0)
+		settingsChanged = true
+		refreshGraphicsDescription()
+		return true
+	}
 	switch id {
+	case graphicsAdvancedID:
+		graphicsExpanded = !graphicsExpanded
+		showSettingsPage(1)
+	case backupVerifyID:
+		file := selectedBackup()
+		if file != "" {
+			startTask("Проверяем целостность копии…", func() (string, string, error) {
+				ctx, cancel := context.WithTimeout(rootContext, 25*time.Second)
+				defer cancel()
+				return "Копия прошла проверку SQLite.", "", checkSave(ctx, file)
+			})
+		}
+	case diagnosticPreviewID:
+		s, base, source, running, code := settings(), appDir, updateSource, hostManager.Running(), lastCode
+		startTask("Собираем отчёт…", func() (string, string, error) {
+			data, err := buildDiagnostics(s, base, source, running, code)
+			if err == nil {
+				post(result{DiagnosticPreview: string(data)})
+			}
+			return "Отчёт готов к просмотру.", "", err
+		})
 	case updateProgramID:
 		checkLauncherUpdate()
 	case registerInvitesID:

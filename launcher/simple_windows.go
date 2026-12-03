@@ -8,100 +8,154 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 	"unsafe"
 )
 
 const (
-	passwordLabelID = 140
-	ownModeID       = 130
-	friendModeID    = 131
-	cancelPlayID    = 132
-	inviteID        = 133
-	makeInviteID    = 134
-	exitID          = 135
-	toolRunID       = 136
-	stopHomeID      = 137
-	savesHomeID     = 139
-	repairHomeID    = 140
-	historyHomeID   = 141
-	journalHomeID   = 142
+	ownModeID        = 130
+	friendModeID     = 131
+	cancelPlayID     = 132
+	inviteID         = 133
+	makeInviteID     = 134
+	exitID           = 135
+	stopHomeID       = 137
+	savesHomeID      = 139
+	historyHomeID    = 141
+	journalHomeID    = 142
+	pasteInviteID    = 160
+	showPasswordID   = 161
+	importFromHomeID = 162
+	issueActionID    = 163
+	issueDetailsID   = 164
+	copyIssueID      = 165
 )
 
 var invitationField, modeTitle, modeHint, ownModeButton, friendModeButton, cancelButton, gameSummary uintptr
-var worldDetail, worldStage, stopHomeButton, inviteHomeButton, historyField, journalButton, titleLabel, subtitleLabel uintptr
-var observedGame, startingGame, ownGame bool
+var worldDetail, worldStage, stopHomeButton, inviteHomeButton, historyField, titleLabel, subtitleLabel uintptr
+var nameLabel, nameHint, passwordLabel, showPasswordButton, importHomeButton, saveHomeButton, journalButton uintptr
+var issueActionButton, issueDetailsButton, copyIssueButton uintptr
+var activeIssue launchIssue
+var showIssueDetails, manualPassword bool
+var observedGame, startingGame, ownGame, joinedGame bool
 var startDeadline time.Time
 var pendingAddress string
+var rosterProbeAt time.Time
+var homeLayoutFriend bool
+var activeConnection gameConnection
 var worldProbeSerial uint64
 var worldProbeBusy bool
 var currentWorld homeWorld
+var shownServer *ServerInfo
 var friendControls []uintptr
 var operationCancel context.CancelFunc
 var closePending, closingServer bool
 
 func buildMainScreen(s Settings) {
-	titleLabel = control("STATIC", "ZOMBIE SURVIVAL", 0, 38, 42, 494, 58, 0)
-	sendMessage.Call(titleLabel, 0x30, heroFont, 1)
-	subtitleLabel = control("STATIC", "Сан-Андреас после эвакуации", 0, 42, 103, 474, 30, 0)
-	sendMessage.Call(subtitleLabel, 0x30, bodyFont, 1)
+	titleLabel = control("STATIC", "ZOMBIE SURVIVAL", 0, 88, 24, 340, 37, 0)
+	sendMessage.Call(titleLabel, 0x30, brandFont, 1)
+	subtitleLabel = control("STATIC", "Сан-Андреас после эвакуации", 0, 90, 64, 335, 25, 0)
+	sendMessage.Call(subtitleLabel, 0x30, smallFont, 1)
 	gameField = field(s.Game, 0, 0, 1, false)
 	hostField = field(s.Host, 0, 0, 1, false)
 	portField = field(s.Port, 0, 0, 1, false)
 	for _, h := range []uintptr{gameField, hostField, portField} {
 		showControl(h, false)
 	}
-	ownModeButton = button("Мой мир", 40, 172, 244, 43, ownModeID)
-	friendModeButton = button("У друга", 296, 172, 244, 43, friendModeID)
-	modeTitle = control("STATIC", "", 0, 45, 245, 490, 35, 0)
-	sendMessage.Call(modeTitle, 0x30, headerFont, 1)
-	worldDetail = control("STATIC", "", 0, 45, 286, 490, 49, 0)
-	control("STATIC", "Ник игрока", 0, 45, 338, 485, 23, 0)
-	nameField = field(s.Name, 45, 363, 490, false)
-	sendMessage.Call(nameField, 0xC5, 24, 0)
-	inviteLabel := control("STATIC", "Приглашение или адрес сервера", 0, 45, 403, 490, 23, 0)
-	invitationField = field("", 45, 430, 490, false)
+	ownModeButton = button("Мой мир", 508, 35, 132, 40, ownModeID)
+	friendModeButton = button("У друга", 648, 35, 128, 40, friendModeID)
+	button("Настройки", 801, 35, 151, 40, panelID)
+	modeTitle = control("STATIC", "", 0x8000, 53, 128, 542, 46, 0)
+	sendMessage.Call(modeTitle, 0x30, heroFont, 1)
+	worldDetail = control("STATIC", "", 0, 55, 181, 540, 51, 0)
+	inviteLabel := control("STATIC", "Приглашение или адрес", 0, 55, 234, 360, 24, 0)
+	invitationField = homeField("", 55, 260, 405, false, 170)
 	sendMessage.Call(invitationField, 0xC5, 4096, 0)
-	passwordLabel := control("STATIC", "Пароль сервера, если нужен", 0, 45, 466, 235, 23, passwordLabelID)
-	passwordField = field("", 45, 490, 235, true)
+	sendMessage.Call(invitationField, 0x1501, 1, up("Например, 192.168.1.20:7777"))
+	paste := button("Вставить", 474, 260, 121, 36, pasteInviteID)
+	friendControls = []uintptr{inviteLabel, invitationField, paste}
+	nameLabel = control("STATIC", "Ник игрока", 0, 55, 239, 250, 25, 0)
+	nameField = homeField(s.Name, 55, 266, 252, false, 171)
+	sendMessage.Call(nameField, 0xC5, 24, 0)
+	nameHint = control("STATIC", "3–24 латинские буквы, цифры или _", 0, 55, 312, 490, 24, 0)
+	sendMessage.Call(nameHint, 0x30, smallFont, 1)
+	passwordLabel = control("STATIC", "Пароль сервера", 0, 323, 305, 272, 24, 140)
+	passwordField = homeField("", 323, 333, 272, true, 172)
 	sendMessage.Call(passwordField, 0xC5, 128, 0)
-	sendMessage.Call(passwordField, 0x1501, 1, up("Пароль сервера"))
-	historyField = control("COMBOBOX", "", 0x00210003, 292, 490, 243, 180, historyHomeID)
+	showPasswordButton = button("Ввести пароль…", 323, 333, 272, 36, showPasswordID)
+	historyField = control("COMBOBOX", "", 0x00210003, 55, 384, 540, 185, historyHomeID)
 	refreshServerHistory()
-	friendControls = []uintptr{inviteLabel, invitationField, passwordLabel, passwordField, historyField}
+	playButton = control("BUTTON", "", 0x10001, 55, 430, 540, 53, playID)
+	buttons = append(buttons, playButton)
+	importHomeButton = button("Установить из своего ZIP…", 55, 495, 255, 35, importFromHomeID)
+	inviteHomeButton = button("Пригласить друга", 55, 495, 255, 35, inviteID)
+	stopHomeButton = button("Остановить мир", 323, 495, 272, 35, stopHomeID)
+	saveHomeButton = button("Миры и сохранения", 323, 495, 272, 35, savesHomeID)
+	worldStage = control("STATIC", "", 0, 55, 497, 404, 25, 0)
+	cancelButton = control("BUTTON", "Отменить", 0x10000, 474, 492, 121, 32, cancelPlayID)
+	statusField = control("EDIT", "", 0x00800844, 55, 556, 540, 64, 173)
+	sendMessage.Call(statusField, 0x30, smallFont, 1)
+	issueActionButton = button("Повторить", 55, 624, 153, 28, issueActionID)
+	issueDetailsButton = button("Подробнее", 219, 624, 147, 28, issueDetailsID)
+	copyIssueButton = button("Скопировать", 377, 624, 146, 28, copyIssueID)
+	serverStatusField = control("STATIC", "", 0, 666, 471, 258, 43, 0)
+	sendMessage.Call(serverStatusField, 0x30, fontStatus, 1)
+	modeHint = control("STATIC", "", 0, 666, 521, 258, 42, 0)
+	sendMessage.Call(modeHint, 0x30, smallFont, 1)
+	gameSummary = control("STATIC", "", 0x8000, 666, 575, 258, 27, 0)
+	sendMessage.Call(gameSummary, 0x30, smallFont, 1)
+	journalButton = button("Журнал", 666, 615, 121, 31, journalHomeID)
+	button("Помощь", 804, 615, 121, 31, helpID)
+
 	if i, e := loadInvitation(appDir); e == nil {
 		if code, e := encodeInvitation(i); e == nil {
 			setText.Call(invitationField, up(code))
+			maskInviteField()
 		}
 	}
-	playButton = control("BUTTON", "Играть", 0x10001, 45, 535, 490, 61, playID)
-	buttons = append(buttons, playButton)
-	inviteHomeButton = button("Пригласить друга", 45, 610, 237, 38, inviteID)
-	stopHomeButton = button("Остановить мир", 295, 610, 240, 38, stopHomeID)
-	serverStatusField = control("STATIC", "", 0, 606, 215, 292, 50, 0)
-	sendMessage.Call(serverStatusField, 0x30, fontStatus, 1)
-	gameSummary = control("STATIC", "", 0x8000, 606, 301, 292, 28, 0)
-	button("Выбрать GTA", 606, 338, 292, 37, chooseID)
-	modeHint = control("STATIC", "", 0, 606, 391, 292, 63, 0)
-	worldStage = control("STATIC", "", 0, 606, 469, 292, 29, 0)
-	statusField = control("EDIT", "Для первого входа в сервер понадобится личный токен. Лаунчер скопирует его при запуске.", 0x00800844, 606, 509, 292, 88, 0)
-	cancelButton = control("BUTTON", "Отменить", 0x10000, 606, 610, 140, 38, cancelPlayID)
-	journalButton = button("Журнал сервера", 755, 610, 143, 38, journalHomeID)
 	showControl(cancelButton, false)
-	button("Миры и сохранения", 40, 683, 245, 42, savesHomeID)
-	button("Настройки", 296, 683, 211, 42, panelID)
-	button("Помощь", 519, 683, 162, 42, helpID)
-	button("Выход", 693, 683, 205, 42, exitID)
+	for _, h := range []uintptr{issueActionButton, issueDetailsButton, copyIssueButton} {
+		showControl(h, false)
+	}
+	status("")
 	setPlayMode(s.PlayMode == "friend")
 	showStage(0)
+	user32.NewProc("SetFocus").Call(playButton)
+}
+
+func homeField(value string, x, y, w int, password bool, id int) uintptr {
+	style := uint32(0x00810080)
+	if password {
+		style |= 0x20
+	}
+	return control("EDIT", value, style, x, y, w, 36, id)
+}
+
+func maskInviteField() {
+	mask := uintptr(0)
+	if strings.HasPrefix(strings.TrimSpace(text(invitationField)), "ZS1:") {
+		mask = '•'
+	}
+	if current, _, _ := sendMessage.Call(invitationField, 0xD2, 0, 0); current != mask {
+		sendMessage.Call(invitationField, 0xCC, mask, 0)
+		user32.NewProc("InvalidateRect").Call(invitationField, 0, 1)
+	}
 }
 
 func refreshServerHistory() {
 	sendMessage.Call(historyField, 0x14B, 0, 0)
 	sendMessage.Call(historyField, 0x143, 0, up("Недавние серверы"))
 	for _, address := range preferences.RecentServers {
-		sendMessage.Call(historyField, 0x143, 0, up(address))
+		label := address
+		if meta := preferences.ServerHistory[strings.ToLower(address)]; !meta.LastLaunch.IsZero() {
+			if meta.Name != "" && !strings.EqualFold(meta.Name, address) {
+				label = meta.Name + " · " + address
+			}
+			label += " · " + meta.LastLaunch.Local().Format("02.01 15:04")
+		}
+		sendMessage.Call(historyField, 0x143, 0, up(label))
 	}
 	sendMessage.Call(historyField, 0x14E, 0, 0)
 }
@@ -111,77 +165,162 @@ func setPlayMode(friend bool) {
 	if friend {
 		preferences.PlayMode = "friend"
 	}
-	ownChecked, friendChecked := uintptr(1), uintptr(0)
-	if friend {
-		ownChecked, friendChecked = 0, 1
-	}
-	sendMessage.Call(ownModeButton, 0xF1, ownChecked, 0)
-	sendMessage.Call(friendModeButton, 0xF1, friendChecked, 0)
-	for _, h := range friendControls {
-		showControl(h, friend)
-	}
+	manualPassword = false
+	shownServer = nil
+	clearLaunchIssue()
 	worldProbeSerial++
 	worldProbeBusy = false
 	currentWorld = homeWorld{}
+	probeStatus()
 	refreshWorldCard()
 	updatePlayLabel()
-	probeStatus()
-	user32.NewProc("InvalidateRect").Call(hwnd, 0, 1)
-	for _, h := range []uintptr{ownModeButton, friendModeButton} {
+	for _, h := range []uintptr{hwnd, ownModeButton, friendModeButton} {
 		user32.NewProc("InvalidateRect").Call(h, 0, 1)
 	}
 	persist()
 }
 func showControl(h uintptr, visible bool) {
+	if h == 0 {
+		return
+	}
 	n := uintptr(0)
 	if visible {
 		n = 1
 	}
 	user32.NewProc("ShowWindow").Call(h, n)
 }
+
+func moveControl(h uintptr, x, y, w, height int) {
+	user32.NewProc("MoveWindow").Call(h, uintptr(px(x)), uintptr(px(y)), uintptr(px(w)), uintptr(px(height)), 1)
+}
+
 func refreshHome() {
 	label := "Требуется классическая GTA SA"
-	if s := settings(); s.Game != "" {
-		label = filepath.Base(s.Game)
+	if gameReady {
+		label = "GTA · " + filepath.Base(preferences.Game)
 	}
 	setText.Call(gameSummary, up(label))
 }
 func refreshWorldCard() {
+	if worldDetail == 0 {
+		return
+	}
 	friend := preferences.PlayMode == "friend"
-	title, detail := "Мой мир", "Начни новое выживание на своём компьютере."
-	hint := "Для друзей есть отдельное приглашение. Поддерживается до 10 игроков."
+	title, detail := "Новое выживание", "Первый вход в локальный мир."
+	presence, meta := "Мир остановлен", "Кооператив до 10 игроков"
+	running := hostManager.Running()
+	inv, private := parseInvitation(text(invitationField))
+	personal := private == nil
+	nickY, nickLabelY, hintY := 266, 239, 312
 	if friend {
-		title = "Мир друга"
-		detail = invitationSummary(text(invitationField))
-		hint = "Для личного приглашения пароль и ник подставляются автоматически."
-	} else if currentWorld.exists || hostManager.Running() {
-		detail = currentWorld.chapter
-		if currentWorld.location != "" {
-			if detail != "" {
-				detail += " · "
+		title, detail = "Подключение к другу", "Вставь личное приглашение или адрес сервера."
+		presence, meta = "Нужен адрес сервера", ""
+		if personal {
+			detail = "Приглашение для " + inv.Name + " · " + net.JoinHostPort(inv.Host, inv.Port)
+		} else if inv, err := joinTarget(text(invitationField), settings().Name, ""); err == nil {
+			detail = net.JoinHostPort(inv.Host, inv.Port)
+		}
+		if strings.TrimSpace(text(invitationField)) != "" {
+			presence = "Проверяем сервер…"
+		}
+		if shownServer != nil {
+			presence, meta = describeServer(*shownServer)
+			if shownServer.Name != "" {
+				title = shownServer.Name
 			}
-			detail += currentWorld.location
+			if joinedGame && !ownGame {
+				presence = "Подключено"
+			}
 		}
-		if detail == "" {
-			detail = "Продолжи выживание с сохранения."
+		nickY, nickLabelY, hintY = 333, 305, 371
+	} else {
+		if currentWorld.exists {
+			title = "Продолжить выживание"
+			if currentWorld.location != "" {
+				title = currentWorld.location
+			}
+			detail = currentWorld.chapter
+			if currentWorld.saved != "" {
+				if detail != "" {
+					detail += "\r\n"
+				}
+				detail += "Последняя копия · " + currentWorld.saved
+			}
+			if detail == "" {
+				detail = "Мир сохранён на этом компьютере."
+			}
 		}
-		if currentWorld.saved != "" {
-			hint = "База мира обновлена " + currentWorld.saved
+		if running {
+			presence = "Локальный сервер запущен"
+		}
+		if shownServer != nil {
+			presence, meta = describeServer(*shownServer)
+		}
+		if joinedGame && ownGame {
+			presence = "Подключено"
 		}
 	}
+	if observedGame && joinedGame == false {
+		presence = "GTA открыта"
+	}
+	if homeLayoutFriend != friend {
+		homeLayoutFriend = friend
+		moveControl(nameLabel, 55, nickLabelY, 252, 25)
+		moveControl(nameField, 55, nickY, 252, 36)
+		moveControl(nameHint, 55, hintY, 540, 24)
+	}
+	for _, h := range friendControls {
+		showControl(h, friend)
+	}
+	showControl(nameLabel, !friend || !personal)
+	showControl(nameField, !friend || !personal)
+	showControl(nameHint, !friend)
+	showControl(historyField, friend && len(preferences.RecentServers) > 0)
+	needPassword := friend && !personal && (manualPassword || shownServer != nil && shownServer.PasswordRequired)
+	showControl(passwordLabel, needPassword)
+	showControl(passwordField, needPassword)
+	showControl(showPasswordButton, friend && !personal && !needPassword && (shownServer == nil || shownServer.Name == ""))
+	actionRow := !busy && activeIssue.title == ""
+	showControl(importHomeButton, actionRow && !gameReady)
+	showControl(inviteHomeButton, actionRow && !friend && gameReady)
+	showControl(stopHomeButton, actionRow && !friend && running)
+	showControl(saveHomeButton, actionRow && !friend && !running && (gameReady || currentWorld.exists))
+	showControl(worldStage, busy)
 	setText.Call(modeTitle, up(title))
 	setText.Call(worldDetail, up(detail))
-	setText.Call(modeHint, up(hint))
-	showControl(inviteHomeButton, !friend)
-	showControl(stopHomeButton, !friend && hostManager.Running())
+	setText.Call(serverStatusField, up(presence))
+	setText.Call(modeHint, up(meta))
+	refreshHome()
+	repaintWorldScene()
 }
+
+func describeServer(info ServerInfo) (string, string) {
+	if info.Name == "" {
+		return "Сервер не отвечает", "Проверь адрес и попробуй ещё раз."
+	}
+	if info.State != "" && info.State != "ready" {
+		return "Мир ещё не готов", "Сервер ответил. Хост может проверить сохранения."
+	}
+	label := "Сервер в сети"
+	if info.Humans >= 0 && info.HumanLimit > 0 {
+		label = fmt.Sprintf("%d из %d игроков", info.Humans, info.HumanLimit)
+	}
+	if info.HumanLimit > 0 && info.Humans >= info.HumanLimit {
+		label = "Свободных мест нет"
+	}
+	meta := fmt.Sprintf("Задержка %d мс", info.PingMS)
+	if info.Version != "" {
+		meta = "Версия " + info.Version + " · " + meta
+	}
+	return label, meta
+}
+
 func probeWorldCard() {
 	if worldProbeBusy || busy {
 		return
 	}
 	s := settings()
 	code := text(invitationField)
-	password := text(passwordField)
 	friend := s.PlayMode == "friend"
 	serial := worldProbeSerial
 	running := hostManager.Running()
@@ -193,35 +332,22 @@ func probeWorldCard() {
 		defer cancel()
 		r := result{WorldSerial: serial, World: new(homeWorld)}
 		if friend {
-			r.ServerStatus = "Нужен адрес мира"
-			if i, err := joinTarget(code, s.Name, password); err == nil {
-				r.ServerStatus = "Мир друга · сервер не отвечает"
+			if i, err := joinTarget(code, s.Name, ""); err == nil {
+				r.Server = new(ServerInfo)
 				if info, err := queryServer(ctx, i.Host, i.Port); err == nil {
-					r.ServerStatus = presenceText(info)
+					*r.Server = info
 				}
 			}
 		} else {
 			*r.World = readHomeWorld(ctx, s.HostDir, s.Name)
-			r.ServerStatus = "Локальный сервер остановлен"
 			if running {
-				r.ServerStatus = "Локальный сервер запущен"
 				if info, err := queryServer(ctx, "127.0.0.1", s.Port); err == nil {
-					r.ServerStatus = presenceText(info)
+					r.Server = &info
 				}
 			}
 		}
 		post(r)
 	}()
-}
-func presenceText(info ServerInfo) string {
-	if info.Humans >= 0 && info.HumanLimit > 0 {
-		label := fmt.Sprintf("%d из %d игроков", info.Humans, info.HumanLimit)
-		if info.Version != "" {
-			label += "\r\nВерсия " + info.Version
-		}
-		return label
-	}
-	return "Сервер в сети"
 }
 
 func startCancelableTask(initial string, fn func(context.Context) (string, string, error)) {
@@ -279,9 +405,30 @@ func monitorGame() {
 		return
 	}
 	if preferences.Game != "" && findGameProcess(preferences.Game) {
+		wasStarting := startingGame
 		startingGame, observedGame = false, true
+		if wasStarting {
+			refreshWorldCard()
+		}
+		probeGameRoster()
 		if pendingAddress != "" {
 			preferences.RecentServers = rememberAddress(preferences.RecentServers, pendingAddress)
+			if preferences.ServerHistory == nil {
+				preferences.ServerHistory = make(map[string]recentServer)
+			}
+			preferences.ServerHistory[strings.ToLower(pendingAddress)] = recentServer{Name: menuServerName(activeConnection.ServerName), LastLaunch: time.Now()}
+			for key := range preferences.ServerHistory {
+				found := false
+				for _, address := range preferences.RecentServers {
+					if strings.EqualFold(key, address) {
+						found = true
+						break
+					}
+				}
+				if !found {
+					delete(preferences.ServerHistory, key)
+				}
+			}
 			pendingAddress = ""
 			refreshServerHistory()
 			persist()
@@ -292,7 +439,7 @@ func monitorGame() {
 		if time.Now().After(startDeadline) {
 			startingGame = false
 			pendingAddress = ""
-			status("GTA не появилась. Если клиент показал ошибку, проверь файлы и повтори запуск.")
+			presentLaunchIssue(launchIssue{title: "GTA не открылась", reason: "Проверь компоненты клиента и повтори запуск.", code: "game_start_timeout", action: checkIDValue})
 		}
 		return
 	}
@@ -300,7 +447,9 @@ func monitorGame() {
 		return
 	}
 	autoStop := ownGame && !preferences.KeepWorldOpen && hostManager.Running()
-	observedGame, ownGame = false, false
+	observedGame, ownGame, joinedGame = false, false, false
+	activeConnection = gameConnection{}
+	refreshWorldCard()
 	if !autoStop {
 		return
 	}
@@ -388,8 +537,8 @@ func handleSimpleCommand(id int) bool {
 		openInviteWindow()
 	case makeInviteID:
 		makeInvitation()
-	case copyJoinLinkID:
-		copyJoinLink()
+	case copyJoinLinkID, copyRawAddressID:
+		copyJoinLink(id == copyJoinLinkID)
 	case exitID:
 		requestClose()
 	case stopHomeID:
@@ -405,24 +554,30 @@ func handleSimpleCommand(id int) bool {
 		} else if err = shell(file); err != nil {
 			errorBox(err)
 		}
-	case toolRunID:
+	case pasteInviteID:
+		pasteConnection()
+	case showPasswordID:
+		manualPassword = true
+		refreshWorldCard()
+		user32.NewProc("SetFocus").Call(passwordField)
+	case importFromHomeID:
+		importGameForCurrentAction()
+	case issueActionID:
+		runIssueAction()
+	case issueDetailsID:
+		showIssueDetails = !showIssueDetails
+		renderLaunchIssue()
+	case copyIssueID:
+		if err := copyClipboard(issueReport()); err == nil {
+			setText.Call(copyIssueButton, up("Скопировано"))
+		}
+	case 136:
 		toolCommand()
 	default:
 		return false
 	}
 	return true
 }
-func invitationSummary(code string) string {
-	i, e := joinTarget(code, settings().Name, text(passwordField))
-	if e != nil {
-		return "Вставь приглашение друга или введи IP и порт."
-	}
-	if i.Token != "" {
-		return "Личное приглашение для " + i.Name
-	}
-	return net.JoinHostPort(i.Host, i.Port)
-}
-
 func forgetWindowButtons(h uintptr) {
 	kept := buttons[:0]
 	for _, b := range buttons {
@@ -432,4 +587,30 @@ func forgetWindowButtons(h uintptr) {
 		}
 	}
 	buttons = kept
+}
+
+func menuServerName(name string) string { return cleanStatus(name) }
+
+func probeGameRoster() {
+	if joinedGame || activeConnection.Host == "" || time.Since(rosterProbeAt) < 5*time.Second {
+		return
+	}
+	rosterProbeAt = time.Now()
+	target := activeConnection
+	tasks.Add(1)
+	go func() {
+		defer tasks.Done()
+		ctx, cancel := context.WithTimeout(rootContext, 3500*time.Millisecond)
+		defer cancel()
+		var players []string
+		if _, err := queryServerData(ctx, target.Host, target.Port, &players); err != nil {
+			return
+		}
+		for _, name := range players {
+			if strings.EqualFold(name, target.Player) {
+				post(result{RosterMatch: true, Connection: target})
+				return
+			}
+		}
+	}()
 }

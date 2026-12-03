@@ -35,25 +35,27 @@ func (r contextReader) Read(b []byte) (int, error) {
 }
 
 type Settings struct {
-	Graphics           GraphicsSettings `json:"graphics"`
-	Keys               KeyBindings      `json:"key_bindings"`
-	ClassicModels      bool             `json:"classic_models,omitempty"`
-	ModelChoiceVersion int              `json:"model_choice_version,omitempty"`
-	Game               string           `json:"game"`
-	Host               string           `json:"host"`
-	Port               string           `json:"port"`
-	Name               string           `json:"nickname"`
-	InstallDir         string           `json:"install_dir"`
-	CacheDir           string           `json:"cache_dir"`
-	HostDir            string           `json:"host_dir"`
-	LimitMiB           int              `json:"download_limit_mib"`
-	HostFriends        bool             `json:"host_friends"`
-	PlayMode           string           `json:"play_mode,omitempty"`
-	InviteHost         string           `json:"invite_host,omitempty"`
-	UseEmbeddedMod     bool             `json:"use_embedded_mod,omitempty"`
-	KeepWorldOpen      bool             `json:"keep_world_open,omitempty"`
-	RecentServers      []string         `json:"recent_servers,omitempty"`
-	AutoStatus         bool             `json:"auto_status"`
+	LauncherScene      string                  `json:"launcher_scene,omitempty"`
+	Graphics           GraphicsSettings        `json:"graphics"`
+	Keys               KeyBindings             `json:"key_bindings"`
+	ClassicModels      bool                    `json:"classic_models,omitempty"`
+	ModelChoiceVersion int                     `json:"model_choice_version,omitempty"`
+	Game               string                  `json:"game"`
+	Host               string                  `json:"host"`
+	Port               string                  `json:"port"`
+	Name               string                  `json:"nickname"`
+	InstallDir         string                  `json:"install_dir"`
+	CacheDir           string                  `json:"cache_dir"`
+	HostDir            string                  `json:"host_dir"`
+	LimitMiB           int                     `json:"download_limit_mib"`
+	HostFriends        bool                    `json:"host_friends"`
+	PlayMode           string                  `json:"play_mode,omitempty"`
+	InviteHost         string                  `json:"invite_host,omitempty"`
+	UseEmbeddedMod     bool                    `json:"use_embedded_mod,omitempty"`
+	KeepWorldOpen      bool                    `json:"keep_world_open,omitempty"`
+	ServerHistory      map[string]recentServer `json:"server_history,omitempty"`
+	RecentServers      []string                `json:"recent_servers,omitempty"`
+	AutoStatus         bool                    `json:"auto_status"`
 }
 
 func defaults() Settings {

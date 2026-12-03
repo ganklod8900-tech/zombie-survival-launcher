@@ -116,6 +116,10 @@ func parseRules(data []byte) (map[string]string, error) {
 	return out, nil
 }
 func queryServer(ctx context.Context, host, port string) (ServerInfo, error) {
+	return queryServerData(ctx, host, port, nil)
+}
+
+func queryServerData(ctx context.Context, host, port string, roster *[]string) (ServerInfo, error) {
 	var out ServerInfo
 	n, e := strconv.Atoi(port)
 	if e != nil || n < 1 || n > 65535 || strconv.Itoa(n) != port {
@@ -188,7 +192,39 @@ func queryServer(ctx context.Context, host, port string) (ServerInfo, error) {
 			out.State = cleanStatus(rules["coop_state"])
 		}
 	}
+	if roster != nil {
+		if raw, _, e = query('c'); e == nil {
+			*roster = parsePlayerRoster(raw)
+		}
+	}
 	return out, nil
+}
+
+func parsePlayerRoster(data []byte) []string {
+	r := bytes.NewReader(data)
+	var count uint16
+	if err := binary.Read(r, binary.LittleEndian, &count); err != nil || count > 100 {
+		return nil
+	}
+	players := make([]string, 0, count)
+	for i := 0; i < int(count); i++ {
+		length, err := r.ReadByte()
+		if err != nil || length == 0 || length > 24 || int(length)+4 > r.Len() {
+			return nil
+		}
+		name := make([]byte, length)
+		if _, err = io.ReadFull(r, name); err != nil {
+			return nil
+		}
+		if _, err = r.Seek(4, io.SeekCurrent); err != nil {
+			return nil
+		}
+		players = append(players, string(name))
+	}
+	if r.Len() != 0 {
+		return nil
+	}
+	return players
 }
 func statusText(s ServerInfo) string {
 	if s.State == "storage_error" {

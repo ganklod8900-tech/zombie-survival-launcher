@@ -45,17 +45,13 @@ jobs:
         working-directory: launcher
         shell: pwsh
         run: |
-          go build -ldflags='-H=windowsgui' -o ZS-UI-check.exe .
+          go build -ldflags='-H=windowsgui -X main.allowTestDPI=1' -o ZS-UI-check.exe .
           if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
-          ./../tools/capture_windows.ps1 -Executable (Join-Path $PWD 'ZS-UI-check.exe') -Output (Join-Path $env:RUNNER_TEMP 'launcher.png') -FriendOutput (Join-Path $env:RUNNER_TEMP 'launcher-friend.png') -SettingsOutput (Join-Path $env:RUNNER_TEMP 'launcher-settings.png') -ErrorOutput (Join-Path $env:RUNNER_TEMP 'launcher-error.png')
+          ./../tools/capture_windows.ps1 -Executable (Join-Path $PWD 'ZS-UI-check.exe') -OutputDirectory (Join-Path $env:RUNNER_TEMP 'launcher-screens')
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: windows-launcher-preview
-          path: |
-            ${{ runner.temp }}/launcher.png
-            ${{ runner.temp }}/launcher-friend.png
-            ${{ runner.temp }}/launcher-settings.png
-            ${{ runner.temp }}/launcher-error.png
+          path: ${{ runner.temp }}/launcher-screens/*.png
 
       - name: Save review screenshot on preview branch
         shell: pwsh
@@ -70,21 +66,15 @@ jobs:
             gh api "repos/$env:GH_REPO/git/refs" --method POST --input (Join-Path $env:RUNNER_TEMP 'preview-ref.json') --silent
             if ($LASTEXITCODE -ne 0) {throw 'Preview branch creation failed'}
           }
-          $sha = gh api "repos/$env:GH_REPO/contents/docs/launcher-preview.png?ref=launcher-preview" --jq .sha 2>$null
-          $body = @{message='Update tested Windows launcher screenshot';branch='launcher-preview';content=[Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $env:RUNNER_TEMP 'launcher.png')))}
-          if ($LASTEXITCODE -eq 0) {$body.sha=$sha}
-          $body | ConvertTo-Json | Out-File -Encoding utf8 (Join-Path $env:RUNNER_TEMP 'preview-body.json')
-          gh api "repos/$env:GH_REPO/contents/docs/launcher-preview.png" --method PUT --input (Join-Path $env:RUNNER_TEMP 'preview-body.json') --silent
-          if ($LASTEXITCODE -ne 0) {throw 'Screenshot publication failed'}
-
-          foreach ($name in @('launcher-friend.png', 'launcher-settings.png', 'launcher-error.png')) {
+          foreach ($image in Get-ChildItem (Join-Path $env:RUNNER_TEMP 'launcher-screens') -Filter '*.png') {
+            $name = if ($image.Name -eq 'launcher.png') {'launcher-preview.png'} else {$image.Name}
             $path = "repos/$env:GH_REPO/contents/docs/$name"
             $sha = gh api "${path}?ref=launcher-preview" --jq .sha 2>$null
-            $body = @{message='Update tested launcher screens';branch='launcher-preview';content=[Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $env:RUNNER_TEMP $name)))}
+            $body = @{message='Update tested launcher screens';branch='launcher-preview';content=[Convert]::ToBase64String([IO.File]::ReadAllBytes($image.FullName))}
             if ($LASTEXITCODE -eq 0) {$body.sha=$sha}
             $body | ConvertTo-Json | Out-File -Encoding utf8 (Join-Path $env:RUNNER_TEMP 'launcher-screen.json')
             gh api $path --method PUT --input (Join-Path $env:RUNNER_TEMP 'launcher-screen.json') --silent
-            if ($LASTEXITCODE -ne 0) {throw 'Launcher screenshot publication failed'}
+            if ($LASTEXITCODE -ne 0) {throw "Launcher screenshot publication failed: $name"}
           }
 
           $architecture = Join-Path $env:RUNNER_TEMP 'zs-architecture-fixture.bmp'

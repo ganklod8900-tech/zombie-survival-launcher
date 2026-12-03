@@ -66,10 +66,16 @@ type result struct {
 	Clipboard                            string
 	CopyAck                              chan error
 	InviteCode                           string
+	DiagnosticPreview                    string
 	Done                                 bool
 	World                                *homeWorld
 	WorldSerial                          uint64
 	Stage                                int
+	StageLabel                           string
+	Issue                                error
+	Server                               *ServerInfo
+	Connection                           gameConnection
+	RosterMatch                          bool
 	GameStarting, OwnGame                bool
 	Address                              string
 	LauncherUpdate                       string
@@ -126,11 +132,27 @@ func text(h uintptr) string {
 }
 func status(s string) {
 	setText.Call(statusField, up(s))
+	showControl(statusField, s != "")
 	if settingsNotice != 0 && busy {
 		setText.Call(settingsNotice, up(s))
 	}
+	if inviteStatus != 0 && busy {
+		setText.Call(inviteStatus, up(s))
+	}
 }
 func errorBox(e error) {
+	if statusField != 0 {
+		if panel != 0 && settingsNotice != 0 {
+			setText.Call(settingsNotice, up(e.Error()))
+			return
+		}
+		if inviteWindow != 0 && inviteStatus != 0 {
+			setText.Call(inviteStatus, up(e.Error()))
+			return
+		}
+		presentLaunchIssue(launcherIssue(e, 0))
+		return
+	}
 	user32.NewProc("MessageBoxW").Call(hwnd, up(e.Error()), up("Zombie Survival"), 0x10)
 }
 func control(class, label string, style uint32, x, y, w, h, id int) uintptr {
@@ -139,7 +161,7 @@ func control(class, label string, style uint32, x, y, w, h, id int) uintptr {
 func controlAt(parent uintptr, class, label string, style uint32, x, y, w, h, id int) uintptr {
 	v, _, _ := createWindow.Call(0, up(class), up(label), uintptr(style|0x50000000), uintptr(px(x)), uintptr(px(y)), uintptr(px(w)), uintptr(px(h)), parent, uintptr(id), 0, 0)
 	sendMessage.Call(v, 0x30, bodyFont, 1)
-	if themeReady && parent == hwnd && class == "STATIC" && y >= 160 && y < 662 {
+	if themeReady && parent == hwnd && class == "STATIC" && y >= 105 && y < 659 {
 		cardControls[v] = true
 	}
 	if themeReady && class == "BUTTON" && style&0xF != 3 {
@@ -175,7 +197,7 @@ func persist() {
 	}
 }
 func post(r result) {
-	if r.Done || r.ServerStatus != "" || r.CopyAck != nil || r.World != nil || r.Stage > 0 || r.GameStarting || r.LauncherUpdate != "" {
+	if r.Done || r.ServerStatus != "" || r.CopyAck != nil || r.World != nil || r.Stage > 0 || r.GameStarting || r.LauncherUpdate != "" || r.RosterMatch {
 		select {
 		case messages <- r:
 		case <-rootContext.Done():
@@ -194,8 +216,10 @@ func startTask(initial string, fn func() (string, string, error)) {
 	if busy {
 		return
 	}
+	clearLaunchIssue()
 	busy = true
 	showStage(0)
+	refreshWorldCard()
 	setText.Call(playButton, up("ПОДГОТОВКА…"))
 	showControl(cancelButton, operationCancel != nil)
 	if settingsCancel != 0 {
@@ -220,7 +244,7 @@ func startTask(initial string, fn func() (string, string, error)) {
 		}
 		code := diagnosticCode(e)
 		recordDiagnostic(code)
-		post(result{Text: message, Game: game, Done: true, Code: code})
+		post(result{Text: message, Game: game, Done: true, Code: code, Issue: e})
 	}()
 }
 
@@ -424,6 +448,32 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 			return uintptr(makeInviteID) | (0x534B << 16)
 		}
 	case 0x111:
+		if allowTestDPI == "1" && h == hwnd && int(w&0xffff) == 189 {
+			captureDownload()
+			return 0
+		}
+		if h == panel {
+			notification, id := w>>16, int(w&0xffff)
+			if id == backupsComboID && notification == 1 {
+				describeBackupSelection()
+				return 0
+			}
+			if notification == 0x300 || notification == 1 {
+				if l != diagnosticPreview && l != hostStatusField && l != credentialsField {
+					settingsChanged = true
+				}
+			}
+			if notification == 0 && l != 0 {
+				style, _, _ := user32.NewProc("GetWindowLongW").Call(l, integer(-16))
+				if style&0xF == 3 {
+					settingsChanged = true
+				}
+			}
+		}
+		if h == inviteWindow && l == inviteAddress && w>>16 == 0x300 {
+			refreshInviteAddress()
+			return 0
+		}
 		if int(w&0xffff) == historyHomeID {
 			if w>>16 == 1 && !busy {
 				i, _, _ := sendMessage.Call(historyField, 0x147, 0, 0)
@@ -435,22 +485,18 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 			}
 			return 0
 		}
-		// Only process edit notifications belonging to the active home screen.
-		if (w>>16)&0xffff == 0x300 && (l == nameField || l == invitationField) {
+		if (w>>16)&0xffff == 0x300 && l != 0 && (l == nameField || l == invitationField) {
 			if l == invitationField {
-				mask := uintptr(0)
-				if strings.HasPrefix(strings.TrimSpace(text(invitationField)), "ZS1:") {
-					mask = '•'
-				}
-				if current, _, _ := sendMessage.Call(invitationField, 0xD2, 0, 0); current != mask {
-					sendMessage.Call(invitationField, 0xCC, mask, 0)
-					user32.NewProc("InvalidateRect").Call(invitationField, 0, 1)
-				}
+				maskInviteField()
+				shownServer = nil
 			}
 			worldProbeSerial++
 			worldProbeBusy = false
-			if !busy && worldDetail != 0 {
+			if !busy && playButton != 0 {
+				clearLaunchIssue()
 				refreshWorldCard()
+				updatePlayLabel()
+				user32.NewProc("SetTimer").Call(hwnd, 4, 420, 0)
 			}
 			return 0
 		}
@@ -476,12 +522,22 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 					startingGame, ownGame = true, r.OwnGame
 					startDeadline = time.Now().Add(45 * time.Second)
 					pendingAddress = r.Address
+					activeConnection = r.Connection
+					joinedGame = false
+					observedGame = false
+				}
+				if r.RosterMatch && observedGame && r.Connection == activeConnection {
+					joinedGame = true
+					refreshWorldCard()
 				}
 				if r.CopyAck != nil {
 					r.CopyAck <- copyClipboard(r.Clipboard)
 				}
+				if r.DiagnosticPreview != "" && diagnosticPreview != 0 {
+					setText.Call(diagnosticPreview, up(r.DiagnosticPreview))
+				}
 				if r.InviteCode != "" && inviteOutput != 0 {
-					setText.Call(inviteOutput, up(r.InviteCode))
+					setText.Call(inviteOutput, up("Личное приглашение создано. Передай его только выбранному другу."))
 				}
 				if r.Text != "" {
 					status(r.Text)
@@ -497,6 +553,9 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 				}
 				if r.Stage > 0 {
 					showStage(r.Stage)
+					if r.StageLabel != "" {
+						setText.Call(worldStage, up(r.StageLabel))
+					}
 				}
 				if r.Transfer && busy {
 					setStageProgress(float64(playStage) + 0.9*float64(r.DownloadPercent)/100)
@@ -504,18 +563,13 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 				if r.World != nil && r.WorldSerial == worldProbeSerial {
 					worldProbeBusy = false
 					currentWorld = *r.World
-					if r.ServerStatus != "" {
-						setText.Call(serverStatusField, up(r.ServerStatus))
-					} else {
-						setText.Call(serverStatusField, up("Подключение по приглашению"))
-					}
+					shownServer = r.Server
 					refreshWorldCard()
 					updatePlayLabel()
-				} else if r.World == nil && r.ServerStatus != "" {
-					setText.Call(serverStatusField, up(r.ServerStatus))
 				}
 				refreshHostLabel()
 				if r.Game != "" {
+					gameReady = true
 					setText.Call(gameField, up(r.Game))
 					persist()
 				}
@@ -523,6 +577,8 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 					busy = false
 					if r.Code == "ok" || r.Code == "canceled" {
 						showStage(0)
+					} else if r.Issue != nil && panel == 0 && inviteWindow == 0 {
+						presentLaunchIssue(launcherIssue(r.Issue, playStage))
 					}
 					refreshWorldCard()
 					if panel != 0 && settingsPage == 3 {
@@ -530,6 +586,10 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 					}
 					if settingsNotice != 0 {
 						setText.Call(settingsNotice, up(r.Text))
+					}
+					if inviteStatus != 0 {
+						setText.Call(inviteStatus, up(r.Text))
+						refreshInviteAddress()
 					}
 					probeStatus()
 					hostOperation = false
@@ -576,6 +636,11 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 		if h != hwnd {
 			break
 		}
+		if w == 4 {
+			user32.NewProc("KillTimer").Call(hwnd, 4)
+			probeStatus()
+			return 0
+		}
 		if w == 3 {
 			animateStageProgress()
 			return 0
@@ -600,9 +665,23 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 			user32.NewProc("DestroyWindow").Call(h)
 			inviteWindow = 0
 			inviteOutput = 0
+			inviteStatus = 0
+			inviteVisibility = 0
 			return 0
 		}
 		if h != hwnd {
+			if settingsChanged && !busy {
+				reply, _, _ := user32.NewProc("MessageBoxW").Call(panel, up("Сохранить изменения в настройках перед выходом?"), up("Настройки"), 0x23)
+				if reply == 2 {
+					return 0
+				}
+				if reply == 6 {
+					if err := panelSettings(); err != nil {
+						errorBox(err)
+						return 0
+					}
+				}
+			}
 			forgetWindowButtons(h)
 			user32.NewProc("DestroyWindow").Call(h)
 			panel = 0
@@ -613,6 +692,7 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 			savesList = 0
 			settingsNotice = 0
 			settingsCancel = 0
+			diagnosticPreview = 0
 			return 0
 		}
 		requestClose()
@@ -628,6 +708,13 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 	return v
 }
 func main() {
+	if allowTestDPI == "1" && len(os.Args) == 2 && os.Args[1] == "--capture-save-fixture" {
+		if err := prepareUICaptureSave(); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	if len(os.Args) == 5 && os.Args[1] == "--activate-update" {
 		pid, _ := strconv.Atoi(os.Args[3])
 		if err := runUpdateWorker(os.Args[2], pid, os.Args[4]); err != nil {
@@ -677,14 +764,15 @@ func main() {
 	clientFile = filepath.Join(appDir, "openmp", "omp-launcher.exe")
 	instance, _, _ := kernel32.NewProc("GetModuleHandleW").Call(0)
 	cursor, _, _ := user32.NewProc("LoadCursorW").Call(0, 32512)
-	cls := windowClass{Style: 3, Proc: syscall.NewCallback(wndProc), Instance: instance, Cursor: cursor, Background: 6, Name: ptr("ZSCoopLauncherWindow")}
+	icon, _, _ := user32.NewProc("LoadIconW").Call(instance, 1)
+	cls := windowClass{Icon: icon, SmallIcon: icon, Style: 3, Proc: syscall.NewCallback(wndProc), Instance: instance, Cursor: cursor, Background: 6, Name: ptr("ZSCoopLauncherWindow")}
 	cls.Size = uint32(unsafe.Sizeof(cls))
 	if v, _, _ := user32.NewProc("RegisterClassExW").Call(uintptr(unsafe.Pointer(&cls))); v == 0 {
 		return
 	}
 	configureWindowDPI()
 	fitLauncher()
-	hwnd, _, _ = createWindow.Call(0, uintptr(unsafe.Pointer(cls.Name)), up("Zombie Survival"), 0x00CA0000, integer(-2147483648), 0, uintptr(px(956)), uintptr(px(780)), 0, 0, instance, 0)
+	hwnd, _, _ = createWindow.Call(0, uintptr(unsafe.Pointer(cls.Name)), up("Zombie Survival"), 0x00CA0000, integer(-2147483648), 0, uintptr(px(homeWindowWidth)), uintptr(px(homeWindowHeight)), 0, 0, instance, 0)
 	bodyFont, _, _ = gdi32.NewProc("CreateFontW").Call(integer(-int32(px(17))), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, up("Segoe UI"))
 	defer gdi32.NewProc("DeleteObject").Call(bodyFont)
 	headerFont, _, _ = gdi32.NewProc("CreateFontW").Call(integer(-int32(px(26))), 0, 0, 0, 700, 0, 0, 0, 1, 0, 0, 5, 0, up("Segoe UI"))
@@ -725,18 +813,21 @@ func main() {
 	if preferences.LimitMiB >= 0 && preferences.LimitMiB <= 128 {
 		downloadLimit.Store(int64(preferences.LimitMiB) << 20)
 	}
+	gameReady = validateGame(s.Game) == nil
+	if !gameReady {
+		if game := detectedGame(); game != "" {
+			s.Game = game
+			preferences.Game = game
+			gameReady = true
+		}
+	}
 	initTheme()
 	defer closeTheme()
 	buildMainScreen(s)
 	if link := cliInvitation(); link != "" {
 		applyInviteLink(link)
 	}
-	if s.Game == "" {
-		if game := detectedGame(); game != "" {
-			setText.Call(gameField, up(game))
-			persist()
-		}
-	}
+
 	user32.NewProc("ShowWindow").Call(hwnd, 1)
 	user32.NewProc("UpdateWindow").Call(hwnd)
 	markLauncherReady()
@@ -778,20 +869,30 @@ func updatePlayLabel() {
 		return
 	}
 	label := "Играть"
-	if preferences.PlayMode == "friend" {
+	if currentWorld.exists || hostManager.Running() {
+		label = "Войти в мир"
+	}
+	friend := preferences.PlayMode == "friend"
+	if friend {
 		label = "Подключиться"
 	}
+	_, targetErr := joinTarget(text(invitationField), settings().Name, "")
+	if !gameReady && (!friend || targetErr == nil) {
+		label = "Выбрать папку GTA"
+	}
 	if observedGame {
-		label = "Вернуться в GTA"
+		label = "Вернуться в игру"
 	} else if startingGame {
 		label = "Запускаем GTA…"
 	}
-	setText.Call(playButton, up(label))
+	if text(playButton) != label {
+		setText.Call(playButton, up(label))
+	}
 	refreshHome()
 }
 
 func showStage(stage int) {
-	labels := [...]string{"Состояние запуска", "Проверка файлов", "Подготовка мира", "Запуск open.mp", "Проверка сервера", "Подключение"}
+	labels := [...]string{"Подготовка", "Проверяем компоненты", "Готовим сохранение", "Запускаем open.mp", "Проверяем сервер", "Открываем GTA"}
 	if stage >= 0 && stage < len(labels) {
 		playStage = stage
 		setText.Call(worldStage, up(labels[stage]))

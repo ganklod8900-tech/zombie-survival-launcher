@@ -4,12 +4,16 @@ package main
 
 import (
 	"math"
+	"os"
+	"strconv"
 	"syscall"
 	"unsafe"
 )
 
 var backgroundBrush, cardBrush, editBrush, accentBrush uintptr
-var smallFont, heroFont, fontStatus uintptr
+var smallFont, heroFont, fontStatus, brandFont uintptr
+var allowTestDPI string
+var lastArtwork string
 var themedButtons = map[uintptr]bool{}
 var themeReady bool
 var mainScale = 1.0
@@ -37,7 +41,7 @@ func animateStageProgress() {
 	repaintStageProgress()
 }
 func repaintStageProgress() {
-	r := nativeRect{int32(px(606)), int32(px(498)), int32(px(902)), int32(px(503))}
+	r := nativeRect{int32(px(55)), int32(px(537)), int32(px(596)), int32(px(544))}
 	user32.NewProc("InvalidateRect").Call(hwnd, uintptr(unsafe.Pointer(&r)), 0)
 }
 
@@ -49,38 +53,33 @@ func configureWindowDPI() {
 	}
 }
 func fitLauncher() {
-	if dpi := user32.NewProc("GetDpiForSystem"); dpi.Find() == nil {
-		value, _, _ := dpi.Call()
-		if value >= 96 {
-			mainScale = float64(value) / 96
+	dpi := 96
+	if proc := user32.NewProc("GetDpiForSystem"); proc.Find() == nil {
+		if value, _, _ := proc.Call(); value >= 96 {
+			dpi = int(value)
+		}
+	}
+	if allowTestDPI == "1" {
+		if value, err := strconv.Atoi(os.Getenv("ZS_UI_TEST_DPI")); err == nil && value >= 96 && value <= 192 {
+			dpi = value
 		}
 	}
 	var area nativeRect
 	ok, _, _ := user32.NewProc("SystemParametersInfoW").Call(0x30, 0, uintptr(unsafe.Pointer(&area)), 0)
 	if ok != 0 {
-		h := float64(area.Bottom-area.Top-35) / 815
-		w := float64(area.Right-area.Left-30) / 966
-		if h < mainScale {
-			mainScale = h
-		}
-		if w < mainScale {
-			mainScale = w
-		}
-		if mainScale < 0.6 {
-			mainScale = 0.6
-		}
+		mainScale = fitLayout(dpi, int(area.Right-area.Left), int(area.Bottom-area.Top))
 	}
 }
 
 var cardControls = map[uintptr]bool{}
 
 const (
-	colorBackground = 0x191614
-	colorCard       = 0x24201E
-	colorEdit       = 0x312C29
-	colorText       = 0xEAEFF4
-	colorMuted      = 0xB4B6B9
-	colorAccent     = 0x5CBCF4
+	colorBackground = 0x19140F
+	colorCard       = 0x1D1814
+	colorEdit       = 0x332A23
+	colorText       = 0xEFF1F5
+	colorMuted      = 0xBBB6AF
+	colorAccent     = 0x64BDF2
 )
 
 type nativeRect struct{ Left, Top, Right, Bottom int32 }
@@ -109,7 +108,8 @@ func initTheme() {
 	editBrush = brush(colorEdit)
 	accentBrush = brush(colorAccent)
 	smallFont = font(int32(px(14)), 500)
-	heroFont = font(int32(px(38)), 700)
+	heroFont = font(int32(px(35)), 700)
+	brandFont = font(int32(px(26)), 800)
 	fontStatus = font(int32(px(20)), 600)
 	themeReady = true
 	darkTitleBar(hwnd)
@@ -123,7 +123,7 @@ func darkTitleBar(window uintptr) {
 	syscall.NewLazyDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute").Call(window, 20, uintptr(unsafe.Pointer(&yes)), 4)
 }
 func closeTheme() {
-	for _, h := range []uintptr{backgroundBrush, cardBrush, editBrush, accentBrush, smallFont, heroFont, fontStatus} {
+	for _, h := range []uintptr{backgroundBrush, cardBrush, editBrush, accentBrush, smallFont, heroFont, fontStatus, brandFont} {
 		if h != 0 {
 			gdi32.NewProc("DeleteObject").Call(h)
 		}
@@ -156,6 +156,11 @@ func drawThemeScene(h, dc uintptr) {
 	var client nativeRect
 	user32.NewProc("GetClientRect").Call(h, uintptr(unsafe.Pointer(&client)))
 	fill(dc, client, backgroundBrush)
+	if h == panel && h != 0 {
+		fill(dc, nativeRect{0, 0, int32(px(192)), client.Bottom}, cardBrush)
+		sceneRect(dc, 0x46372D, nativeRect{int32(px(192)), 0, int32(px(193)), client.Bottom})
+		return
+	}
 	if h != hwnd {
 		return
 	}
@@ -164,19 +169,23 @@ func drawThemeScene(h, dc uintptr) {
 	gdi32.NewProc("SetMapMode").Call(dc, 8)
 	gdi32.NewProc("SetWindowExtEx").Call(dc, 1000, 1000, 0)
 	gdi32.NewProc("SetViewportExtEx").Call(dc, uintptr(px(1000)), uintptr(px(1000)), 0)
-	drawDockScene(dc)
-	fill(dc, nativeRect{26, 151, 555, 662}, cardBrush)
-	fill(dc, nativeRect{581, 151, 912, 662}, cardBrush)
-	fill(dc, nativeRect{26, 151, 555, 153}, accentBrush)
-	fill(dc, nativeRect{581, 151, 912, 153}, accentBrush)
-	drawLabel(dc, "ПОДКЛЮЧЕНИЕ", nativeRect{606, 173, 898, 200}, colorAccent, smallFont, 0)
-	for i := 0; i < 5; i++ {
-		x := int32(606 + i*59)
-		fill(dc, nativeRect{x, 498, x + 55, 502}, editBrush)
-		fraction := math.Min(1, math.Max(0, progressShown-float64(i)))
-		if fraction > 0 {
-			fill(dc, nativeRect{x, 498, x + int32(55*fraction), 502}, accentBrush)
+	drawBrandMark(dc)
+	fill(dc, nativeRect{32, 105, 618, 659}, cardBrush)
+	fill(dc, nativeRect{640, 105, 950, 659}, cardBrush)
+	drawArtwork(dc, nativeRect{640, 105, 950, 455})
+	sceneRect(dc, 0x44372B, nativeRect{32, 105, 618, 106})
+	sceneRect(dc, 0x44372B, nativeRect{640, 455, 950, 456})
+	sceneRect(dc, 0x41372E, nativeRect{666, 566, 924, 567})
+	if busy {
+		rail := nativeRect{55, 537, 595, 542}
+		fill(dc, rail, editBrush)
+		amount := int32(float64(rail.Right-rail.Left) * progressShown / 5)
+		if amount > 0 {
+			fill(dc, nativeRect{rail.Left, rail.Top, rail.Left + amount, rail.Bottom}, accentBrush)
 		}
+	}
+	if activeIssue.title != "" {
+		sceneRect(dc, 0x6B80EA, nativeRect{49, 556, 53, 620})
 	}
 }
 
@@ -197,26 +206,20 @@ func scenePolygon(dc uintptr, color uintptr, vertices ...point) {
 	gdi32.NewProc("DeleteObject").Call(b)
 }
 
-func drawDockScene(dc uintptr) {
-	// Original dock silhouette. Dark water and a signal light frame the controls.
-	for y := int32(0); y < 160; y += 4 {
-		b, g, r := uintptr(30+y/10), uintptr(27+y/8), uintptr(24+y/5)
-		sceneRect(dc, b<<16|g<<8|r, nativeRect{0, y, 950, y + 4})
+func drawBrandMark(dc uintptr) {
+	scenePolygon(dc, colorAccent, point{56, 28}, point{78, 40}, point{78, 65}, point{56, 77}, point{34, 65}, point{34, 40})
+	scenePolygon(dc, colorBackground, point{56, 31}, point{75, 42}, point{75, 63}, point{56, 74}, point{37, 63}, point{37, 42})
+	drawLabel(dc, "Z", nativeRect{36, 33, 76, 70}, colorAccent, brandFont, 0x25)
+}
+
+func repaintWorldScene() {
+	key := artworkKey()
+	if lastArtwork == key {
+		return
 	}
-	scenePolygon(dc, 0x2D2529, point{462, 129}, point{561, 102}, point{620, 106}, point{698, 72}, point{808, 111}, point{878, 96}, point{950, 110}, point{950, 164}, point{462, 164})
-	scenePolygon(dc, 0x201D1C, point{512, 130}, point{587, 121}, point{604, 90}, point{675, 90}, point{675, 127}, point{774, 130}, point{800, 111}, point{886, 111}, point{919, 101}, point{950, 110}, point{950, 162}, point{512, 162})
-	for _, crane := range []struct{ x, top, reach int32 }{{710, 41, 105}, {861, 66, 72}} {
-		x, y, end := crane.x, crane.top, crane.x+crane.reach
-		scenePolygon(dc, 0x141314, point{x - 6, 144}, point{x + 3, y + 2}, point{x + 12, y + 2}, point{x + 21, 144}, point{x + 12, 144}, point{x + 7, y + 29}, point{x + 2, 144})
-		scenePolygon(dc, 0x141314, point{x - 33, y + 21}, point{x + 5, y - 2}, point{end, y + 26}, point{end, y + 32}, point{x + 5, y + 9}, point{x - 31, y + 27})
-		sceneRect(dc, 0x141314, nativeRect{end - 4, y + 30, end - 2, y + 64})
-		sceneRect(dc, 0x3B7398, nativeRect{end - 5, y + 64, end + 3, y + 67})
-		sceneRect(dc, colorAccent, nativeRect{x + 3, y - 3, x + 9, y + 1})
-	}
-	for _, window := range []nativeRect{{618, 102, 634, 106}, {644, 102, 661, 106}, {817, 125, 832, 129}, {848, 125, 858, 129}, {912, 120, 927, 124}} {
-		sceneRect(dc, 0x406D92, window)
-	}
-	sceneRect(dc, 0x221F1E, nativeRect{0, 149, 950, 158})
+	lastArtwork = key
+	r := nativeRect{int32(px(640)), int32(px(105)), int32(px(950)), int32(px(456))}
+	user32.NewProc("InvalidateRect").Call(hwnd, uintptr(unsafe.Pointer(&r)), 0)
 }
 
 func drawThemedButton(d *drawInfo) {
@@ -227,6 +230,10 @@ func drawThemedButton(d *drawInfo) {
 	if panel != 0 {
 		tab, _, _ := user32.NewProc("GetDlgItem").Call(panel, uintptr(tabFirstID+settingsPage))
 		selected = selected || d.Window == tab
+		if d.ID >= graphicsPresetFirstID && d.ID < graphicsAdvancedID && graphicsField != 0 {
+			value, _, _ := sendMessage.Call(graphicsField, 0x147, 0, 0)
+			selected = selected || uintptr(d.ID-graphicsPresetFirstID) == value
+		}
 	}
 	bg, fg := editBrush, uintptr(colorText)
 	if selected {
@@ -236,6 +243,9 @@ func drawThemedButton(d *drawInfo) {
 		bg, fg = cardBrush, colorMuted
 	}
 	fill(d.DC, d.Rect, bg)
+	if !selected {
+		sceneRect(d.DC, 0x45392E, nativeRect{d.Rect.Left, d.Rect.Bottom - 1, d.Rect.Right, d.Rect.Bottom})
+	}
 	if d.State&1 != 0 {
 		fill(d.DC, nativeRect{d.Rect.Left, d.Rect.Top, d.Rect.Right, d.Rect.Top + 3}, backgroundBrush)
 	}
@@ -285,6 +295,17 @@ func themeMessage(h uintptr, msg uint32, w, l uintptr) (uintptr, bool) {
 		if cardControls[l] {
 			gdi32.NewProc("SetBkColor").Call(w, colorCard)
 			return cardBrush, true
+		}
+		parent, _, _ := user32.NewProc("GetParent").Call(l)
+		if parent == panel && panel != 0 {
+			var bounds nativeRect
+			user32.NewProc("GetWindowRect").Call(l, uintptr(unsafe.Pointer(&bounds)))
+			pos := point{bounds.Left, bounds.Top}
+			user32.NewProc("ScreenToClient").Call(panel, uintptr(unsafe.Pointer(&pos)))
+			if int(pos.X) < px(192) {
+				gdi32.NewProc("SetBkColor").Call(w, colorCard)
+				return cardBrush, true
+			}
 		}
 		return backgroundBrush, true
 	}

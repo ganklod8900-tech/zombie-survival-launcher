@@ -166,6 +166,9 @@ func checkSave(ctx context.Context, file string) error {
 	return checkSaveDB(ctx, db)
 }
 func backupSave(ctx context.Context, file, directory string) (string, error) {
+	return backupSaveKind(ctx, file, directory, "auto")
+}
+func backupSaveKind(ctx context.Context, file, directory, kind string) (string, error) {
 	if e := os.MkdirAll(directory, 0700); e != nil {
 		return "", e
 	}
@@ -201,11 +204,13 @@ func backupSave(ctx context.Context, file, directory string) (string, error) {
 		return "", e
 	}
 	_ = os.Chmod(target, 0600)
+	_ = atomicWrite(target+".source", []byte(kind))
 	entries, _ := filepath.Glob(filepath.Join(directory, "survival-*.sqlite"))
 	sort.Strings(entries)
 	if len(entries) > 12 {
 		for _, old := range entries[:len(entries)-12] {
 			_ = os.Remove(old)
+			_ = os.Remove(old + ".source")
 		}
 	}
 	return target, nil
