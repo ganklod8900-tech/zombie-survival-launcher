@@ -19,12 +19,23 @@ func clearLaunchIssue() {
 		showControl(control, false)
 	}
 	status("")
+	user32.NewProc("InvalidateRect").Call(hwnd, 0, 0)
 }
 
 func presentLaunchIssue(issue launchIssue) {
 	activeIssue, showIssueDetails = issue, false
 	renderLaunchIssue()
 	refreshWorldCard()
+	switch issue.action {
+	case editAddressAction:
+		user32.NewProc("SetFocus").Call(invitationField)
+	case editPasswordAction:
+		manualPassword = true
+		refreshWorldCard()
+		user32.NewProc("SetFocus").Call(passwordField)
+	case editNicknameAction:
+		user32.NewProc("SetFocus").Call(nameField)
+	}
 }
 
 func renderLaunchIssue() {

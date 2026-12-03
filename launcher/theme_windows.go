@@ -41,7 +41,7 @@ func animateStageProgress() {
 	repaintStageProgress()
 }
 func repaintStageProgress() {
-	r := nativeRect{int32(px(55)), int32(px(537)), int32(px(596)), int32(px(544))}
+	r := nativeRect{int32(px(55)), int32(px(homeActionY + 107)), int32(px(596)), int32(px(homeActionY + 114))}
 	user32.NewProc("InvalidateRect").Call(hwnd, uintptr(unsafe.Pointer(&r)), 0)
 }
 
@@ -67,7 +67,11 @@ func fitLauncher() {
 	var area nativeRect
 	ok, _, _ := user32.NewProc("SystemParametersInfoW").Call(0x30, 0, uintptr(unsafe.Pointer(&area)), 0)
 	if ok != 0 {
-		mainScale = fitLayout(dpi, int(area.Right-area.Left), int(area.Bottom-area.Top))
+		width, height := int(area.Right-area.Left), int(area.Bottom-area.Top)
+		if allowTestDPI == "1" && os.Getenv("ZS_UI_TEST_COMPACT") == "1" {
+			width, height = min(width, 850), min(height, 640)
+		}
+		mainScale = fitLayout(dpi, width, height)
 	}
 }
 
@@ -177,7 +181,7 @@ func drawThemeScene(h, dc uintptr) {
 	sceneRect(dc, 0x44372B, nativeRect{640, 455, 950, 456})
 	sceneRect(dc, 0x41372E, nativeRect{666, 566, 924, 567})
 	if busy {
-		rail := nativeRect{55, 537, 595, 542}
+		rail := nativeRect{55, int32(homeActionY + 107), 595, int32(homeActionY + 112)}
 		fill(dc, rail, editBrush)
 		amount := int32(float64(rail.Right-rail.Left) * progressShown / 5)
 		if amount > 0 {
@@ -185,7 +189,25 @@ func drawThemeScene(h, dc uintptr) {
 		}
 	}
 	if activeIssue.title != "" {
-		sceneRect(dc, 0x6B80EA, nativeRect{49, 556, 53, 620})
+		sceneRect(dc, 0x6B80EA, nativeRect{49, int32(homeActionY + 126), 53, int32(homeActionY + 190)})
+		var invalid nativeRect
+		switch activeIssue.action {
+		case editAddressAction:
+			invalid = nativeRect{53, 258, 462, 298}
+		case editPasswordAction:
+			invalid = nativeRect{321, 331, 597, 371}
+		case editNicknameAction:
+			y := 264
+			if preferences.PlayMode == "friend" {
+				y = 331
+			}
+			invalid = nativeRect{53, int32(y), 309, int32(y + 40)}
+		}
+		if invalid.Right > 0 {
+			line := brush(0x6B80EA)
+			user32.NewProc("FrameRect").Call(dc, uintptr(unsafe.Pointer(&invalid)), line)
+			gdi32.NewProc("DeleteObject").Call(line)
+		}
 	}
 }
 
