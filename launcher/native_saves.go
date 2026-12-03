@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	_ "modernc.org/sqlite"
 	"net/url"
 	"os"
@@ -609,4 +610,38 @@ func grantLocalWorldEditor(ctx context.Context, root, nickname string) error {
 		return errors.New("Не найден аккаунт хозяина мира")
 	}
 	return nil
+}
+
+func exportSaveCopy(ctx context.Context, source, destination string) error {
+	if err := checkSave(ctx, source); err != nil {
+		return err
+	}
+	input, err := os.Open(source)
+	if err != nil {
+		return err
+	}
+	defer input.Close()
+	info, err := input.Stat()
+	if err != nil {
+		return err
+	}
+	if dst, err := os.Stat(destination); err == nil && os.SameFile(info, dst) {
+		return errors.New("Выбери другой файл для экспорта")
+	}
+	temp, err := os.CreateTemp(filepath.Dir(destination), "zs-backup-*.tmp")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(temp.Name())
+	_, err = io.Copy(temp, contextReader{ctx, input})
+	if err == nil {
+		err = temp.Sync()
+	}
+	if closeErr := temp.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return err
+	}
+	return replaceFile(temp.Name(), destination)
 }

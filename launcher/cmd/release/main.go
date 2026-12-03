@@ -20,6 +20,7 @@ func main() {
 	keygen := flag.Bool("keygen", false, "create publisher-private.key and publisher-public.key (do not upload private key)")
 	keyfile := flag.String("key", "publisher-private.key", "private key path")
 	version := flag.String("version", "1.0.0", "release version")
+	exe := flag.String("launcher-exe", "", "optional Windows launcher to include in a separate signed manifest")
 	bundle := flag.String("bundle", "assets/server.zip", "our server ZIP")
 	url := flag.String("base-url", "", "HTTPS URL of release assets directory")
 	out := flag.String("out", "release", "output folder")
@@ -119,5 +120,34 @@ func main() {
 			fail(e)
 		}
 	}
-	fmt.Println("Upload ONLY the three files in", *out)
+	if *exe != "" {
+		file, e := os.Open(*exe)
+		if e != nil {
+			fail(e)
+		}
+		hash := sha256.New()
+		if _, e = io.Copy(hash, file); e != nil {
+			file.Close()
+			fail(e)
+		}
+		if e = file.Close(); e != nil {
+			fail(e)
+		}
+		launcher := struct {
+			Version string `json:"version"`
+			URL     string `json:"launcher_url"`
+			SHA     string `json:"launcher_sha256"`
+		}{*version, strings.TrimSuffix(*url, "/") + "/ZS-Launcher.exe", hex.EncodeToString(hash.Sum(nil))}
+		body, e := json.MarshalIndent(launcher, "", "  ")
+		if e != nil {
+			fail(e)
+		}
+		body = append(body, '\n')
+		for name, data := range map[string][]byte{"launcher-update.json": body, "launcher-update.json.sig": []byte(base64.StdEncoding.EncodeToString(ed25519.Sign(key, body)))} {
+			if e = os.WriteFile(filepath.Join(*out, name), data, 0644); e != nil {
+				fail(e)
+			}
+		}
+	}
+	fmt.Println("Signed release manifests prepared in", *out)
 }

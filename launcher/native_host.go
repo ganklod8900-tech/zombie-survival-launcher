@@ -28,10 +28,19 @@ type workerState struct {
 	Version   int    `json:"version,omitempty"`
 	ServerPID int    `json:"server_pid,omitempty"`
 	Stopping  bool   `json:"stopping,omitempty"`
+	Detached  bool   `json:"detached,omitempty"`
 }
 
 func workerStatePath(root string) string         { return filepath.Join(root, ".zs-worker.json") }
 func workerStopPath(root, session string) string { return filepath.Join(root, ".zs-stop-"+session) }
+func workerKeepPath(root, session string) string { return filepath.Join(root, ".zs-keep-"+session) }
+func workerResultPath(root string) string        { return filepath.Join(root, ".zs-worker-result.json") }
+
+type workerResult struct {
+	Session string `json:"session"`
+	Saved   bool   `json:"saved"`
+}
+
 func readWorker(root string) (workerState, error) {
 	var s workerState
 	b, e := os.ReadFile(workerStatePath(root))
@@ -47,11 +56,15 @@ func readWorker(root string) (workerState, error) {
 	}
 	return s, nil
 }
-func runNativeWorker(root, session string) int {
+func runNativeWorker(root, session string) (exitCode int) {
+	var detached atomic.Bool
 	var outputMu sync.Mutex
 	emit := func(state string) {
 		outputMu.Lock()
 		defer outputMu.Unlock()
+		if detached.Load() || regular(workerKeepPath(root, session)) {
+			return
+		}
 		_ = json.NewEncoder(os.Stdout).Encode(workerEvent{state})
 	}
 	if len(session) != 64 || validateHostRoot(root) != nil {
@@ -64,6 +77,10 @@ func runNativeWorker(root, session string) int {
 		return 1
 	}
 	defer lock.Close()
+	defer func() {
+		report, _ := json.Marshal(workerResult{Session: session, Saved: exitCode == 0})
+		_ = atomicWrite(workerResultPath(root), report)
+	}()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	if e = initializeSave(ctx, root); e != nil {
@@ -135,18 +152,16 @@ func runNativeWorker(root, session string) int {
 	}()
 	exited := make(chan error, 1)
 	go func() { exited <- command.Wait() }()
-	stopRequested := make(chan struct{}, 1)
+	stopRequested := make(chan bool, 1)
 	go func() {
 		scan := bufio.NewScanner(os.Stdin)
 		for scan.Scan() {
 			if strings.TrimSpace(scan.Text()) == "stop" {
-				break
+				stopRequested <- true
+				return
 			}
 		}
-		select {
-		case stopRequested <- struct{}{}:
-		default:
-		}
+		stopRequested <- false
 	}()
 	heartbeat := time.NewTicker(2 * time.Second)
 	defer heartbeat.Stop()
@@ -158,7 +173,7 @@ func runNativeWorker(root, session string) int {
 	var stoppedAt time.Time
 	signalSent := false
 	writeState := func() {
-		b, _ := json.Marshal(workerState{Session: session, PID: os.Getpid(), Ready: isReady && !stopping, At: time.Now().Unix(), Version: 2, ServerPID: command.Process.Pid, Stopping: stopping})
+		b, _ := json.Marshal(workerState{Session: session, PID: os.Getpid(), Ready: isReady && !stopping, At: time.Now().Unix(), Version: 3, ServerPID: command.Process.Pid, Stopping: stopping, Detached: detached.Load()})
 		_ = atomicWrite(workerStatePath(root), b)
 	}
 	writeState()
@@ -168,6 +183,7 @@ func runNativeWorker(root, session string) int {
 			_ = os.Remove(workerStatePath(root))
 		}
 		_ = os.Remove(workerStopPath(root, session))
+		_ = os.Remove(workerKeepPath(root, session))
 	}()
 	requestStop := func() {
 		if stopping {
@@ -188,8 +204,14 @@ func runNativeWorker(root, session string) int {
 				writeState()
 				emit("ready")
 			}
-		case <-stopRequested:
-			requestStop()
+		case explicit := <-stopRequested:
+			keep, err := os.ReadFile(workerKeepPath(root, session))
+			if !explicit && isReady && !stopping && err == nil && string(keep) == session {
+				detached.Store(true)
+				writeState()
+			} else {
+				requestStop()
+			}
 		case <-poll.C:
 			if stopping && !signalSent && runtime.GOOS == "windows" && time.Since(stoppedAt) > 5*time.Second {
 				signalSent = true
@@ -365,6 +387,28 @@ func (h *HostController) Start(ctx context.Context, root string) error {
 		}
 	}
 }
+func (h *HostController) KeepRunning() error {
+	h.operation.Lock()
+	defer h.operation.Unlock()
+	h.mu.Lock()
+	root, session := h.root, h.session
+	h.mu.Unlock()
+	state, err := readWorker(root)
+	if err != nil || !state.Ready || state.Stopping {
+		return errors.New("Мир ещё запускается или уже завершает работу")
+	}
+	if state.Version < 3 {
+		return errors.New("У этого мира запущен прежний сервер. Сохрани и останови его один раз, затем снова открой мир")
+	}
+	if state.Detached {
+		return nil
+	}
+	if state.Session != session {
+		return errors.New("Не удалось подтвердить сервер этого окна")
+	}
+	return atomicWrite(workerKeepPath(root, session), []byte(session))
+}
+
 func (h *HostController) Stop(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, 40*time.Second)
 	defer cancel()
@@ -373,6 +417,7 @@ func (h *HostController) Stop(ctx context.Context) error {
 	h.mu.Lock()
 	input, done, root := h.input, h.done, h.root
 	h.mu.Unlock()
+	var adopted workerState
 	if input != nil {
 		if _, e := io.WriteString(input, "stop\n"); e != nil {
 			select {
@@ -396,6 +441,7 @@ func (h *HostController) Stop(ctx context.Context) error {
 			}
 			return errors.New("Сервер удерживает базу, но его состояние недоступно")
 		}
+		adopted = s
 		if e = atomicWrite(workerStopPath(root, s.Session), []byte("stop\n")); e != nil {
 			return e
 		}
@@ -423,6 +469,13 @@ func (h *HostController) Stop(ctx context.Context) error {
 	defer timer.Stop()
 	select {
 	case <-done:
+		if adopted.Version >= 3 {
+			var report workerResult
+			data, err := os.ReadFile(workerResultPath(root))
+			if err != nil || json.Unmarshal(data, &report) != nil || report.Session != adopted.Session || !report.Saved {
+				return errors.New("Сервер остановлен, но сохранение не подтверждено. Открой журнал и проверь резервные копии")
+			}
+		}
 		return h.stopResult()
 	case <-ctx.Done():
 		return ctx.Err()

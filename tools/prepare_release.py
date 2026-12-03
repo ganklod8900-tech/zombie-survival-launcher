@@ -36,7 +36,7 @@ out.mkdir(parents=True)
 env={**os.environ,'GOOS':'windows','GOARCH':'386','CGO_ENABLED':'0'}
 subprocess.run([a.go,'build','-trimpath','-ldflags=-H=windowsgui -s -w','-o',str(out/'ZS-Launcher.exe'),'.'],cwd=launcher,env=env,check=True)
 subprocess.run([a.go,'build','-trimpath','-ldflags=-s -w','-o',str(out/'ZS-Publish.exe'),'./cmd/release'],cwd=launcher,env=env,check=True)
-subprocess.run([a.go,'run','./cmd/release','--key',str(key),'--version',a.tag.removeprefix('v'),'--bundle','assets/server.zip','--base-url','https://github.com/ganklod8900-tech/zombie-survival-launcher/releases/download/'+a.tag,'--out',str(out)],cwd=launcher,check=True)
+subprocess.run([a.go,'run','./cmd/release','--key',str(key),'--version',a.tag.removeprefix('v'),'--bundle','assets/server.zip','--launcher-exe',str(out/'ZS-Launcher.exe'),'--base-url','https://github.com/ganklod8900-tech/zombie-survival-launcher/releases/download/'+a.tag,'--out',str(out)],cwd=launcher,check=True)
 shutil.copy2(launcher/'server.json',out/'server.json')
 shutil.copy2(out/'ZS-Launcher.exe',out/('ZS-Launcher-'+a.tag+'.exe'))
 with zipfile.ZipFile(out/'ZS-Launcher-Windows.zip','w',zipfile.ZIP_DEFLATED) as z:

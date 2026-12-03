@@ -47,6 +47,7 @@ var hostOperation bool
 var busy bool
 var serverStatusField uintptr
 var playButton uintptr
+var readyLauncherUpdate string
 
 const wmResult = 0x8001
 const chooseID = 100
@@ -69,6 +70,9 @@ type result struct {
 	World                                *homeWorld
 	WorldSerial                          uint64
 	Stage                                int
+	GameStarting, OwnGame                bool
+	Address                              string
+	LauncherUpdate                       string
 }
 
 var messages = make(chan result, 128)
@@ -128,7 +132,7 @@ func control(class, label string, style uint32, x, y, w, h, id int) uintptr {
 func controlAt(parent uintptr, class, label string, style uint32, x, y, w, h, id int) uintptr {
 	v, _, _ := createWindow.Call(0, up(class), up(label), uintptr(style|0x50000000), uintptr(px(x)), uintptr(px(y)), uintptr(px(w)), uintptr(px(h)), parent, uintptr(id), 0, 0)
 	sendMessage.Call(v, 0x30, bodyFont, 1)
-	if themeReady && parent == hwnd && class == "STATIC" && y >= 198 && y < 570 {
+	if themeReady && parent == hwnd && class == "STATIC" && y >= 160 && y < 662 {
 		cardControls[v] = true
 	}
 	if themeReady && class == "BUTTON" && style&0xF != 3 {
@@ -164,7 +168,7 @@ func persist() {
 	}
 }
 func post(r result) {
-	if r.Done || r.ServerStatus != "" || r.CopyAck != nil || r.World != nil || r.Stage > 0 {
+	if r.Done || r.ServerStatus != "" || r.CopyAck != nil || r.World != nil || r.Stage > 0 || r.GameStarting || r.LauncherUpdate != "" {
 		select {
 		case messages <- r:
 		case <-rootContext.Done():
@@ -232,7 +236,8 @@ func pickFolder() string {
 	}
 	return syscall.UTF16ToString(b)
 }
-func pick(title, filter string, save bool) string {
+func pick(title, filter string, save bool) string { return pickExt(title, filter, save, "zip") }
+func pickExt(title, filter string, save bool, extension string) string {
 	b := make([]uint16, 32768)
 	f := utf16.Encode([]rune(filter))
 	f = append(f, 0)
@@ -242,7 +247,7 @@ func pick(title, filter string, save bool) string {
 	if save {
 		call = "GetSaveFileNameW"
 		of.Flags |= 2
-		of.DefExt = ptr("zip")
+		of.DefExt = ptr(extension)
 	} else {
 		of.Flags |= 0x1000
 	}
@@ -353,7 +358,10 @@ func command(id int) {
 		}
 		startTask("Проверяю подписанное обновление…", func() (string, string, error) {
 			version, e := syncRelease(rootContext, updateSource, filepath.Join(cacheRoot(preferences, appDir), "releases"), func(s string) { post(result{Text: s}) })
-			return "Пакет сервера мода " + version + " загружен. Его можно экспортировать владельцу сервера.", "", e
+			if e == nil && versionGreater(version, launcherVersion) {
+				return "Мод " + version + " проверен. Для игры с ним открой «Обновить лаунчер». Текущий мир доступен.", "", nil
+			}
+			return "Пакет мода " + version + " проверен. Локальный мир подключит его при следующем запуске.", "", e
 		})
 	case serverID:
 		file := pick("Сохранить комплект сервера для владельца", "ZIP-архив сервера\x00*.zip\x00", true)
@@ -385,7 +393,7 @@ func command(id int) {
 			errorBox(e)
 		}
 	case helpID:
-		user32.NewProc("MessageBoxW").Call(hwnd, up("МОЙ МИР: нажми «Играть». Лаунчер сам подготовит игру, запустит сервер и подключится. GTA нужно выбрать один раз.\n\nУ ДРУГА: вставь личное приглашение, полученное от хоста, и нажми «Играть». Приглашение запомнится.\n\nПри первом запуске выбери свою GTA или ZIP с её копией. Все сетевые компоненты установятся автоматически. Разреши установку Microsoft в запросе Windows, если он появится.\n\nВ игровом окне входа нажми Ctrl+V и Enter: токен уже скопирован.\n\n«Пригласить друга» создаёт персональный код. Для игры через Интернет нужен общий VPN или доступный UDP-порт хоста.\n\nКнопка «Выйти» сохраняет мир и останавливает сервер. Python не нужен. GTA в комплект не входит."), up("Как играть"), 0x40)
+		user32.NewProc("MessageBoxW").Call(hwnd, up("МОЙ МИР: нажми «Играть». Лаунчер сам подготовит игру, запустит сервер и подключится. GTA нужно выбрать один раз.\n\nУ ДРУГА: вставь личное приглашение или адрес и нажми «Подключиться». Личное приглашение запомнится.\n\nПри первом запуске выбери свою GTA или ZIP с её копией. Все сетевые компоненты установятся автоматически. Разреши установку Microsoft в запросе Windows, если он появится.\n\nВ игровом окне входа нажми Ctrl+V и Enter: токен уже скопирован.\n\n«Пригласить друга» создаёт персональный код. Для игры через Интернет нужен общий VPN или доступный UDP-порт хоста.\n\nПри выходе можно сохранить и остановить мир или оставить сервер для друзей. Python не нужен. Для первого запуска нужна классическая GTA SA."), up("Как играть"), 0x40)
 	}
 }
 func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
@@ -393,6 +401,11 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 		return v
 	}
 	switch msg {
+	case 0x4A:
+		if h == hwnd && readInviteMessage(l) {
+			return 1
+		}
+		return 0
 	case 0x400: // DM_GETDEFID for keyboard activation through IsDialogMessage
 		if h == hwnd {
 			return uintptr(playID) | (0x534B << 16)
@@ -401,10 +414,24 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 			return uintptr(makeInviteID) | (0x534B << 16)
 		}
 	case 0x111:
+		if int(w&0xffff) == historyHomeID {
+			if w>>16 == 1 && !busy {
+				i, _, _ := sendMessage.Call(historyField, 0x147, 0, 0)
+				if i > 0 && i <= uintptr(len(preferences.RecentServers)) {
+					setText.Call(invitationField, up(preferences.RecentServers[i-1]))
+					setText.Call(passwordField, up(""))
+					probeStatus()
+				}
+			}
+			return 0
+		}
 		// Only process edit notifications belonging to the active home screen.
 		if (w>>16)&0xffff == 0x300 && (l == nameField || l == invitationField) {
 			worldProbeSerial++
 			worldProbeBusy = false
+			if !busy && worldDetail != 0 {
+				refreshWorldCard()
+			}
 			return 0
 		}
 		if int(w&0xffff) == cancelPlayID {
@@ -422,6 +449,14 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 		for {
 			select {
 			case r := <-messages:
+				if r.LauncherUpdate != "" {
+					readyLauncherUpdate = r.LauncherUpdate
+				}
+				if r.GameStarting {
+					startingGame, ownGame = true, r.OwnGame
+					startDeadline = time.Now().Add(45 * time.Second)
+					pendingAddress = r.Address
+				}
 				if r.CopyAck != nil {
 					r.CopyAck <- copyClipboard(r.Clipboard)
 				}
@@ -465,6 +500,12 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 					busy = false
 					showStage(0)
 					refreshWorldCard()
+					if panel != 0 && settingsPage == 3 {
+						refreshBackups()
+					}
+					if settingsNotice != 0 {
+						setText.Call(settingsNotice, up(r.Text))
+					}
 					probeStatus()
 					hostOperation = false
 					operationCancel = nil
@@ -483,6 +524,11 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 							playSelected(own)
 						}
 					}
+					if readyLauncherUpdate != "" && !closePending && r.Code == "ok" {
+						digest := readyLauncherUpdate
+						readyLauncherUpdate = ""
+						offerLauncherUpdate(digest)
+					}
 					if closePending {
 						closePending = false
 						if closingServer && r.Code != "ok" {
@@ -499,6 +545,14 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 			}
 		}
 	case 0x113:
+		if h != hwnd {
+			break
+		}
+		if w == 2 {
+			monitorGame()
+			updatePlayLabel()
+			return 0
+		}
 		refreshHostLabel()
 		updatePlayLabel()
 		if preferences.AutoStatus {
@@ -524,6 +578,8 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 			hostStatusField = 0
 			credentialsField = 0
 			friendsField = 0
+			savesList = 0
+			settingsNotice = 0
 			return 0
 		}
 		requestClose()
@@ -539,6 +595,13 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 	return v
 }
 func main() {
+	if len(os.Args) == 5 && os.Args[1] == "--activate-update" {
+		pid, _ := strconv.Atoi(os.Args[3])
+		if err := runUpdateWorker(os.Args[2], pid, os.Args[4]); err != nil {
+			errorBox(err)
+		}
+		return
+	}
 	if len(os.Args) == 4 && os.Args[1] == "--signal-server" {
 		pid, _ := strconv.Atoi(os.Args[3])
 		os.Exit(runServerSignal(os.Args[2], pid))
@@ -557,6 +620,12 @@ func main() {
 	mutex, _, mutexError := kernel32.NewProc("CreateMutexW").Call(0, 0, up("Local\\ZSCoopLauncher"))
 	if mutexError == syscall.Errno(183) {
 		syscall.CloseHandle(syscall.Handle(mutex))
+		if link := cliInvitation(); link != "" {
+			if err := forwardInvitation(link); err != nil {
+				errorBox(err)
+			}
+			return
+		}
 		if recoverPreviousLauncher() {
 			mutex, _, mutexError = kernel32.NewProc("CreateMutexW").Call(0, 0, up("Local\\ZSCoopLauncher"))
 		}
@@ -566,11 +635,7 @@ func main() {
 		}
 	}
 	defer syscall.CloseHandle(syscall.Handle(mutex))
-	local := os.Getenv("LOCALAPPDATA")
-	if local == "" {
-		local, _ = os.UserConfigDir()
-	}
-	appDir = filepath.Join(local, "ZSCoopLauncher")
+	appDir = localApplicationDir()
 	if e := os.MkdirAll(appDir, 0700); e != nil {
 		errorBox(e)
 		return
@@ -584,8 +649,9 @@ func main() {
 	if v, _, _ := user32.NewProc("RegisterClassExW").Call(uintptr(unsafe.Pointer(&cls))); v == 0 {
 		return
 	}
+	configureWindowDPI()
 	fitLauncher()
-	hwnd, _, _ = createWindow.Call(0, uintptr(unsafe.Pointer(cls.Name)), up("Zombie Survival v"+launcherVersion+" — Играть"), 0x00CA0000, 100, 0, uintptr(px(950)), uintptr(px(830)), 0, 0, instance, 0)
+	hwnd, _, _ = createWindow.Call(0, uintptr(unsafe.Pointer(cls.Name)), up("Zombie Survival"), 0x00CA0000, integer(-2147483648), 0, uintptr(px(956)), uintptr(px(780)), 0, 0, instance, 0)
 	bodyFont, _, _ = gdi32.NewProc("CreateFontW").Call(integer(-int32(px(17))), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, up("Segoe UI"))
 	defer gdi32.NewProc("DeleteObject").Call(bodyFont)
 	headerFont, _, _ = gdi32.NewProc("CreateFontW").Call(integer(-int32(px(26))), 0, 0, 0, 700, 0, 0, 0, 1, 0, 0, 5, 0, up("Segoe UI"))
@@ -629,9 +695,20 @@ func main() {
 	initTheme()
 	defer closeTheme()
 	buildMainScreen(s)
+	if link := cliInvitation(); link != "" {
+		applyInviteLink(link)
+	}
+	if s.Game == "" {
+		if game := detectedGame(); game != "" {
+			setText.Call(gameField, up(game))
+			persist()
+		}
+	}
 	user32.NewProc("ShowWindow").Call(hwnd, 1)
 	user32.NewProc("UpdateWindow").Call(hwnd)
+	markLauncherReady()
 	user32.NewProc("SetTimer").Call(hwnd, 1, uintptr((10*time.Second)/time.Millisecond), 0)
+	user32.NewProc("SetTimer").Call(hwnd, 2, 1200, 0)
 	updatePlayLabel()
 	probeStatus()
 	var m message
@@ -667,22 +744,25 @@ func updatePlayLabel() {
 	if busy {
 		return
 	}
-	label := "Создать мой мир"
+	label := "Играть"
 	if preferences.PlayMode == "friend" {
-		label = "Войти к другу"
-	} else if currentWorld.exists || hostManager.Running() {
-		label = "Продолжить мой мир"
+		label = "Подключиться"
+	}
+	if observedGame {
+		label = "Вернуться в GTA"
+	} else if startingGame {
+		label = "Запускаем GTA…"
 	}
 	setText.Call(playButton, up(label))
 	refreshHome()
 }
 
 func showStage(stage int) {
-	labels := [...]string{"Состояние запуска", "1 из 3   ·   Установка клиента", "2 из 3   ·   Запуск мира", "3 из 3   ·   Подключение"}
+	labels := [...]string{"Состояние запуска", "Проверка файлов", "Подготовка мира", "Запуск open.mp", "Проверка сервера", "Подключение"}
 	if stage >= 0 && stage < len(labels) {
 		playStage = stage
 		setText.Call(worldStage, up(labels[stage]))
-		r := nativeRect{int32(px(55)), int32(px(606)), int32(px(884)), int32(px(611))}
+		r := nativeRect{int32(px(606)), int32(px(498)), int32(px(898)), int32(px(506))}
 		user32.NewProc("InvalidateRect").Call(hwnd, uintptr(unsafe.Pointer(&r)), 0)
 	}
 }

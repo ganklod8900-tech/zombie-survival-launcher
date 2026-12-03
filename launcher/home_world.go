@@ -13,16 +13,18 @@ var campaignNames = [...]string{
 }
 
 type homeWorld struct {
-	exists            bool
-	location, chapter string
+	exists                   bool
+	location, chapter, saved string
 }
 
 func readHomeWorld(ctx context.Context, root, nickname string) homeWorld {
 	var world homeWorld
-	if _, err := os.Stat(savePath(root)); err != nil {
+	info, err := os.Stat(savePath(root))
+	if err != nil {
 		return world
 	}
 	world.exists = true
+	world.saved = info.ModTime().Local().Format("02.01 в 15:04")
 	db, err := openSave(ctx, savePath(root), true)
 	if err != nil {
 		return world

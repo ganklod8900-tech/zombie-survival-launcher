@@ -50,6 +50,9 @@ type Settings struct {
 	HostFriends        bool             `json:"host_friends"`
 	PlayMode           string           `json:"play_mode,omitempty"`
 	InviteHost         string           `json:"invite_host,omitempty"`
+	UseEmbeddedMod     bool             `json:"use_embedded_mod,omitempty"`
+	KeepWorldOpen      bool             `json:"keep_world_open,omitempty"`
+	RecentServers      []string         `json:"recent_servers,omitempty"`
 	AutoStatus         bool             `json:"auto_status"`
 }
 
@@ -97,6 +100,9 @@ func saveSettings(file string, s Settings) error {
 	return replaceFile(name, file)
 }
 func validateGame(dir string) error {
+	if dir == "" {
+		return errors.New("Выбери папку классической GTA San Andreas")
+	}
 	for _, name := range []string{"gta_sa.exe", "data/gta.dat", "models/gta3.img"} {
 		info, e := os.Stat(filepath.Join(dir, filepath.FromSlash(name)))
 		if e != nil || info.IsDir() {
@@ -226,6 +232,9 @@ func installGame(ctx context.Context, archive, versions string, progress func(st
 		return "", errors.New("В ZIP должна быть ровно одна копия классической GTA SA с gta_sa.exe")
 	}
 	if e = os.MkdirAll(versions, 0700); e != nil {
+		return "", e
+	}
+	if e = checkFreeSpace(versions, total); e != nil {
 		return "", e
 	}
 	stage, e := os.MkdirTemp(versions, ".install-")

@@ -5,10 +5,14 @@ package main
 import (
 	"context"
 	"fmt"
+	"net"
+	"net/url"
 	"strings"
 )
 
 var inviteWindow, inviteName, inviteAddress, inviteOutput uintptr
+
+const copyJoinLinkID = 147
 
 func openInviteWindow() {
 	if inviteWindow != 0 {
@@ -35,6 +39,7 @@ func openInviteWindow() {
 	buttons = append(buttons, makeButton)
 	ctl("STATIC", "Приглашение личное: отправь его только этому другу.", 0, 24, 350, 660, 24, 0)
 	inviteOutput = ctl("EDIT", "Здесь появится готовый код. Он также скопируется автоматически.", 0x00A00844, 24, 383, 660, 90, 0)
+	buttons = append(buttons, ctl("BUTTON", "Скопировать ссылку с адресом", 0x10000, 24, 475, 660, 32, copyJoinLinkID))
 	user32.NewProc("ShowWindow").Call(inviteWindow, 1)
 }
 func makeInvitation() {
@@ -113,6 +118,25 @@ func makeInvitation() {
 		if e = copyForPlay(ctx, code); e != nil {
 			return "", "", e
 		}
-		return "Приглашение скопировано. Отправь другу: он вставит код в режиме «У друга» и нажмёт «Играть».", "", nil
+		return "Приглашение скопировано. Отправь другу: он вставит код в режиме «У друга» и нажмёт «Подключиться».", "", nil
 	})
+}
+
+func copyJoinLink() {
+	address := strings.TrimSpace(text(inviteAddress))
+	s := settings()
+	if err := validateEndpoint(Settings{Host: address, Port: s.Port, Name: "Survivor"}, ""); err != nil {
+		errorBox(err)
+		return
+	}
+	if address == "127.0.0.1" || address == "0.0.0.0" || strings.EqualFold(address, "localhost") {
+		errorBox(fmt.Errorf("Укажи LAN, VPN или внешний адрес сервера"))
+		return
+	}
+	link := "zsurvival://join?address=" + url.QueryEscape(net.JoinHostPort(address, s.Port))
+	if err := copyClipboard(link); err != nil {
+		errorBox(err)
+		return
+	}
+	setText.Call(inviteOutput, up("Ссылка скопирована. Она передаёт только адрес. Для первого входа отправь другу также личное приглашение."))
 }

@@ -156,6 +156,12 @@ func downloadWithLimit(ctx context.Context, url, digest, destination string, lim
 			response.Body.Close()
 			return errors.New("Файл превышает лимит 150 МБ")
 		}
+		if total > offset {
+			if e := checkFreeSpace(filepath.Dir(destination), uint64(total-offset)); e != nil {
+				response.Body.Close()
+				return e
+			}
+		}
 		meta = partialMeta{URL: url, SHA: digest, ETag: response.Header.Get("ETag")}
 		if e = savePartialMeta(metaFile, meta); e != nil {
 			response.Body.Close()

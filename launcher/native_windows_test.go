@@ -128,6 +128,44 @@ func TestWindowsRealOpenMPGracefulStop(t *testing.T) {
 	if len(copies) < 4 {
 		t.Fatal("launch/final backups missing")
 	}
+	t.Run("KeepWorldAfterLauncherCloses", func(t *testing.T) {
+		if err := h.Start(ctx, root); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = h.Stop(ctx) })
+		if err := h.KeepRunning(); err != nil {
+			t.Fatal(err)
+		}
+		h.mu.Lock()
+		input := h.input
+		h.mu.Unlock()
+		if err := input.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if err := waitPrepared(ctx, 100*time.Millisecond, func() bool {
+			state, err := readWorker(root)
+			return err == nil && state.Detached
+		}); err != nil {
+			t.Fatal(err)
+		}
+		var reopened HostController
+		reopened.SetRoot(root)
+		if !reopened.Running() {
+			t.Fatal("reopened launcher did not find the same world")
+		}
+		if err := verifyManagedEndpoint(ctx, root, "27993"); err != nil {
+			t.Fatal(err)
+		}
+		if err := reopened.Stop(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if reopened.Running() {
+			t.Fatal("adopted world is still running after save and stop")
+		}
+		if err := checkSave(ctx, savePath(root)); err != nil {
+			t.Fatal(err)
+		}
+	})
 	// Reproduce the old Windows supervisor: ASCII stdin does not stop _O_U16TEXT.
 	raw := exec.Command(filepath.Join(root, "omp-server.exe"))
 	raw.Dir = root

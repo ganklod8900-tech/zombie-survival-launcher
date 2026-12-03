@@ -53,7 +53,18 @@ func ensureGameChosen(own bool) bool {
 	return validateGame(settings().Game) == nil
 }
 func chooseOrInstallGame() {
-	file := pick("Выбери gta_sa.exe, свой ZIP с GTA или установщик", "GTA / архив / установщик\x00gta_sa.exe;*.zip;*.exe\x00", false)
+	reply, _, _ := user32.NewProc("MessageBoxW").Call(hwnd, up("Для мода нужна классическая GTA San Andreas. Например, C:\\Games\\GTA San Andreas.\r\n\r\nДа — выбрать папку установленной игры.\r\nНет — выбрать свою копию в ZIP или установщик."), up("Подготовка GTA San Andreas"), 0x23)
+	if reply == 6 {
+		dir := pickFolder()
+		if dir != "" {
+			setInstalledGame(dir)
+		}
+		return
+	}
+	if reply != 7 {
+		return
+	}
+	file := pick("Выбери ZIP со своей GTA или установщик", "GTA / архив / установщик\x00gta_sa.exe;*.zip;*.exe\x00", false)
 	if file == "" {
 		return
 	}
@@ -69,15 +80,7 @@ func chooseOrInstallGame() {
 		return
 	}
 	if strings.EqualFold(filepath.Base(file), "gta_sa.exe") {
-		dir := filepath.Dir(file)
-		if e := validateGame(dir); e != nil {
-			errorBox(e)
-			return
-		}
-		setText.Call(gameField, up(dir))
-		persist()
-		refreshHome()
-		status("GTA выбрана. Нажми «Играть».")
+		setInstalledGame(filepath.Dir(file))
 		return
 	}
 	if e := validateInstaller(file); e != nil {
@@ -89,4 +92,15 @@ func chooseOrInstallGame() {
 	} else {
 		status("Открыт твой установщик GTA. Заверши его, затем нажми «Играть» и укажи установленную игру.")
 	}
+}
+
+func setInstalledGame(dir string) {
+	if err := validateGame(dir); err != nil {
+		errorBox(err)
+		return
+	}
+	setText.Call(gameField, up(dir))
+	persist()
+	refreshHome()
+	status("GTA найдена. Лаунчер подготовит остальные компоненты при запуске.")
 }

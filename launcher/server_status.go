@@ -14,18 +14,19 @@ import (
 )
 
 type ServerInfo struct {
-	AllowedClients string `json:"allowed_clients"`
-	Instance       string `json:"instance"`
-	Name           string `json:"name"`
-	Mode           string `json:"mode"`
-	Slots          int    `json:"slots"`
-	MaxSlots       int    `json:"max_slots"`
-	Humans         int    `json:"humans"`
-	HumanLimit     int    `json:"human_limit"`
-	NPCs           int    `json:"npcs"`
-	Version        string `json:"version"`
-	State          string `json:"state"`
-	PingMS         int64  `json:"ping_ms"`
+	PasswordRequired bool   `json:"password_required"`
+	AllowedClients   string `json:"allowed_clients"`
+	Instance         string `json:"instance"`
+	Name             string `json:"name"`
+	Mode             string `json:"mode"`
+	Slots            int    `json:"slots"`
+	MaxSlots         int    `json:"max_slots"`
+	Humans           int    `json:"humans"`
+	HumanLimit       int    `json:"human_limit"`
+	NPCs             int    `json:"npcs"`
+	Version          string `json:"version"`
+	State            string `json:"state"`
+	PingMS           int64  `json:"ping_ms"`
 }
 
 func textValue(r *bytes.Reader, max int) (string, error) {
@@ -62,6 +63,7 @@ func parseInfo(data []byte) (ServerInfo, error) {
 	if players > max || max > 1000 {
 		return out, errors.New("Неверное число слотов")
 	}
+	out.PasswordRequired = password != 0
 	out.Slots = int(players)
 	out.MaxSlots = int(max)
 	var e error

@@ -42,22 +42,28 @@ func readSource(file string) (UpdateSource, error) {
 	e = json.Unmarshal(b, &s)
 	return s, e
 }
-func verifyRelease(raw, sig []byte, key string) (Release, error) {
-	var out Release
+func verifyPublisherSignature(raw, sig []byte, key string) error {
 	pub, e := base64.StdEncoding.DecodeString(key)
 	if e != nil || len(pub) != ed25519.PublicKeySize {
-		return out, errors.New("Неверный публичный ключ обновлений")
+		return errors.New("Неверный публичный ключ обновлений")
 	}
 	signature, e := base64.StdEncoding.DecodeString(strings.TrimSpace(string(sig)))
 	if e != nil || len(signature) != ed25519.SignatureSize || !ed25519.Verify(pub, raw, signature) {
-		return out, errors.New("Подпись обновления не совпала; файлы не установлены")
+		return errors.New("Подпись обновления не совпала; файлы не установлены")
+	}
+	return nil
+}
+func verifyRelease(raw, sig []byte, key string) (Release, error) {
+	var out Release
+	if err := verifyPublisherSignature(raw, sig, key); err != nil {
+		return out, err
 	}
 	decoder := json.NewDecoder(strings.NewReader(string(raw)))
 	decoder.DisallowUnknownFields()
-	if e = decoder.Decode(&out); e != nil {
+	if e := decoder.Decode(&out); e != nil {
 		return out, e
 	}
-	if e = decoder.Decode(new(any)); e != io.EOF {
+	if e := decoder.Decode(new(any)); e != io.EOF {
 		return out, errors.New("Лишние данные в манифесте")
 	}
 	h, e := hex.DecodeString(out.ServerSHA)
@@ -172,32 +178,37 @@ func syncRelease(ctx context.Context, source UpdateSource, cache string, progres
 	return release.Version, nil
 }
 func cachedServer(cache string, source UpdateSource) ([]byte, error) {
+	_, data, err := cachedServerRelease(cache, source)
+	return data, err
+}
+func cachedServerRelease(cache string, source UpdateSource) (Release, []byte, error) {
 	b, e := os.ReadFile(filepath.Join(cache, "active.json"))
 	if e != nil {
-		return nil, e
+		return Release{}, nil, e
 	}
 	var active struct {
 		Manifest  string `json:"manifest"`
 		Signature string `json:"signature"`
 	}
 	if e = json.Unmarshal(b, &active); e != nil {
-		return nil, e
+		return Release{}, nil, e
 	}
 	raw, e := base64.StdEncoding.DecodeString(active.Manifest)
 	if e != nil {
-		return nil, e
+		return Release{}, nil, e
 	}
 	release, e := verifyRelease(raw, []byte(active.Signature), source.PublicKey)
 	if e != nil {
-		return nil, e
+		return Release{}, nil, e
 	}
 	file := filepath.Join(cache, release.ServerSHA, "zs-server.zip")
 	h, e := hashFile(file)
 	if e != nil {
-		return nil, e
+		return Release{}, nil, e
 	}
 	if h != release.ServerSHA {
-		return nil, errors.New("Сохранённый пакет повреждён")
+		return Release{}, nil, errors.New("Сохранённый пакет повреждён")
 	}
-	return os.ReadFile(file)
+	data, err := os.ReadFile(file)
+	return release, data, err
 }
