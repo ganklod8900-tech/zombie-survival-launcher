@@ -37,7 +37,9 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: graphics-d3d9-fixture
-          path: ${{ runner.temp }}/zs-graphics-fixture.bmp
+          path: |
+            ${{ runner.temp }}/zs-graphics-fixture.bmp
+            ${{ runner.temp }}/zs-architecture-fixture.bmp
           if-no-files-found: ignore
       - name: Build and capture launcher
         working-directory: launcher
