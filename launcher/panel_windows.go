@@ -62,7 +62,7 @@ func openPanelTab(first int) {
 		return
 	}
 	instance, _, _ := kernel32.NewProc("GetModuleHandleW").Call(0)
-	panel, _, _ = createWindow.Call(0, up("ZSCoopLauncherWindow"), up("Настройки · Zombie Survival"), 0x00CA0000, 120, 50, uintptr(px(900)), uintptr(px(535)), hwnd, 0, instance, 0)
+	panel, _, _ = createWindow.Call(0, up("ZSCoopLauncherWindow"), up("Настройки · Zombie Survival"), 0x00CA0000, 120, 50, uintptr(px(900)), uintptr(px(550)), hwnd, 0, instance, 0)
 	if panel == 0 {
 		errorBox(fmt.Errorf("Не удалось открыть настройки"))
 		return
@@ -105,8 +105,8 @@ func openPanelTab(first int) {
 	for i, name := range []string{"Игра", "Графика", "Сервер", "Сохранения", "Файлы", "Диагностика"} {
 		btn(name, 18+i*143, 18, 135, tabFirstID+i)
 	}
-	btn("Сохранить настройки", 20, 435, 245, applyID)
-	settingsNotice = ctl("STATIC", "", 0, 282, 441, 570, 33, 0)
+	btn("Сохранить настройки", 20, 450, 245, applyID)
+	settingsNotice = ctl("STATIC", "", 0, 282, 457, 570, 33, 0)
 	page = 0
 	lab("Классическая GTA San Andreas", 20, 85, 350)
 	btn("Выбрать GTA…", 20, 124, 245, chooseID)
@@ -173,6 +173,7 @@ func openPanelTab(first int) {
 	btn("Проверить файлы", 248, 361, 225, checkID)
 	btn("Обновить лаунчер", 495, 361, 205, updateProgramID)
 	btn("Очистить кэш", 714, 361, 131, cleanID)
+	btn("Экспортировать сервер…", 580, 404, 265, serverID)
 	page = 5
 	lab("Лаунчер v"+launcherVersion+" для Windows", 20, 90, 805)
 	autoField = check("Проверять состояние сервера автоматически", 20, 130, 660, preferences.AutoStatus)

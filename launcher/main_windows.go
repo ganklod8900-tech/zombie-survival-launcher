@@ -427,6 +427,16 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 		}
 		// Only process edit notifications belonging to the active home screen.
 		if (w>>16)&0xffff == 0x300 && (l == nameField || l == invitationField) {
+			if l == invitationField {
+				mask := uintptr(0)
+				if strings.HasPrefix(strings.TrimSpace(text(invitationField)), "ZS1:") {
+					mask = '•'
+				}
+				if current, _, _ := sendMessage.Call(invitationField, 0xD2, 0, 0); current != mask {
+					sendMessage.Call(invitationField, 0xCC, mask, 0)
+					user32.NewProc("InvalidateRect").Call(invitationField, 0, 1)
+				}
+			}
 			worldProbeSerial++
 			worldProbeBusy = false
 			if !busy && worldDetail != 0 {
@@ -498,7 +508,9 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 				}
 				if r.Done {
 					busy = false
-					showStage(0)
+					if r.Code == "ok" || r.Code == "canceled" {
+						showStage(0)
+					}
 					refreshWorldCard()
 					if panel != 0 && settingsPage == 3 {
 						refreshBackups()

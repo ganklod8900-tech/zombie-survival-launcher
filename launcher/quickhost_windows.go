@@ -101,15 +101,16 @@ func playSelected(own bool) {
 		status("Клиент уже запускает GTA.")
 		return
 	}
-	if !ensureGameChosen(own) {
-		return
-	}
 	s := settings()
 	var invitation Invitation
 	passwordInput := text(passwordField)
 	if own {
 		if !accountNameRE.MatchString(s.Name) {
 			errorBox(fmt.Errorf("Ник: 3–24 латинских буквы, цифры или _. Например Survivor"))
+			return
+		}
+		if _, err := strconv.Atoi(s.Port); err != nil {
+			errorBox(fmt.Errorf("Укажи порт UDP в настройках сервера"))
 			return
 		}
 		if !hostManager.Running() && checkLocalPort(s.Port) != nil {
@@ -144,6 +145,10 @@ func playSelected(own bool) {
 		}
 		s.Host, s.Port, s.Name = invitation.Host, invitation.Port, invitation.Name
 	}
+	if !ensureGameChosen(own) {
+		return
+	}
+	s.Game = settings().Game
 	persist()
 	hostOperation = own
 	startCancelableTask("Готовлю игру…", func(ctx context.Context) (string, string, error) {
@@ -256,6 +261,9 @@ func playSelected(own bool) {
 }
 
 func checkFriendServer(info ServerInfo, password string) error {
+	if info.State != "" && info.State != "ready" {
+		return fmt.Errorf("Сервер ответил, но мир ещё не готов. Попроси друга проверить сохранения и повтори вход")
+	}
 	if !accepts037(info) {
 		reported := strings.TrimSpace(info.AllowedClients)
 		if reported == "" {

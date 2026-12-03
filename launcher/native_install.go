@@ -13,7 +13,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
-	"time"
 )
 
 const nativeRuntimeURL = "https://github.com/openmultiplayer/open.mp/releases/download/v1.6.7.3218/open.mp-win-x86.zip"
@@ -141,32 +140,9 @@ func installGameBundle(root string, bundle []byte) error {
 	if !schemaOK || len(files["gamemodes/zs.amx"]) == 0 || len(files["config.json"]) == 0 {
 		return errors.New("Неполный комплект")
 	}
-	backupDir := filepath.Join(root, ".code-backup", time.Now().UTC().Format("20060102T150405.000000000"))
-	for name, b := range files {
-		target := filepath.Join(root, filepath.FromSlash(name))
-		if e = noLinkedParents(root, target); e != nil {
-			return e
-		}
-		if name == "config.json" && regular(target) {
-			continue
-		}
-		old, e := os.ReadFile(target)
-		if e == nil {
-			if bytes.Equal(old, b) {
-				continue
-			}
-			if e = atomicWrite(filepath.Join(backupDir, filepath.FromSlash(name)), old); e != nil {
-				return e
-			}
-		} else if !os.IsNotExist(e) {
-			return e
-		}
-		if e = atomicWrite(target, b); e != nil {
-			return e
-		}
-	}
-	return nil
+	return applyBundleFiles(root, files)
 }
+
 func installRuntimeZip(root, file string) error {
 	z, e := zip.OpenReader(file)
 	if e != nil {

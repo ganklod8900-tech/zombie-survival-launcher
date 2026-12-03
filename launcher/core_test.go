@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -56,7 +57,7 @@ func TestSettingsAtomicAndNoCredentials(t *testing.T) {
 		t.Fatal(e)
 	}
 	got := loadSettings(file)
-	if got != s {
+	if !reflect.DeepEqual(got, s) {
 		t.Fatal(got)
 	}
 	b, _ := os.ReadFile(file)

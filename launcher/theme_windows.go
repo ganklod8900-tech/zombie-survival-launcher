@@ -237,9 +237,15 @@ func themeMessage(h uintptr, msg uint32, w, l uintptr) (uintptr, bool) {
 		drawThemedButton((*drawInfo)(unsafe.Pointer(l)))
 		return 1, true
 	case 0x138, 0x133, 0x134, 0x135:
+		if l != 0 && (l == titleLabel || l == subtitleLabel) {
+			gdi32.NewProc("SetTextColor").Call(w, colorText)
+			gdi32.NewProc("SetBkMode").Call(w, 1)
+			hollow, _, _ := gdi32.NewProc("GetStockObject").Call(5)
+			return hollow, true
+		}
 		gdi32.NewProc("SetTextColor").Call(w, colorText)
 		gdi32.NewProc("SetBkColor").Call(w, colorBackground)
-		if msg == 0x133 || l == statusField || l == nameField || l == invitationField {
+		if msg == 0x133 || l == statusField || l == nameField || l == invitationField || l == passwordField || msg == 0x134 {
 			gdi32.NewProc("SetBkColor").Call(w, colorEdit)
 			return editBrush, true
 		}

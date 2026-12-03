@@ -29,7 +29,7 @@ const (
 )
 
 var invitationField, modeTitle, modeHint, ownModeButton, friendModeButton, cancelButton, gameSummary uintptr
-var worldDetail, worldStage, stopHomeButton, inviteHomeButton, historyField, journalButton uintptr
+var worldDetail, worldStage, stopHomeButton, inviteHomeButton, historyField, journalButton, titleLabel, subtitleLabel uintptr
 var observedGame, startingGame, ownGame bool
 var startDeadline time.Time
 var pendingAddress string
@@ -41,10 +41,10 @@ var operationCancel context.CancelFunc
 var closePending, closingServer bool
 
 func buildMainScreen(s Settings) {
-	title := control("STATIC", "ZOMBIE SURVIVAL", 0, 38, 42, 494, 58, 0)
-	sendMessage.Call(title, 0x30, heroFont, 1)
-	title = control("STATIC", "Сан-Андреас после эвакуации", 0, 42, 103, 474, 30, 0)
-	sendMessage.Call(title, 0x30, bodyFont, 1)
+	titleLabel = control("STATIC", "ZOMBIE SURVIVAL", 0, 38, 42, 494, 58, 0)
+	sendMessage.Call(titleLabel, 0x30, heroFont, 1)
+	subtitleLabel = control("STATIC", "Сан-Андреас после эвакуации", 0, 42, 103, 474, 30, 0)
+	sendMessage.Call(subtitleLabel, 0x30, bodyFont, 1)
 	gameField = field(s.Game, 0, 0, 1, false)
 	hostField = field(s.Host, 0, 0, 1, false)
 	portField = field(s.Port, 0, 0, 1, false)
@@ -301,15 +301,25 @@ func monitorGame() {
 	}
 	port, root := preferences.Port, preferences.HostDir
 	startTask("Проверяем, остались ли игроки в мире…", func() (string, string, error) {
-		ctx, cancel := context.WithTimeout(rootContext, 3*time.Second)
+		ctx, cancel := context.WithTimeout(rootContext, 8*time.Second)
 		defer cancel()
 		worker, err := readWorker(root)
 		if err != nil {
 			return "Мир оставлен запущенным. Можно остановить его вручную.", "", nil
 		}
-		info, err := queryServer(ctx, "127.0.0.1", port)
-		if err != nil || validateLiveWorld(info, sessionInstance(worker.Session)) != nil || info.Humans != 0 {
-			return "Мир остался запущенным. Его можно остановить вручную.", "", nil
+		for {
+			info, err := queryServer(ctx, "127.0.0.1", port)
+			if err != nil || validateLiveWorld(info, sessionInstance(worker.Session)) != nil || info.Humans > 1 || info.Humans < 0 {
+				return "Мир остался запущенным. Его можно остановить вручную.", "", nil
+			}
+			if info.Humans == 0 {
+				break
+			}
+			select {
+			case <-ctx.Done():
+				return "В мире остался игрок. Сервер продолжает работать.", "", nil
+			case <-time.After(800 * time.Millisecond):
+			}
 		}
 		post(result{Text: "Игроков нет. Сохраняем мир…"})
 		err = hostManager.Stop(rootContext)

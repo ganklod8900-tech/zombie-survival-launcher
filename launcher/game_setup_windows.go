@@ -4,10 +4,11 @@ package main
 
 import (
 	"context"
-	"golang.org/x/sys/windows/registry"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"golang.org/x/sys/windows/registry"
 )
 
 var pendingPlay *bool
