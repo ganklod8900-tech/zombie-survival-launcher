@@ -1,0 +1,7 @@
+{
+  "minimum_launcher": "0.22.0",
+  "schema": 1,
+  "version": "0.26.0",
+  "server_url": "https://github.com/ganklod8900-tech/zombie-survival-launcher/releases/download/v0.26.0/zs-server.zip",
+  "server_sha256": "37623c1201111e401586d3e8baf8110860e8ec86e08f97ec269fe3642aeffcd7"
+}
