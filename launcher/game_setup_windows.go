@@ -88,7 +88,11 @@ func importGameForCurrentAction() {
 
 func setInstalledGame(dir string) bool {
 	if err := validateGame(dir); err != nil {
-		presentLaunchIssue(launchIssue{title: "Папка GTA не подошла", reason: err.Error(), code: "game_folder", action: retryLaunchAction})
+		if panel != 0 {
+			errorBox(err)
+		} else {
+			presentLaunchIssue(launchIssue{title: "Папка GTA не подошла", reason: err.Error(), code: "game_folder", action: retryLaunchAction})
+		}
 		return false
 	}
 	setText.Call(gameField, up(dir))

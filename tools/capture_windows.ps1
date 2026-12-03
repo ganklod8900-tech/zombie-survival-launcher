@@ -19,6 +19,8 @@ public class ZSNativeCapture {
 New-Item -ItemType Directory -Force $OutputDirectory | Out-Null
 $previousLocal = $env:LOCALAPPDATA
 $previousDPI = $env:ZS_UI_TEST_DPI
+$previousCompact = $env:ZS_UI_TEST_COMPACT
+$env:ZS_UI_TEST_COMPACT = $null
 $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP ('ZSVisualProfile-' + [guid]::NewGuid())
 $p = $null
 function Wait-Window([System.Diagnostics.Process]$process) {
@@ -120,6 +122,7 @@ try {
  if ($fixture.ExitCode -ne 0) {throw 'SQLite capture fixture did not initialize'}
  foreach ($dpi in @('96','120','144','192')) {
    $env:ZS_UI_TEST_DPI=$dpi
+   if ($dpi -eq "192") {$env:ZS_UI_TEST_COMPACT = "1"}
    $p=Start-Process $Executable -PassThru
    $window=Wait-Window $p
    Start-Sleep -Milliseconds 650
@@ -142,5 +145,6 @@ try {
 } finally {
  $env:LOCALAPPDATA=$previousLocal
  $env:ZS_UI_TEST_DPI=$previousDPI
+ $env:ZS_UI_TEST_COMPACT=$previousCompact
  if ($null -ne $p -and -not $p.HasExited) {$p.Kill()}
 }

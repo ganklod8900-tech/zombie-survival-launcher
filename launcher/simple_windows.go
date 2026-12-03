@@ -44,6 +44,8 @@ var startDeadline time.Time
 var pendingAddress string
 var rosterProbeAt time.Time
 var homeLayoutFriend bool
+var homeActionY = 430
+var homeLayoutReady bool
 var activeConnection gameConnection
 var worldProbeSerial uint64
 var worldProbeBusy bool
@@ -95,7 +97,7 @@ func buildMainScreen(s Settings) {
 	saveHomeButton = button("Миры и сохранения", 323, 495, 272, 35, savesHomeID)
 	worldStage = control("STATIC", "", 0, 55, 497, 404, 25, 0)
 	cancelButton = control("BUTTON", "Отменить", 0x10000, 474, 492, 121, 32, cancelPlayID)
-	statusField = control("EDIT", "", 0x00800844, 55, 556, 540, 64, 173)
+	statusField = control("EDIT", "", 0x00A00844, 55, 556, 540, 64, 173)
 	sendMessage.Call(statusField, 0x30, smallFont, 1)
 	issueActionButton = button("Повторить", 55, 624, 153, 28, issueActionID)
 	issueDetailsButton = button("Подробнее", 219, 624, 147, 28, issueDetailsID)
@@ -166,6 +168,7 @@ func setPlayMode(friend bool) {
 		preferences.PlayMode = "friend"
 	}
 	manualPassword = false
+	status("")
 	shownServer = nil
 	clearLaunchIssue()
 	worldProbeSerial++
@@ -213,7 +216,7 @@ func refreshWorldCard() {
 	personal := private == nil
 	nickY, nickLabelY, hintY := 266, 239, 312
 	if friend {
-		title, detail = "Подключение к другу", "Вставь личное приглашение или адрес сервера."
+		title, detail = "Подключение к другу", "Пример адреса · 192.168.1.20:7777"
 		presence, meta = "Нужен адрес сервера", ""
 		if personal {
 			detail = "Приглашение для " + inv.Name + " · " + net.JoinHostPort(inv.Host, inv.Port)
@@ -263,8 +266,9 @@ func refreshWorldCard() {
 	if observedGame && joinedGame == false {
 		presence = "GTA открыта"
 	}
-	if homeLayoutFriend != friend {
+	if !homeLayoutReady || homeLayoutFriend != friend {
 		homeLayoutFriend = friend
+		homeLayoutReady = true
 		moveControl(nameLabel, 55, nickLabelY, 252, 25)
 		moveControl(nameField, 55, nickY, 252, 36)
 		moveControl(nameHint, 55, hintY, 540, 24)
@@ -275,7 +279,16 @@ func refreshWorldCard() {
 	showControl(nameLabel, !friend || !personal)
 	showControl(nameField, !friend || !personal)
 	showControl(nameHint, !friend)
-	showControl(historyField, friend && len(preferences.RecentServers) > 0)
+	hasHistory := friend && len(preferences.RecentServers) > 0
+	showControl(historyField, hasHistory)
+	actionY := 357
+	if friend {
+		actionY = 404
+	}
+	if hasHistory {
+		actionY = 430
+	}
+	arrangeSessionActions(actionY)
 	needPassword := friend && !personal && (manualPassword || shownServer != nil && shownServer.PasswordRequired)
 	showControl(passwordLabel, needPassword)
 	showControl(passwordField, needPassword)
@@ -292,6 +305,27 @@ func refreshWorldCard() {
 	setText.Call(modeHint, up(meta))
 	refreshHome()
 	repaintWorldScene()
+}
+
+func arrangeSessionActions(y int) {
+	if y == homeActionY {
+		return
+	}
+	homeActionY = y
+	moveControl(playButton, 55, y, 540, 53)
+	for _, button := range []uintptr{importHomeButton, inviteHomeButton} {
+		moveControl(button, 55, y+65, 255, 35)
+	}
+	for _, button := range []uintptr{saveHomeButton, stopHomeButton} {
+		moveControl(button, 323, y+65, 272, 35)
+	}
+	moveControl(worldStage, 55, y+67, 404, 25)
+	moveControl(cancelButton, 474, y+62, 121, 32)
+	moveControl(statusField, 55, y+126, 540, 64)
+	moveControl(issueActionButton, 55, y+194, 153, 28)
+	moveControl(issueDetailsButton, 219, y+194, 147, 28)
+	moveControl(copyIssueButton, 377, y+194, 146, 28)
+	user32.NewProc("InvalidateRect").Call(hwnd, 0, 0)
 }
 
 func describeServer(info ServerInfo) (string, string) {

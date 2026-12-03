@@ -558,7 +558,7 @@ func wndProc(h uintptr, msg uint32, w, l uintptr) uintptr {
 					}
 				}
 				if r.Transfer && busy {
-					setStageProgress(float64(playStage) + 0.9*float64(r.DownloadPercent)/100)
+					setStageProgress(5 * float64(r.DownloadPercent) / 100)
 				}
 				if r.World != nil && r.WorldSerial == worldProbeSerial {
 					worldProbeBusy = false
@@ -824,6 +824,10 @@ func main() {
 	initTheme()
 	defer closeTheme()
 	buildMainScreen(s)
+	if gameReady && findGameProcess(s.Game) {
+		observedGame = true
+		refreshWorldCard()
+	}
 	if link := cliInvitation(); link != "" {
 		applyInviteLink(link)
 	}

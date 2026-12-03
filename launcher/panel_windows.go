@@ -273,12 +273,18 @@ func refreshBackups() {
 		sendMessage.Call(savesList, 0x143, 0, up("Резервных копий пока нет"))
 	}
 	sendMessage.Call(savesList, 0x14E, uintptr(index), 0)
-	title := currentWorld.location
+	world := currentWorld
+	if preferences.PlayMode == "friend" {
+		ctx, cancel := context.WithTimeout(rootContext, 200*time.Millisecond)
+		world = readHomeWorld(ctx, preferences.HostDir, preferences.Name)
+		cancel()
+	}
+	title := world.location
 	if title == "" {
 		title = "Локальный мир"
 	}
-	if currentWorld.saved != "" {
-		title += " · " + currentWorld.saved
+	if world.saved != "" {
+		title += " · " + world.saved
 	}
 	setText.Call(saveWorldLabel, up(title))
 	describeBackupSelection()
@@ -322,6 +328,13 @@ func showSettingsPage(page int) {
 		for _, control := range graphAdvanced {
 			showControl(control, graphicsExpanded)
 		}
+		reportY := 250
+		if graphicsExpanded {
+			reportY = 444
+		}
+		moveControl(graphicsReportLabel, 220, reportY, 714, 46)
+		h, _, _ := user32.NewProc("GetDlgItem").Call(panel, modelToggleID)
+		moveControl(h, 220, reportY+46, 346, 38)
 		refreshGraphicsDescription()
 	}
 	if page == 3 {

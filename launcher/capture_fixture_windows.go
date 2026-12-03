@@ -12,6 +12,7 @@ import (
 func prepareUICaptureSave() error {
 	base := localApplicationDir()
 	s := defaults()
+	s.LauncherScene = "grove"
 	s.HostDir = filepath.Join(base, "Host")
 	s.Game = filepath.Join(base, "Game")
 	for _, file := range []string{"gta_sa.exe", "data/gta.dat", "models/gta3.img"} {
@@ -31,7 +32,7 @@ func prepareUICaptureSave() error {
 }
 func captureDownload() {
 	startCancelableTask("Подготавливаем клиент open.mp…", func(ctx context.Context) (string, string, error) {
-		post(result{Stage: 1, StageLabel: "Скачиваем клиент open.mp", Text: "24,6 из 46,0 МБ · 4,2 МБ/с · осталось около 5 секунд"})
+		post(result{Stage: 1, StageLabel: "Скачиваем клиент open.mp", Text: "24,6 из 46,0 МБ · 53% · 4,2 МБ/с · осталось около 5 секунд"})
 		post(result{Transfer: true, DownloadPercent: 53})
 		<-ctx.Done()
 		return "", "", ctx.Err()
