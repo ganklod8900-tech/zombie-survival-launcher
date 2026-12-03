@@ -83,6 +83,9 @@ const (
 	disableBloom
 	disableEdges
 	disableContact
+	disableArchitecture
+	disableVegetation
+	disableSky
 )
 
 type GraphicsSettings struct {
@@ -94,7 +97,7 @@ type GraphicsSettings struct {
 }
 
 func (g GraphicsSettings) normalized() GraphicsSettings {
-	g.Disabled &= disableColour | disableBloom | disableEdges | disableContact
+	g.Disabled &= disableColour | disableBloom | disableEdges | disableContact | disableArchitecture | disableVegetation | disableSky
 	if g.Preset < 0 || g.Preset > 3 {
 		g.Preset = 0
 	}
@@ -119,6 +122,7 @@ func blackoutTimecycle(original []byte, graphics GraphicsSettings) ([]byte, bool
 		return nil, false
 	}
 	source, grade := strings.Split(string(original), "\n"), strings.Split(string(legacy), "\n")
+	weatherRow := 0
 	for i, line := range source {
 		parts := strings.SplitN(line, "//", 2)
 		fields := strings.Fields(parts[0])
@@ -130,10 +134,22 @@ func blackoutTimecycle(original []byte, graphics GraphicsSettings) ([]byte, bool
 		if graphics.Preset == 0 {
 			weight = 0.47
 		}
+		// The classic 52-field format stores eight time bands per weather.
+		band := weatherRow % 8
+		weather := weatherRow / 8
+		weatherRow++
 		for j := 0; j < 21; j++ {
 			before, _ := strconv.ParseFloat(fields[j], 64)
 			after, _ := strconv.ParseFloat(styled[j], 64)
 			light := before*(1-weight) + after*weight
+			if graphics.Disabled&disableSky == 0 && j >= 9 && j < 15 {
+				phase := [][3]float64{{.80, .91, 1.06}, {.88, .95, 1.02}, {1.13, 1.03, .94},
+					{.95, 1, 1.08}, {.97, 1.01, 1.08}, {1.15, 1.03, .91}, {1.10, .95, 1.02}, {.82, .89, .99}}
+				light *= phase[band][j%3]
+				if weather == 8 || weather == 16 {
+					light *= [3]float64{.91, .94, 1.02}[j%3]
+				}
+			}
 			if j < 9 && graphics.Preset == 0 {
 				light *= float64(graphics.Brightness) / 100
 			}

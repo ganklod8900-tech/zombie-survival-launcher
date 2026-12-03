@@ -133,8 +133,27 @@ stock bool:CommitTuning(playerid,v,const values[],const parts[],revision,bool:ch
     if(Spawned[playerid]) GivePlayerMoney(playerid,-cost);
     return true;
 }
+#define WORK_DECOR 12
+new WorkshopDecor[MAX_PLAYERS][WORK_DECOR],WorkshopDecorCount[MAX_PLAYERS];
+
+stock ClearWorkshopDecor(p) {
+    for(new i;i<WorkshopDecorCount[p];i++) if(IsValidPlayerObject(p,WorkshopDecor[p][i])) DestroyPlayerObject(p,WorkshopDecor[p][i]);
+    WorkshopDecorCount[p]=0;
+}
+stock BuildWorkshopDecor(p,Float:x,Float:y,Float:z) {
+    ClearWorkshopDecor(p);
+    new const models[]={937,964,2040,1370,1421,3785,3785,1459,1271};
+    new const Float:offsets[][4]={{4.9,-5.8,-0.2,90.0},{3.2,-7.5,-0.6,0.0},{1.0,-8.5,-0.2,90.0},
+        {-9.7,-4.7,0.0,0.0},{-9.3,-6.8,-0.1,90.0},{0.0,-1.0,3.3,90.0},{-6.2,-1.0,3.3,90.0},
+        {-4.0,-8.5,-0.25,0.0},{-7.0,-8.1,-0.48,0.0}};
+    for(new i;i<sizeof models;i++) {
+        new object=CreatePlayerObject(p,models[i],x+offsets[i][0],y+offsets[i][1],z+offsets[i][2],0.0,0.0,offsets[i][3],95.0);
+        if(IsValidPlayerObject(p,object)) WorkshopDecor[p][WorkshopDecorCount[p]++]=object;
+    }
+}
 stock CancelWorkshop(playerid,bool:restore=true) {
     if(!WVehicle[playerid]) return 0;
+    ClearWorkshopDecor(playerid);
     new clone=WClone[playerid],before=WBefore[playerid];
     WBefore[playerid]=INVALID_VEHICLE_ID;
     WVehicle[playerid]=0;
@@ -195,6 +214,7 @@ stock bool:BeginWorkshop(playerid,v) {
     SetVehicleVirtualWorld(clone,10000+playerid);
     SetVehicleParamsEx(clone,0,1,0,1,0,0,0);
     SetPlayerVirtualWorld(playerid,10000+playerid);
+    BuildWorkshopDecor(playerid,x,y,z);
     PutPlayerInVehicle(playerid,clone,0);
     TogglePlayerControllable(playerid,false);
     SetPlayerCameraPos(playerid,x+1,y+15,z+6);

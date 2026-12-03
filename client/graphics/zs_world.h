@@ -14,6 +14,7 @@ static ZSVisual visual_points[ZS_VISUAL_MAX];
 static char visual_source[ZS_VISUAL_TEXT];
 static unsigned visual_wet,visual_count,graphics_world=1;
 static DWORD visual_seen, world_drawn_at;
+static unsigned world_effect_draws;
 
 static void clear_visual(void) {
     visual_seen=0;
@@ -70,6 +71,8 @@ static ZSVec visual_offset(ZSVec p,ZSVec direction,float distance) {
     return (ZSVec){p.x+direction.x*distance,p.y+direction.y*distance,p.z+direction.z*distance};
 }
 
+#include "zs_landmarks.h"
+
 static void visual_disk(IDirect3DDevice9 *device,ZSVec p,ZSVec basis,ZSVec side,float wide,float height,DWORD color) {
     const unsigned sides=14;
     ZSVisualVertex vertices[16];
@@ -79,7 +82,7 @@ static void visual_disk(IDirect3DDevice9 *device,ZSVec p,ZSVec basis,ZSVec side,
         ZSVec edge=visual_offset(visual_offset(p,basis,cosf(phase)*wide),side,sinf(phase)*height);
         vertices[i+1]=visual_vertex(edge,color&0x00FFFFFFu);
     }
-    IDirect3DDevice9_DrawPrimitiveUP(device,D3DPT_TRIANGLEFAN,sides,vertices,sizeof(vertices[0]));
+    if (SUCCEEDED(IDirect3DDevice9_DrawPrimitiveUP(device,D3DPT_TRIANGLEFAN,sides,vertices,sizeof(vertices[0])))) world_effect_draws++;
 }
 
 static void visual_beam(IDirect3DDevice9 *device,const ZSVisual *v,ZSVec ahead,ZSVec side,float phase,int fog) {
@@ -235,10 +238,15 @@ static int visual_matrices(IDirect3DDevice9 *device,D3DMATRIX *view,D3DMATRIX *p
            fabsf(view->_41)+fabsf(view->_42)+fabsf(view->_43)>1.0f;
 }
 
+#include "zs_scene_lighting.h"
+
 static void draw_world_graphics(IDirect3DDevice9 *device) {
     DWORD now=GetTickCount();
-    if (!device || !graphics_world || graphics_profile==0 || graphics_profile==3 || graphics_strength==0 ||
-        !visual_count || !visual_seen || now-visual_seen>1550 || FAILED(IDirect3DDevice9_TestCooperativeLevel(device))) return;
+    if (arch_seen && now-arch_seen>1600) clear_architecture();
+    int scene_ready=arch_seen!=0;
+    int street_ready=graphics_profile>0 && visual_count && visual_seen && now-visual_seen<=1550;
+    if (!device || !graphics_world || graphics_profile==3 || !graphics_strength ||
+        (!scene_ready && !street_ready) || FAILED(IDirect3DDevice9_TestCooperativeLevel(device))) return;
 
     D3DMATRIX view,proj;
     IDirect3DSurface9 *depth=NULL;
@@ -248,6 +256,7 @@ static void draw_world_graphics(IDirect3DDevice9 *device) {
     D3DMATRIX world={0};
     world._11=world._22=world._33=world._44=1;
     if (FAILED(IDirect3DDevice9_CreateStateBlock(device,D3DSBT_ALL,&state))) return;
+    world_effect_draws=0;arch_drawn_count=0;
     IDirect3DDevice9_SetTransform(device,D3DTS_WORLD,&world);
     IDirect3DDevice9_SetVertexShader(device,NULL);
     IDirect3DDevice9_SetPixelShader(device,NULL);
@@ -280,7 +289,12 @@ static void draw_world_graphics(IDirect3DDevice9 *device) {
         -(view._41*view._31+view._42*view._32+view._43*view._33)};
     float clock=(float)(now%60000u)*.001f;
     float strength=(float)graphics_strength*.01f;
-    for (unsigned i=0;i<visual_count;i++) {
+    if (scene_ready) {
+        draw_architecture(device,cam);
+        draw_weather_sky(device,cam,camera_right,camera_up,clock);
+        draw_room_lighting(device,camera_right,camera_up);
+    }
+    for (unsigned i=0;street_ready && !arch_room && i<visual_count;i++) {
         const ZSVisual *v=&visual_points[i];
         float angle=(float)v->angle*.01745329252f;
         ZSVec p=v->p,ahead={-sinf(angle),cosf(angle),0},side={ahead.y,-ahead.x,0};
@@ -328,11 +342,12 @@ static void draw_world_graphics(IDirect3DDevice9 *device) {
     }
     IDirect3DStateBlock9_Apply(state);
     IDirect3DStateBlock9_Release(state);
-    world_drawn_at=now;
+    if (world_effect_draws || arch_drawn_count) world_drawn_at=now;
 }
 
 typedef IDirect3D9 * (WINAPI *ZSCreateD3D9)(UINT);
 #include "zs_render_fixture.h"
+#include "zs_architecture_fixture.h"
 
 __declspec(dllexport) int WINAPI ZS_TestWorldDepth(void) {
     HMODULE dll=LoadLibraryExW(L"d3d9.dll",NULL,LOAD_LIBRARY_SEARCH_SYSTEM32);
@@ -391,7 +406,7 @@ __declspec(dllexport) int WINAPI ZS_TestWorldDepth(void) {
         IDirect3DSurface9_UnlockRect(readback);
         if (!ok) goto done;
     }
-    result=save_graphics_fixture(device,target,readback);
+    result=save_graphics_fixture(device,target,readback) && render_architecture_fixture(device,target,readback);
 done:
     if (readback) IDirect3DSurface9_Release(readback);
     if (target) IDirect3DSurface9_Release(target);
@@ -403,6 +418,11 @@ done:
 }
 
 __declspec(dllexport) int WINAPI ZS_TestWorldGraphics(void) {
+    if (!read_architecture("!ZSA!0,1;2,24600,-17490,1520,90,12;") || arch_count!=1 ||
+        arch_points[0].kind!=2 || arch_points[0].angle!=90 ||
+        !read_architecture("!ZSA!5,1;8,24600,-17490,1520,0,10;") || arch_room!=5 || graphics_scene_room!=5 ||
+        !read_architecture("!ZSA!7,1;") || arch_count || arch_room) return 0;
+    clear_architecture();
     clear_visual();
     if (!read_world_signal("!ZSV!7;2,-21900,-23680,3100,90,120;1,4,5,12,0,6;15,4,5,12,0,24;") || visual_count!=3 ||
         visual_wet!=7 || visual_points[0].kind!=2 || visual_points[0].angle!=90 || visual_points[2].kind!=15) return 0;

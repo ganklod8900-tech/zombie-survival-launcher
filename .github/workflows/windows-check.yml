@@ -30,6 +30,7 @@ jobs:
       - name: Test real Windows server and saves
         env:
           ZS_GRAPHICS_FIXTURE: ${{ runner.temp }}/zs-graphics-fixture.bmp
+          ZS_ARCHITECTURE_FIXTURE: ${{ runner.temp }}/zs-architecture-fixture.bmp
         working-directory: launcher
         run: go test -v -timeout 8m ./...
       - name: Save Direct3D comparison fixture
@@ -69,3 +70,18 @@ jobs:
           $body | ConvertTo-Json | Out-File -Encoding utf8 (Join-Path $env:RUNNER_TEMP 'preview-body.json')
           gh api "repos/$env:GH_REPO/contents/docs/launcher-preview.png" --method PUT --input (Join-Path $env:RUNNER_TEMP 'preview-body.json') --silent
           if ($LASTEXITCODE -ne 0) {throw 'Screenshot publication failed'}
+
+          $architecture = Join-Path $env:RUNNER_TEMP 'zs-architecture-fixture.bmp'
+          if (Test-Path $architecture) {
+            Add-Type -AssemblyName System.Drawing
+            $bitmap = [System.Drawing.Bitmap]::FromFile($architecture)
+            $png = Join-Path $env:RUNNER_TEMP 'architecture-v027.png'
+            try {$bitmap.Save($png, [System.Drawing.Imaging.ImageFormat]::Png)} finally {$bitmap.Dispose()}
+            $path = "repos/$env:GH_REPO/contents/docs/architecture-v027.png"
+            $sha = gh api "${path}?ref=launcher-preview" --jq .sha 2>$null
+            $body = @{message='Add the Direct3D architecture reference sheet';branch='launcher-preview';content=[Convert]::ToBase64String([IO.File]::ReadAllBytes($png))}
+            if ($LASTEXITCODE -eq 0) {$body.sha=$sha}
+            $body | ConvertTo-Json | Out-File -Encoding utf8 (Join-Path $env:RUNNER_TEMP 'architecture-preview-body.json')
+            gh api $path --method PUT --input (Join-Path $env:RUNNER_TEMP 'architecture-preview-body.json') --silent
+            if ($LASTEXITCODE -ne 0) {throw 'Architecture screenshot publication failed'}
+          }

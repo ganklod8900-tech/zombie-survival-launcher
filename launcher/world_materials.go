@@ -44,10 +44,12 @@ func matchesTexture(name string, markers ...string) bool {
 }
 
 func surfacePalette(dictionary, name string) (kind int) {
-	if matchesTexture(name, "lod", "glass", "alpha", "logo", "font", "detail", "shadow", "sky", "traffic", "water") {
+	if matchesTexture(name, "lod", "alpha", "logo", "font", "detail", "shadow", "sky", "traffic", "water") {
 		return 0
 	}
 	switch {
+	case matchesTexture(name, "glass", "glazing"):
+		return 8
 	case matchesTexture(name, "window", "shopfront", "storefront"):
 		return 7
 	case matchesTexture(name, "sign", "billboard", "neon", "marking", "roadline"):
@@ -122,9 +124,14 @@ func materialTone(kind, w, h, x, y, r, g, b int, seed uint32) (int, int, int) {
 			} else {
 				r, g, b = r/3, g/3, b/3
 			}
+		case 8:
+			// Preserve the alpha channel and add weathering only to glass colour.
+			runoff := (math.Sin(u*113+float64(seed%31)) + 1) * .5
+			shade += math.Pow(runoff, 9)*17*v - 5*(1-v)
+
 		}
 	}
-	warm := [][3]float64{{}, {.81, .84, .87}, {.97, .83, .71}, {.95, .86, .74}, {.88, .86, .79}, {1.0, .91, .77}, {.78, .74, .67}, {.91, .85, .75}}
+	warm := [][3]float64{{}, {.81, .84, .87}, {.97, .83, .71}, {.95, .86, .74}, {.88, .86, .79}, {1.0, .91, .77}, {.78, .74, .67}, {.91, .85, .75}, {.89, .95, 1.03}}
 	channel := func(value int, factor float64) int {
 		return int(math.Max(0, math.Min(255, float64(value)*factor+shade)))
 	}

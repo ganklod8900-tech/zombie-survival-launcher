@@ -153,7 +153,7 @@ stock LivingTest() {
     LivingTestClearBag(peer);
     format(q,sizeof q,"INSERT OR REPLACE INTO lockpick_tools VALUES(%d,2);",Account[p]);
     SQL(q);
-    Test(RaidEnter(p,3,false)&&World[p]==LW_RAID_WORLD+3&&LWRaidObjectCount[p]>20,"military raid creates a genuine player-object room");
+    Test(RaidEnter(p,3,false)&&World[p]==LW_RAID_WORLD+3&&LWRaidObjectCount[p]>=50 && LWRaidObjectCount[p]<LW_ROOM_OBJECTS,"military raid creates a themed player-object room within its budget");
     Test(!RaidLoot(p,0,false)&&RaidUnlock(p,false)&&!RaidUnlock(p,false),"locked raid requires exactly one lockpick");
     Test(LockpickCount(p)==1,"opening the raid door debits one lockpick only");
     Test(RaidEnter(peer,3,false)&&LWRaidCycle[p]==LWRaidCycle[peer],"team members enter the same persistent raid cycle");

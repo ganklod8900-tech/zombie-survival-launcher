@@ -22,7 +22,7 @@ new WeaponPendingUntil[MAX_PLAYERS][13];
 new InteractionKind[MAX_PLAYERS],InteractionID[MAX_PLAYERS],InteractionStamp[MAX_PLAYERS];
 new Cash[MAX_PLAYERS],XP[MAX_PLAYERS][3],Inside[MAX_PLAYERS],World[MAX_PLAYERS];
 new bool:LivingReady;
-new bool:RichInterface[MAX_PLAYERS],bool:StreetEffectsReady[MAX_PLAYERS],bool:StreetDetailedEffects[MAX_PLAYERS];
+new bool:RichInterface[MAX_PLAYERS],bool:StreetEffectsReady[MAX_PLAYERS],bool:StreetDetailedEffects[MAX_PLAYERS],bool:ArchitectureReady[MAX_PLAYERS];
 new LWTier[3],LWDefense[3],LWMorale[3],LWHeat[3],LWPerks[MAX_PLAYERS][4];
 new LWCampChoice[MAX_PLAYERS],LWChoice[MAX_PLAYERS],LWOffset[MAX_PLAYERS];
 new LWHordeState[3],LWHordeTarget[3],LWHordeStrength[3],LWHordeKills[3],LWHordeEpoch[3];
@@ -236,6 +236,7 @@ new const ItemLabels[ITEMS][]={"еда","вода","аптечка","вакци�
 #include "modules/vehicle_operations.inc"
 #include "modules/workshop_trials.inc"
 #include "modules/blackout.inc"
+#include "modules/architecture.inc"
 #include "modules/world_graphics.inc"
 #include "modules/commands.inc"
 #include "modules/terminal.inc"
@@ -258,7 +259,7 @@ main() {}
 public OnGameModeInit() {
     SetGameModeText("Zombie Survival Co-op / 10");
     SetServerRule("coop_humans", "0"); SetServerRule("coop_human_limit", "10");
-    SetServerRule("coop_npcs", "0"); SetServerRule("coop_version", "0.26.0"); SetServerRule("coop_state", "ready");
+    SetServerRule("coop_npcs", "0"); SetServerRule("coop_version", "0.27.0"); SetServerRule("coop_state", "ready");
     UsePlayerPedAnims(); ManualVehicleEngineAndLights(); DisableInteriorEnterExits(); EnableStuntBonusForAll(false);
     Database=DB_Open("survival.sqlite");
     if (!Database) { print("FATAL: cannot open survival.sqlite"); SendRconCommand("exit"); return 0; }
@@ -285,7 +286,7 @@ public OnGameModeInit() {
     if(!LoadRoadCaches() || !FieldJobsTick()) {FailClosed("Roadside supplies");return 0;}
     FieldRouteLoad();
     if(!ModTrackLoad()) print("Workshop trial route unavailable: terrain validation failed");
-    MarkExpeditions();LoadWastelandLandmarks();
+    MarkExpeditions();LoadWastelandLandmarks();LoadArchitecture();
     if(!LivingLoad()) {FailClosed("Living world initialization");return 0;}
     if(!FieldLoadOperations()) {FailClosed("Vehicle operations initialization");return 0;}
     if(!BlackoutLoad()) {FailClosed("Blackout map initialization");return 0;}
@@ -318,13 +319,13 @@ public OnGameModeExit() {
     return 1;
 }
 public OnPlayerConnect(playerid) {
-    ResetVisualPlayer(playerid);
+    ResetVisualPlayer(playerid);ResetArchitecturePlayer(playerid);
     StreetCancel(playerid);
     BlackoutShaderReset(playerid);
     CampBoundaryReset(playerid);GateHintAfter[playerid]=0;
     FieldDiscoveryNear[playerid]=0;ZAlertAfter[playerid]=0;
     HudProbeClear(playerid);HudEnableAfter[playerid]=0;
-    RichInterface[playerid]=false;StreetEffectsReady[playerid]=false;StreetDetailedEffects[playerid]=false;GroveLightsReplaced[playerid]=false;
+    RichInterface[playerid]=false;StreetEffectsReady[playerid]=false;StreetDetailedEffects[playerid]=false;ArchitectureReady[playerid]=false;ArchitectureTour[playerid]=0;GroveLightsReplaced[playerid]=false;
     if (IsPlayerNPC(playerid)) return 1;
     LivingPlayerExit(playerid);TerminalClose(playerid);InteractionReset(playerid);TerminalInputKind[playerid]=0;ClearWasteland(playerid);HudDestroy(playerid);HudNoticeUntil[playerid]=0;ScreamNoticeAfter[playerid]=0;CampSelection[playerid]=-1;
     CommandAt[playerid]=0;MenuRequestAt[playerid]=0;CarJob[playerid]=0;HackUntil[playerid]=0;SaleStable[playerid]=0;WVehicle[playerid]=0;WClone[playerid]=INVALID_VEHICLE_ID;
@@ -342,7 +343,7 @@ public OnPlayerConnect(playerid) {
 public OnPlayerDisconnect(playerid, reason) {
     HudProbeClear(playerid);HudEnableAfter[playerid]=0;
     StreetCancel(playerid);
-    ResetVisualPlayer(playerid);
+    ResetVisualPlayer(playerid);ResetArchitecturePlayer(playerid);
     LivingPlayerExit(playerid);TerminalClose(playerid);InteractionReset(playerid);TerminalInputKind[playerid]=0;ClearWasteland(playerid);HudDestroy(playerid);
     #pragma unused reason
     CancelWorkshop(playerid);CarJob[playerid]=0;HackUntil[playerid]=0;SaleStable[playerid]=0;
@@ -397,7 +398,7 @@ public OnPlayerSpawn(playerid) {
     if(DownUntil[playerid]) ApplyAnimation(playerid,"PED","KO_shot_front",4.1,false,false,false,true,0,SYNC_ALL);
     return 1;
 }
-public OnPlayerEnterCheckpoint(playerid) {return ModTrialEnter(playerid) ? 1:FieldAdvance(playerid);}
+public OnPlayerEnterCheckpoint(playerid) {return ModTrialEnter(playerid) || AdvanceArchitectureTour(playerid) ? 1:FieldAdvance(playerid);}
 public OnPlayerDeath(playerid,killerid,WEAPON:reason) {
     #pragma unused killerid,reason
     if(!Auth[playerid] || !Spawned[playerid] || IsPlayerNPC(playerid)) return 1;

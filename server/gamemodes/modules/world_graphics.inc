@@ -279,6 +279,7 @@ public VisualPulse() {
     for(new p;p<MAX_PLAYERS;p++) if(Auth[p] && Spawned[p] && !IsPlayerNPC(p)) {
         if(!WVehicle[p]) Capture(p);
         VisualUpdatePlayer(p);
+        UpdateArchitecturePlayer(p);
     }
     return 1;
 }

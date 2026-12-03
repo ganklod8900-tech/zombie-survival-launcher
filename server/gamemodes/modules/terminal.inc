@@ -200,6 +200,15 @@ stock TerminalShow(playerid,page=0) {
     }
     TerminalPage[playerid]=page;
     switch(page) {
+        case ARCH_MAP_PAGE: {
+            TerminalHeader(playerid,"Ориентиры районов");
+            new const details[][]={"Дворы и наблюдательные посты","Краны и контейнерные площадки",
+                "Мотели и выгоревшие вывески","Мачты связи и посты","Лесопилка и просеки"};
+            for(new c;c<sizeof ArchitectureRoute;c++) {
+                new action[22];format(action,sizeof action,"arch:%d",c);
+                TerminalCard(playerid,c,ArchitectureRouteName[c],details[c],action);
+            }
+        }
         case GROVE_SCENE_PAGE: {
             TerminalHeader(playerid,"Улицы Гроув");
             for(new stop;stop<sizeof GroveStops;stop++) {

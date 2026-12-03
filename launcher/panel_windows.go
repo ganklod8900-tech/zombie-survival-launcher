@@ -16,7 +16,7 @@ var accountField, friendsField, credentialsField uintptr
 var toolField, portSettingsField, menuKeyField, interactKeyField uintptr
 var panelButtonsStart int
 var graphicsField, effectsField, brightnessField, stockMaterialsField uintptr
-var graphicsOptions [4]uintptr
+var graphicsOptions [7]uintptr
 var preferences Settings
 var hostManager HostController
 var lastCode = "idle"
@@ -49,7 +49,7 @@ func openPanel() {
 	}
 	panelButtonsStart = len(buttons)
 	instance, _, _ := kernel32.NewProc("GetModuleHandleW").Call(0)
-	panel, _, _ = createWindow.Call(0, up("ZSCoopLauncherWindow"), up("Настройки, новости и сервер — v"+launcherVersion), 0x00CA0000, 120, 0, uintptr(px(900)), uintptr(px(818)), hwnd, 0, instance, 0)
+	panel, _, _ = createWindow.Call(0, up("ZSCoopLauncherWindow"), up("Настройки, новости и сервер — v"+launcherVersion), 0x00CA0000, 120, 0, uintptr(px(900)), uintptr(px(850)), hwnd, 0, instance, 0)
 	if panel == 0 {
 		errorBox(fmt.Errorf("Не удалось открыть панель"))
 		return
@@ -136,8 +136,8 @@ func openPanel() {
 		sendMessage.Call(stockMaterialsField, 0xF1, 1, 0)
 	}
 	ctl("STATIC", graphicsStatusLine(settings()), 0, 482, 718, 378, 24, 0)
-	for i, label := range []string{"Цветокоррекция", "Свечение", "Сглаживание", "Мягкие тени"} {
-		graphicsOptions[i] = ctl("BUTTON", label, 0x10003, 20+i*207, 747, 204, 25, 0)
+	for i, label := range []string{"Цветокоррекция", "Свечение", "Сглаживание", "Мягкие тени", "Дальние ориентиры", "Хвойные группы", "Небо и облака"} {
+		graphicsOptions[i] = ctl("BUTTON", label, 0x10003, 20+(i%4)*207, 747+(i/4)*28, 204, 25, 0)
 		if graphics.Disabled&(1<<i) == 0 {
 			sendMessage.Call(graphicsOptions[i], 0xF1, 1, 0)
 		}

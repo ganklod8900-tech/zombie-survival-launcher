@@ -9,8 +9,8 @@ static unsigned graphics_weather, graphics_region, graphics_hour;
 static DWORD graphics_signal_at, atmosphere_drawn_at;
 enum { GRADE_DISABLED=0, GRADE_WAITING, GRADE_HOOK, GRADE_DEVICE, GRADE_COMPILER, GRADE_VIEWPORT,
        GRADE_COPY, GRADE_DRAW, GRADE_ACTIVE };
-enum { FX_GRADE=1, FX_BLOOM=2, FX_EDGES=4, FX_CONTACT=8 };
-static unsigned graphics_disabled, graphics_grade_state;
+enum { FX_GRADE=1, FX_BLOOM=2, FX_EDGES=4, FX_CONTACT=8, FX_ARCHITECTURE=16, FX_VEGETATION=32, FX_SKY=64 };
+static unsigned graphics_disabled, graphics_grade_state, graphics_scene_room, graphics_scene_power;
 static int graphics_compare, graphics_shader_profile;
 
 static int read_graphics_signal(const char *text) {
@@ -83,13 +83,29 @@ static DWORD grade_at;
 static ZSGrade target_grade(void) {
     static const float tint[][3]={{1.055f,1.00f,.94f},{.91f,1.00f,1.055f},
         {1.07f,.96f,1.025f},{1.08f,1.015f,.88f},{.94f,1.04f,.95f}};
+    if (graphics_scene_room>0 && graphics_scene_room<=5) {
+        static const ZSGrade rooms[]={
+            {1.f,1.f,1.f,1.f,1.f,1.f,0.f},
+            {.94f,1.025f,.99f,.99f,.91f,1.07f,.024f},
+            {1.025f,1.02f,.92f,.97f,.89f,1.08f,.022f},
+            {.90f,.98f,1.09f,.94f,.86f,1.12f,.040f},
+            {1.055f,.93f,.91f,.91f,.89f,1.14f,.026f},
+            {1.085f,1.01f,.89f,1.02f,.95f,1.07f,.019f}
+        };
+        ZSGrade room=rooms[graphics_scene_room];
+        if (!graphics_scene_power) {room.exposure*=.87f;room.r+=.06f;room.b-=.04f;}
+        return room;
+    }
     unsigned h=graphics_hour;
     float night=(h>=21 || h<5)?1.f:(h==20 || h==5)?.65f:(h==19 || h==6)?.25f:0.f;
     float twilight=(h==18 || h==19 || h==6)?.45f:0.f;
     float damp=(graphics_weather==8 || graphics_weather==16)?1.f:0.f;
+    // A broad, low-amplitude flash only during a local thunderstorm.
+    float pulse=(float)(GetTickCount()%33700u);
+    float lightning=damp && pulse<610.f ? .13f*sinf(pulse*.00515015f) : 0.f;
     const float *base=tint[graphics_region];
     return (ZSGrade){base[0]+twilight*.11f-night*.05f-damp*.035f, base[1]-night*.025f,
-        base[2]+night*.075f+damp*.035f-twilight*.1f, 1.f-night*.16f-damp*.045f,
+        base[2]+night*.075f+damp*.035f-twilight*.1f, 1.f-night*.16f-damp*.045f+lightning,
         .88f-night*.13f-damp*.13f, 1.09f+night*.06f, night*.039f+damp*.02f};
 }
 static ZSGrade smooth_grade(DWORD now) {
@@ -162,7 +178,7 @@ static void draw_atmosphere(IDirect3DDevice9 *device) {
         return;
     }
     graphics_grade_state=GRADE_WAITING;
-    if (!graphics_signal_at || GetTickCount()-graphics_signal_at>5000) return;
+    if (!graphics_scene_room && (!graphics_signal_at || GetTickCount()-graphics_signal_at>5000)) return;
     graphics_grade_state=GRADE_DEVICE;
     if (!device || FAILED(IDirect3DDevice9_TestCooperativeLevel(device))) return;
     graphics_grade_state=GRADE_COMPILER;

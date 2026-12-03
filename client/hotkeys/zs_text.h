@@ -54,13 +54,14 @@ static int ui_server(void) {
 static void __attribute__((thiscall)) draw_textdraw_pool(void *object) {
     if (ui_server()) {
         sample_graphics_frame();
-    } else {graphics_signal_at=0;clear_visual();graphics_sample_started=0;}
+    } else {graphics_signal_at=0;clear_visual();clear_architecture();graphics_sample_started=0;if(route_active)toggle_route_benchmark();}
     ((SampDraw)(samp+0x1E830))(object);
 }
 
 static void __attribute__((thiscall)) draw_textdraw(void *object) {
     SampDraw original = (SampDraw)(samp + 0xB3480);
     const unsigned char *td = object;
+    if (td && !memcmp(td,"!ZSA!",5) && ui_server()) {read_architecture((const char *)td);return;}
     if (td && !memcmp(td,"!ZSV!",5) && ui_server()) {read_world_signal((const char *)td);return;}
     if (td && !memcmp(td,"!ZSG!",5) && ui_server()) {read_graphics_signal((const char *)td);return;}
     if (td && !memcmp(td,"!ZSI!",5) && ui_server()) {
@@ -195,7 +196,7 @@ static void install_text_bridge(void) {
     if (text_bridge) {
         redirect_call(samp+0x75A81,chat_call,(uintptr_t)draw_chat);
         const unsigned char pool_call[5]={0xE8,0xE7,0x97,0xF5,0xFF};
-        if (graphics_profile==1 || graphics_profile==2) {
+        if (graphics_profile<3) {
             graphics_post_hook=redirect_call(samp+0xC5044,pool_call,(uintptr_t)draw_textdraw_pool);
             graphics_world_hook=redirect_world_draw();
             if (!graphics_world_hook) graphics_grade_state=GRADE_HOOK;

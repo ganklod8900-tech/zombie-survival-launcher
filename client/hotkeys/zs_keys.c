@@ -51,7 +51,7 @@ static LRESULT CALLBACK window_proc(HWND window,UINT message,WPARAM w,LPARAM l) 
  if(message==ui_ready_message&&ui_ready_message){
   uintptr_t input=pointer(samp+0x26EB84);
   if(input&&ui_server()&&w>0&&w<=99999999){
-   char command[32];snprintf(command,sizeof command,"/zsui %lu scene2",(unsigned long)w);
+   char command[32];snprintf(command,sizeof command,"/zsui %lu scene2 scene3",(unsigned long)w);
    send_command(input,command);
   }
   return 0;
@@ -60,9 +60,10 @@ static LRESULT CALLBACK window_proc(HWND window,UINT message,WPARAM w,LPARAM l) 
  if(message==WM_ACTIVATEAPP&&!w)zs_key_action(&keys,3,0,0,0,0,0,GetTickCount());
  int down=message==WM_KEYDOWN||message==WM_SYSKEYDOWN;
  int up=message==WM_KEYUP||message==WM_SYSKEYUP;
- if((down||up)&&w==VK_F10&&(GetAsyncKeyState(VK_CONTROL)&0x8000)&&
+ if((down||up)&&(w==VK_F9||w==VK_F10)&&(GetAsyncKeyState(VK_CONTROL)&0x8000)&&
     GetForegroundWindow()==window&&ui_server()&&!blocked(pointer(samp+0x26EB84))) {
-  if(down&&!(l&(1L<<30))){
+  if(down&&!(l&(1L<<30))&&w==VK_F9) toggle_route_benchmark();
+  if(down&&!(l&(1L<<30))&&w==VK_F10){
    graphics_compare=!graphics_compare;
    atmosphere_drawn_at=world_drawn_at=graphics_sample_started=0;
    graphics_grade_state=graphics_compare?GRADE_DISABLED:GRADE_WAITING;
@@ -95,7 +96,7 @@ static DWORD WINAPI initialise(void *unused) {
  (void)unused;HMODULE module=0;for(int i=0;i<1800&&!module;i++){module=GetModuleHandleA("samp.dll");if(!module)Sleep(100);}
  if(!module||!verified_samp(module))return 0;samp=(uintptr_t)module;
  graphics_world=GetPrivateProfileIntW(L"graphics",L"World",1,ini)==1;
- graphics_disabled=GetPrivateProfileIntW(L"graphics",L"Disabled",0,ini)&15u;
+ graphics_disabled=GetPrivateProfileIntW(L"graphics",L"Disabled",0,ini)&127u;
  graphics_profile=GetPrivateProfileIntW(L"graphics",L"Preset",0,ini);
  graphics_strength=GetPrivateProfileIntW(L"graphics",L"Effects",100,ini);
  graphics_brightness=GetPrivateProfileIntW(L"graphics",L"Brightness",100,ini);

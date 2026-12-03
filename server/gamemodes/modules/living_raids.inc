@@ -1,6 +1,6 @@
 #define LW_RAIDS 4
 #define LW_RAID_WORLD 600
-#define LW_ROOM_OBJECTS 48
+#define LW_ROOM_OBJECTS 68
 new const Float:LWRaidEntry[4][4]={
     {
         1160.0,-1340.0,13.6,90.0
@@ -56,23 +56,48 @@ stock bool:RaidServiceLanding(site,&Float:x,&Float:y,&Float:z) {
     }
     return false;
 }
+stock RaidTint(p,object,tint) {
+    if(IsValidPlayerObject(p,object)) SetPlayerObjectMaterial(p,object,0,-1,"none","none",tint);
+}
 stock RaidRoomFurnish(p,site) {
-    new const props[4][4]={{1799,2084,2146,1215},{1767,1771,1742,1215},{937,964,2040,1294},{1771,2040,929,1215}};
-    for(new i;i<4;i++) {
-        new Float:x=site==2?1012.8:987.0;
-        new Float:y=1004.0+float(i)*4.1;
-        new object=RaidRoomObject(p,props[site][i],x,y,300.05,0.0,0.0,i%2?0.0:90.0);
-        if(IsValidPlayerObject(p,object) && i<3) {
-            new const tint[]={0xFFD1D7C4,0xFFCFB5A1,0xFFB8CAC8,0xFFB1B6A1};
-            SetPlayerObjectMaterial(p,object,0,-1,"none","none",tint[site]);
-        }
+    new const props[4][5]={{1799,2084,2146,2022,1215},{1767,1771,1742,2453,1215},
+        {937,964,2040,3577,1215},{1771,2040,929,2060,1215}};
+    new const tint[]={0xFFDCE7D9,0xFFE0CFB7,0xFFB3C5CE,0xFFA9AA98};
+    new const rail[]={0xFF7A958C,0xFF9B7E60,0xFF556C78,0xFF62675B};
+    for(new side=-1;side<=1;side+=2) for(new i;i<4;i++) {
+        new Float:x=1000.0+float(side)*(site==2?13.5:13.0);
+        new Float:y=1002.2+float(i)*4.2;
+        new object=RaidRoomObject(p,props[site][(i+(side+1)/2)%5],x,y,300.05,0.0,0.0,side>0?270.0:90.0);
+        RaidTint(p,object,tint[site]);
+    }
+    // Raised roof and lighting rails leave the guarded centre, doors and loot
+    // aisles clear. Each room keeps a distinct distribution of overhead light.
+    for(new row;row<2;row++) for(new col;col<3;col++) {
+        new Float:x=990.0+float(col)*10.0,Float:y=1002.5+float(row)*10.0;
+        new ceiling=RaidRoomObject(p,19379,x,y,305.1+(site==2?0.45:0.0),0.0,90.0);
+        RaidTint(p,ceiling,rail[site]);
+    }
+    for(new i;i<3;i++) {
+        new Float:x=i%2?1007.0:992.5,Float:y=1003.0+float(i)*6.8;
+        if(i==2)x=999.4;
+        new fixture=RaidRoomObject(p,3785,x,y,304.1,0.0,0.0,site==2?90.0:0.0);
+        RaidTint(p,fixture,tint[site]);
+    }
+    new mark=RaidRoomObject(p,19482,999.3,1019.93,302.44,0.0,0.0,180.0);
+    if(IsValidPlayerObject(p,mark)) {
+        new const labels[][]={"WARD / EXIT","STOCK / EXIT","CARGO / EXIT","SHELTER / EXIT"};
+        SetPlayerObjectMaterialText(p,mark,labels[site],0,OBJECT_MATERIAL_SIZE_256x128,"Arial",24,true,0xFFE4E1CF,0xFF2A382E,OBJECT_MATERIAL_TEXT_ALIGN_CENTER);
     }
 }
 stock RaidShow(p) {
     RaidHide(p);
     new site=RaidCurrent(p);
     if(site<0)return 0;
-    for(new ix;ix<3;ix++)for(new iy;iy<3;iy++)RaidRoomObject(p,19379,990.0+float(ix)*10.0,995.0+float(iy)*10.0,299.9,0.0,90.0);
+    new const floors[]={0xFFADBBB1,0xFFC3B49C,0xFF778891,0xFF77796C};
+    for(new ix;ix<3;ix++)for(new iy;iy<3;iy++) {
+        new floor=RaidRoomObject(p,19379,990.0+float(ix)*10.0,995.0+float(iy)*10.0,299.9,0.0,90.0);
+        RaidTint(p,floor,floors[site]);
+    }
     for(new i;i<3;i++){
         RaidRoomObject(p,19450,984.8,995.0+float(i)*10.0,301.5);
         RaidRoomObject(p,19450,1015.2,995.0+float(i)*10.0,301.5);

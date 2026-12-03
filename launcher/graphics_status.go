@@ -12,16 +12,22 @@ import (
 const graphicsReportName = "zs-graphics-status.txt"
 
 type graphicsReport struct {
-	Preset    int  `json:"preset"`
-	PostHook  bool `json:"post_hook"`
-	WorldHook bool `json:"world_hook"`
-	Shader    bool `json:"shader_drew"`
-	Street    bool `json:"street_effects_drew"`
-	FPS       int  `json:"sample_fps"`
-	P95       int  `json:"p95_frame_ms,omitempty"`
-	Reason    int  `json:"shader_state"`
-	Pipeline  int  `json:"shader_profile"`
-	Compare   bool `json:"compare_mode"`
+	Preset       int  `json:"preset"`
+	PostHook     bool `json:"post_hook"`
+	WorldHook    bool `json:"world_hook"`
+	Shader       bool `json:"shader_drew"`
+	Street       bool `json:"street_effects_drew"`
+	FPS          int  `json:"sample_fps"`
+	P95          int  `json:"p95_frame_ms,omitempty"`
+	Landmarks    int  `json:"visible_landmarks,omitempty"`
+	Room         int  `json:"room_mode,omitempty"`
+	Reason       int  `json:"shader_state"`
+	Pipeline     int  `json:"shader_profile"`
+	Compare      bool `json:"compare_mode"`
+	RouteFPS     int  `json:"route_fps,omitempty"`
+	RouteP95     int  `json:"route_p95_ms,omitempty"`
+	RouteSeconds int  `json:"route_seconds,omitempty"`
+	RouteActive  bool `json:"route_active,omitempty"`
 }
 
 func resetGraphicsReport(game string) error {
@@ -50,7 +56,7 @@ func readGraphicsReport(game string) *graphicsReport {
 		return nil
 	}
 	limits := map[string]int{"preset": 3, "post_hook": 1, "world_hook": 1, "shader": 1, "street": 1, "fps": 1000,
-		"p95_ms": 100, "reason": 8, "shader_profile": 3, "compare": 1}
+		"p95_ms": 100, "reason": 8, "shader_profile": 3, "compare": 1, "landmarks": 8, "room": 5, "route_fps": 1000, "route_p95": 100, "route_s": 620, "route_active": 1}
 	values := map[string]int{}
 	for _, line := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
 		key, value, cut := strings.Cut(line, "=")
@@ -70,7 +76,8 @@ func readGraphicsReport(game string) *graphicsReport {
 	return &graphicsReport{
 		Preset: values["preset"], PostHook: values["post_hook"] == 1, WorldHook: values["world_hook"] == 1,
 		Shader: values["shader"] == 1, Street: values["street"] == 1, FPS: values["fps"],
-		P95: values["p95_ms"], Reason: values["reason"], Pipeline: values["shader_profile"], Compare: values["compare"] == 1,
+		P95: values["p95_ms"], Landmarks: values["landmarks"], Room: values["room"], Reason: values["reason"], Pipeline: values["shader_profile"], Compare: values["compare"] == 1,
+		RouteFPS: values["route_fps"], RouteP95: values["route_p95"], RouteSeconds: values["route_s"], RouteActive: values["route_active"] == 1,
 	}
 }
 
@@ -78,9 +85,6 @@ func graphicsStatusLine(s Settings) string {
 	current := s.Graphics.normalized()
 	if current.Preset == 3 {
 		return "Исходная графика GTA"
-	}
-	if current.Preset == 0 {
-		return "Лёгкая · без экранного шейдера"
 	}
 	report := readGraphicsReport(s.Game)
 	if report == nil || report.Preset != current.Preset {
@@ -102,6 +106,12 @@ func graphicsStatusLine(s Settings) string {
 			return "Шейдер · " + reason
 		}
 	}
+	if report.RouteActive {
+		return "Идёт замер маршрута · Ctrl+F9 завершает"
+	}
+	if report.RouteSeconds > 0 {
+		return fmt.Sprintf("Маршрут %d с · %d FPS · P95 %d мс", report.RouteSeconds, report.RouteFPS, report.RouteP95)
+	}
 	if report.FPS == 0 {
 		return "Ожидаю первый замер в игре"
 	}
@@ -113,6 +123,9 @@ func graphicsStatusLine(s Settings) string {
 		lighting = "да"
 	}
 	line := fmt.Sprintf("Шейдер %s · сцена %s · %d FPS", shader, lighting, report.FPS)
+	if report.Landmarks > 0 {
+		line += fmt.Sprintf(" · объекты %d", report.Landmarks)
+	}
 	if report.P95 > 0 {
 		line += fmt.Sprintf(" · P95 %d мс", report.P95)
 	}

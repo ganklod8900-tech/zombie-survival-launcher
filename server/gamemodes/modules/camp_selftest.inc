@@ -303,6 +303,7 @@ stock CampSelfTest() {
     CampArmorySelfTest(p);
     StreetLootSelfTest(p);
     StreetGraphicsSelfTest(p);
+    ArchitectureSelfTest(p);
     // The temporary integration world reopens this account to verify the route.
     Auth[p]=false;
     Spawned[p]=false;
@@ -397,4 +398,27 @@ stock StreetGraphicsSelfTest(p) {
     ClimateStep=0;VisualDryAt[REGION_LS]=now+164;
     Test(VisualWet(REGION_LS,now)==5 && VisualWet(REGION_LS,now+164)==0,"street wetness fades over time after rain");
     VisualDryAt[REGION_LS]=0;ClimateStep=old;
+}
+
+
+stock ArchitectureSelfTest(p) {
+    new seen[5],total;
+    for(new i;i<sizeof ArchitectureSites;i++) if(ArchitectureValid[i]) {
+        new s=ArchitectureSites[i][ArchStreet];
+        seen[StreetScene[s][StreetRegion]]++;total++;
+    }
+    printf("ARCHITECTURE: %d ground-validated placements (%d/%d/%d/%d/%d)",total,seen[0],seen[1],seen[2],seen[3],seen[4]);
+    Test(total>=15 && seen[0]>0 && seen[1]>0 && seen[2]>0 && seen[3]>0 && seen[4]>0,
+        "landmarks have verified non-road placements in all five regions");
+    new text[380];
+    Test(MarkArchitectureLeg(p,REGION_LS,0),"Grove architecture tour opens its first checkpoint");
+    NPC_SetPos(p,FieldWaypointPos[p][0],FieldWaypointPos[p][1],FieldWaypointPos[p][2]);
+    Capture(p);
+    Test(ArchitectureSignal(p,text,sizeof text)>0 && strfind(text,"!ZSA!0,0;")==0,"Grove sends bounded architecture to the client");
+    Test(AdvanceArchitectureTour(p) && ArchitectureTourLeg[p]==1,"architecture tour advances to the next waypoint");
+    FieldWaypointClear(p);ArchitectureTour[p]=0;
+    BuildWorkshopDecor(p,2480.0,-1730.0,13.3);
+    Test(WorkshopDecorCount[p]==9,"private garage creates all its decor with native player objects");
+    ClearWorkshopDecor(p);
+    Test(WorkshopDecorCount[p]==0,"garage removes its owned scenery on exit");
 }

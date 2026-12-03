@@ -27,6 +27,13 @@ func TestGraphicsReportUsesRenderedFrames(t *testing.T) {
 	if got := graphicsStatusLine(s); !strings.Contains(got, "Шейдер —") || !strings.Contains(got, "сцена да · 59 FPS · P95 21 мс") {
 		t.Fatal(got)
 	}
+	route := report + "landmarks=5\nroom=0\nroute_fps=54\nroute_p95=24\nroute_s=42\nroute_active=0\n"
+	if err := os.WriteFile(path, []byte(route), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got := graphicsStatusLine(s); got != "Маршрут 42 с · 54 FPS · P95 24 мс" {
+		t.Fatal(got)
+	}
 	if err := os.WriteFile(path, []byte(report+"fps=2000\n"), 0600); err != nil {
 		t.Fatal(err)
 	}

@@ -103,6 +103,7 @@ stock TabletMap(p) {
         TerminalCard(p,8,"Регионы и маршруты","Проезды, обходы и разведка","page:48");
         TerminalCard(p,9,"Штат после отключения","Новые зоны и электросеть","page:72");
         TerminalCard(p,10,"Улицы Гроув","Отметить квартал за южными воротами","street:grove");
+        TerminalCard(p,11,"Ориентиры районов","Пять уличных маршрутов","page:79");
         return 1;
     }
     TerminalDraw[p][56]=HudSprite(p,53.0,122.0,258.0,218.0,0x16232EFF);
@@ -170,6 +171,7 @@ stock TabletMap(p) {
     TerminalCard(p,5,"Вылазки","Выбрать здание","lwpage:31");
     TerminalCard(p,6,"Штат после отключения","Новые зоны и электросеть","page:72");
     TerminalCard(p,7,"Улицы Гроув","Квартал за южными воротами","street:grove");
+    TerminalCard(p,8,"Ориентиры районов","Пять уличных маршрутов","page:79");
     return 1;
 }
 
@@ -193,6 +195,12 @@ stock TabletRoadCacheList(p) {
     }
 }
 stock bool:TabletAction(p,const action[]) {
+    if(!strfind(action,"arch:")) {
+        new region=strval(action[5]);
+        TerminalClose(p);
+        if(MarkArchitectureLeg(p,region,0)) HudNotice(p,"Первый участок маршрута отмечен.");
+        return true;
+    }
     if(!strcmp(action,"street:grove")) {
         TerminalShow(p,GROVE_SCENE_PAGE);
         return true;

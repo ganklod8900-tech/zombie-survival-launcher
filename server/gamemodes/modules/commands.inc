@@ -29,7 +29,7 @@ stock Message(playerid,bool:ok) {
 }
 public OnPlayerCommandText(playerid,cmdtext[]) {
     if(!Healthy || !Auth[playerid] || !Spawned[playerid]) return 1;
-    if(!strfind(cmdtext,"/zsui ",true)) return HudProbeAccept(playerid,strval(cmdtext[6]),strfind(cmdtext," scene")>=6,strfind(cmdtext," scene2")>=6);
+    if(!strfind(cmdtext,"/zsui ",true)) return HudProbeAccept(playerid,strval(cmdtext[6]),strfind(cmdtext," scene")>=6,strfind(cmdtext," scene2")>=6,strfind(cmdtext," scene3")>=6);
     if(!strcmp(cmdtext,"/uimenu",true)) {
         SetInterfaceMode(playerid,false);
         return TabletOpen(playerid);

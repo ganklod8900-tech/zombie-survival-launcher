@@ -51,10 +51,10 @@ stock HudProbeBegin(p) {
     PlayerTextDrawShow(p,HudProbeDraw[p]);
     return 1;
 }
-stock HudProbeAccept(p,nonce,bool:streetEffects=false,bool:detail=false) {
+stock HudProbeAccept(p,nonce,bool:streetEffects=false,bool:detail=false,bool:architecture=false) {
     if(!nonce || nonce!=HudProbeNonce[p] || !Healthy || !Auth[p] || !Spawned[p]) return 0;
     HudProbeClear(p);
-    StreetEffectsReady[p]=streetEffects;StreetDetailedEffects[p]=streetEffects && detail;
+    StreetEffectsReady[p]=streetEffects;StreetDetailedEffects[p]=streetEffects && detail;ArchitectureReady[p]=streetEffects && architecture;
     new now=gettime();
     // Finish reading any currently open list before switching its renderer.
     if(IsTerminalOpen(p) || GetPlayerDialogID(p)>=0) {
