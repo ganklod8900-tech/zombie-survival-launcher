@@ -77,8 +77,8 @@ func readGameModels(t *testing.T, game string) map[string][]byte {
 func TestOriginalInfectedModelsRebindInstallRestore(t *testing.T) {
 	game, originals := syntheticGameIMG(t)
 	ctx := context.Background()
-	if e := updateSurvivalModels(ctx, game, false); e != nil {
-		t.Fatal(e)
+	if installed, err := prepareOptionalSurvivalModels(ctx, game); err != nil || !installed {
+		t.Fatalf("compatible model set not installed: %v", err)
 	}
 	installed := readGameModels(t, game)
 	for _, name := range infectedNames {
@@ -313,5 +313,54 @@ func TestStockInfectedArchiveIsRepairedWithExistingReceipt(t *testing.T) {
 	}
 	if err := verifySurvivalModels(game); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestMissingOptionalModelAllowsLocalAndFriendPlay(t *testing.T) {
+	game, _ := syntheticGameIMG(t)
+	path := filepath.Join(game, "models", "gta3.img")
+	archive, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Simulate a readable IMG in which the base character is stored elsewhere.
+	at := 8 + (len(infectedNames)-1)*32 + 8
+	clear(archive[at : at+24])
+	copy(archive[at:at+24], "otherped.dff")
+	if err = os.WriteFile(path, archive, 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, own := range []bool{true, false} {
+		hostStarted, connectStarted := false, false
+		err = runPlayFlow(context.Background(), own, playSteps{
+			Client: func(ctx context.Context) error {
+				installed, err := prepareOptionalSurvivalModels(ctx, game)
+				if installed {
+					t.Fatal("an incomplete pack was reported installed")
+				}
+				return err
+			},
+			Host:    func(context.Context) error { hostStarted = true; return nil },
+			Connect: func(context.Context) error { connectStarted = true; return nil },
+		})
+		if err != nil || hostStarted != own || !connectStarted {
+			t.Fatalf("own=%v host=%v connect=%v err=%v", own, hostStarted, connectStarted, err)
+		}
+	}
+	after, err := os.ReadFile(path)
+	if err != nil || !bytes.Equal(archive, after) {
+		t.Fatal("optional fallback changed the original IMG", err)
+	}
+	if _, err = os.Stat(filepath.Join(game, ".zs-models", "receipt.json")); !os.IsNotExist(err) {
+		t.Fatal("fallback created a model installation receipt", err)
+	}
+
+	// A damaged directory must not be mistaken for a compatible fallback.
+	copy(archive[:4], "BAD!")
+	if err = os.WriteFile(path, archive, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if installed, err := prepareOptionalSurvivalModels(context.Background(), game); installed || err == nil {
+		t.Fatal("corrupt archive was accepted", err)
 	}
 }

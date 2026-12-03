@@ -19,6 +19,26 @@ import (
 var infectedModels embed.FS
 var infectedNames = []string{"swmotr3.dff", "wmoprea.dff", "swmotr5.dff", "wmoice.dff", "wmosci.dff", "wmyconb.dff", "cwmofr.dff"}
 
+var errMissingInfectedModels = errors.New("в models/gta3.img отсутствуют исходные модели для замены")
+
+// Model upgrades can be skipped on a readable archive with an incomplete set.
+// A broken directory, failed write, or incomplete transaction is still an error.
+func prepareOptionalSurvivalModels(ctx context.Context, game string) (bool, error) {
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	if err := updateSurvivalModels(ctx, game, false); err != nil {
+		if errors.Is(err, errMissingInfectedModels) {
+			return false, ctx.Err()
+		}
+		return false, err
+	}
+	if err := verifySurvivalModels(game); err != nil {
+		return false, fmt.Errorf("Не удалось проверить модели заражённых в выбранной GTA: %w", err)
+	}
+	return true, ctx.Err()
+}
+
 type imgSlot struct {
 	at      int
 	sector  uint32
@@ -52,7 +72,13 @@ func imgDirectory(file *os.File) ([]byte, map[string]imgSlot, error) {
 		return false
 	}, true)
 	if err == nil && len(slots) != len(infectedNames) {
-		err = errors.New("В GTA отсутствуют исходные модели заражённых: нужна полная классическая версия")
+		missing := make([]string, 0, len(infectedNames)-len(slots))
+		for _, name := range infectedNames {
+			if _, found := slots[name]; !found {
+				missing = append(missing, name)
+			}
+		}
+		err = fmt.Errorf("%w: %s", errMissingInfectedModels, strings.Join(missing, ", "))
 	}
 	return header, slots, err
 }
