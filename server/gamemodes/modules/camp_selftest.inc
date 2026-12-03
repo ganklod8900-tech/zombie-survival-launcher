@@ -219,7 +219,7 @@ stock CampSelfTest() {
     TerminalClose(p);
     Test(HudProbeBegin(p) && !RichInterface[p] && !HudProbeAccept(p,HudProbeNonce[p]+1),
         "normal UI stays available until the graphics probe is acknowledged");
-    Test(HudProbeAccept(p,HudProbeNonce[p],true) && RichInterface[p] && StreetEffectsReady[p] && !HudProbeNonce[p],
+    Test(HudProbeAccept(p,HudProbeNonce[p],true,true) && RichInterface[p] && StreetDetailedEffects[p] && StreetEffectsReady[p] && !HudProbeNonce[p],
         "verified client switches to graphical HUD automatically");
     Test(HudCreate(p) && IsValidPlayerTextDraw(p,SurvivalHUD[p][0]),"graphical HUD created through actual natives");
     Hunger[p]=80.0;
@@ -380,7 +380,9 @@ stock StreetGraphicsSelfTest(p) {
     for(new s;s<sizeof StreetScene;s++) if(StreetSceneGround(s,z)) zones[StreetScene[s][StreetRegion]]++;
     Test(zones[REGION_LS]>=4 && zones[REGION_SF]>=1 && zones[REGION_LV]>=2 &&
         zones[REGION_DESERT]>=1 && zones[REGION_RURAL]>=2,"street scenery has usable ground across all five regions");
-    Test(StreetSceneGround(0,z),"Grove benchmark waypoint sits on native terrain");
+    new bool:wholeRoute=true;
+    for(new stop;stop<sizeof GroveStops;stop++) if(!StreetSceneGround(GroveStops[stop],z)) wholeRoute=false;
+    Test(wholeRoute && StreetSceneGround(0,z),"all Grove comparison waypoints sit on native terrain");
     NPC_SetPos(p,StreetScene[0][StreetX],StreetScene[0][StreetY],z+0.9);
     Capture(p);ClearWasteland(p);StreamStreetScenes(p,PX[p],PY[p],PZ[p]);
     Test(WasteCount[p]>=8 && WasteCount[p]<=WASTE_OBJECTS,"Grove approach streams the authored roadside props");
@@ -388,7 +390,7 @@ stock StreetGraphicsSelfTest(p) {
     new text[760],count;
     VisualStreetEmit(p,text,sizeof text,count,REGION_LS,9,8,23);
     Test(strfind(text,"10,")==0 && strfind(text,";11,")>=0 &&
-        strfind(text,";15,")>=0 && count<=VFX_SLOTS,"Grove approach streams lamps, wet road and puddles at night");
+        strfind(text,";15,")>=0 && strfind(text,";18,")>=0 && count<=VFX_SLOTS,"Grove approach streams lamps, wet road and puddles at night");
     new old=ClimateStep,now=gettime();
     ClimateStep=2;
     Test(VisualWet(REGION_LS,now)==9 && VisualWet(REGION_DESERT,now)==0,"rain saturates the city without wetting the sand");

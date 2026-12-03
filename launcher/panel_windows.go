@@ -16,6 +16,7 @@ var accountField, friendsField, credentialsField uintptr
 var toolField, portSettingsField, menuKeyField, interactKeyField uintptr
 var panelButtonsStart int
 var graphicsField, effectsField, brightnessField, stockMaterialsField uintptr
+var graphicsOptions [4]uintptr
 var preferences Settings
 var hostManager HostController
 var lastCode = "idle"
@@ -48,7 +49,7 @@ func openPanel() {
 	}
 	panelButtonsStart = len(buttons)
 	instance, _, _ := kernel32.NewProc("GetModuleHandleW").Call(0)
-	panel, _, _ = createWindow.Call(0, up("ZSCoopLauncherWindow"), up("Настройки, новости и сервер — v"+launcherVersion), 0x00CA0000, 120, 0, uintptr(px(900)), uintptr(px(780)), hwnd, 0, instance, 0)
+	panel, _, _ = createWindow.Call(0, up("ZSCoopLauncherWindow"), up("Настройки, новости и сервер — v"+launcherVersion), 0x00CA0000, 120, 0, uintptr(px(900)), uintptr(px(818)), hwnd, 0, instance, 0)
 	if panel == 0 {
 		errorBox(fmt.Errorf("Не удалось открыть панель"))
 		return
@@ -134,7 +135,13 @@ func openPanel() {
 	if !graphics.StockMaterials {
 		sendMessage.Call(stockMaterialsField, 0xF1, 1, 0)
 	}
-	ctl("STATIC", graphicsStatusLine(settings()), 0, 556, 718, 304, 24, 0)
+	ctl("STATIC", graphicsStatusLine(settings()), 0, 482, 718, 378, 24, 0)
+	for i, label := range []string{"Цветокоррекция", "Свечение", "Сглаживание", "Мягкие тени"} {
+		graphicsOptions[i] = ctl("BUTTON", label, 0x10003, 20+i*207, 747, 204, 25, 0)
+		if graphics.Disabled&(1<<i) == 0 {
+			sendMessage.Call(graphicsOptions[i], 0xF1, 1, 0)
+		}
+	}
 	modelLabel := "Вернуть вид GTA"
 	if preferences.ClassicModels {
 		modelLabel = "Включить вид зомби"
@@ -195,7 +202,14 @@ func panelSettings() error {
 		return fmt.Errorf("Сила эффектов должна быть от 0 до 100, яркость от 90 до 115")
 	}
 	checkedWorld, _, _ := sendMessage.Call(stockMaterialsField, 0xF0, 0, 0)
-	s.Graphics = GraphicsSettings{Preset: int(preset), Effects: effects, Brightness: brightness, StockMaterials: checkedWorld != 1}
+	disabled := 0
+	for i, control := range graphicsOptions {
+		enabled, _, _ := sendMessage.Call(control, 0xF0, 0, 0)
+		if enabled != 1 {
+			disabled |= 1 << i
+		}
+	}
+	s.Graphics = GraphicsSettings{Preset: int(preset), Effects: effects, Brightness: brightness, StockMaterials: checkedWorld != 1, Disabled: disabled}
 	checked, _, _ := sendMessage.Call(autoField, 0xF0, 0, 0)
 	s.AutoStatus = checked == 1
 	if e = prepareCache(cacheRoot(s, appDir), appDir); e != nil {

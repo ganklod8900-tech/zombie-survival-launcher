@@ -75,6 +75,9 @@ func TestWorldMaterialsWorkBesideInfectedPackAndRestore(t *testing.T) {
 	if e = updateWorldMaterials(ctx, game, false); e != nil {
 		t.Fatal(e)
 	}
+	if count, err := verifyWorldMaterials(game); err != nil || count != 1 {
+		t.Fatalf("installed archive should verify one street dictionary: count=%d, err=%v", count, err)
+	}
 	readTexture := func() []byte {
 		f, e := os.Open(path)
 		if e != nil {
@@ -143,5 +146,14 @@ func TestPaintedStorefrontPreservesTranslucentWindow(t *testing.T) {
 	glass := testRoadTXD("eastls_storefront", 21, pixels)
 	if _, ok := agedDictionary(glass, "eastls_retail.txd"); ok {
 		t.Fatal("potentially transparent storefront was changed")
+	}
+}
+
+func TestTextureVariantsDoNotRepeatTheSameAsphalt(t *testing.T) {
+	texels := bytes.Repeat([]byte{78, 88, 100, 255}, 256)
+	first, okA := agedDictionary(testRoadTXD("asphalt_grove", 22, texels), "lae_roads.txd")
+	second, okB := agedDictionary(testRoadTXD("asphalt_docks", 22, texels), "roads_sf.txd")
+	if !okA || !okB || bytes.Equal(first[len(first)-len(texels)-12:], second[len(second)-len(texels)-12:]) {
+		t.Fatal("different textures should get different wear patterns")
 	}
 }

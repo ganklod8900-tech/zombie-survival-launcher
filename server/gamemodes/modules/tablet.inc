@@ -194,10 +194,15 @@ stock TabletRoadCacheList(p) {
 }
 stock bool:TabletAction(p,const action[]) {
     if(!strcmp(action,"street:grove")) {
+        TerminalShow(p,GROVE_SCENE_PAGE);
+        return true;
+    }
+    if(!strfind(action,"street:grove:")) {
+        new stop=strval(action[13]),Float:z;
         TerminalClose(p);
-        new Float:z;
-        if(StreetSceneGround(0,z) && FieldWaypoint(p,StreetScene[0][StreetX],StreetScene[0][StreetY],z+0.9,4.0,"Улицы Гроув"))
-            HudNotice(p,"Квартал Гроув отмечен на радаре.");
+        if(stop>=0 && stop<sizeof GroveStops && StreetSceneGround(GroveStops[stop],z) &&
+           FieldWaypoint(p,StreetScene[GroveStops[stop]][StreetX],StreetScene[GroveStops[stop]][StreetY],
+                z+0.9,4.0,GroveStopNames[stop])) HudNotice(p,GroveStopDirections[stop]);
         return true;
     }
     if(!strcmp(action,"interface-preview")) {

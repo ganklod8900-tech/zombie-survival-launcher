@@ -18,7 +18,7 @@ import (
 	"time"
 )
 
-const launcherVersion = "0.25.0"
+const launcherVersion = "0.26.0"
 
 func cacheRoot(s Settings, base string) string {
 	if s.CacheDir != "" {

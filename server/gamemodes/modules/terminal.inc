@@ -200,6 +200,13 @@ stock TerminalShow(playerid,page=0) {
     }
     TerminalPage[playerid]=page;
     switch(page) {
+        case GROVE_SCENE_PAGE: {
+            TerminalHeader(playerid,"Улицы Гроув");
+            for(new stop;stop<sizeof GroveStops;stop++) {
+                new action[28];format(action,sizeof action,"street:grove:%d",stop);
+                TerminalCard(playerid,stop,GroveStopNames[stop],GroveStopDirections[stop],action);
+            }
+        }
         case CAMP_ARMORY_PAGE:CampArmoryCards(playerid);
         case 0: {
             TerminalHeader(playerid,LWStoryNames[LWStoryPhase]);

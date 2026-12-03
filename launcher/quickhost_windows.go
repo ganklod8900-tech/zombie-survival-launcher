@@ -56,8 +56,18 @@ func preparePlayClient(ctx context.Context, s Settings) error {
 			return e
 		}
 	}
-	if e := updateWorldMaterials(ctx, s.Game, s.Graphics.StockMaterials || s.Graphics.Preset == 3); e != nil {
+	stockMaterials := s.Graphics.StockMaterials || s.Graphics.Preset == 3
+	if e := updateWorldMaterials(ctx, s.Game, stockMaterials); e != nil {
+		recordDiagnostic("materials_" + diagnosticCode(e))
 		post(result{Text: "Сохраняю текущие материалы GTA. " + e.Error()})
+	} else if !stockMaterials {
+		n, e := verifyWorldMaterials(s.Game)
+		if e != nil || n == 0 {
+			recordDiagnostic("materials_unverified")
+			post(result{Text: "Проверка материалов не нашла готового комплекта в архиве выбранной GTA."})
+		} else {
+			post(result{Text: fmt.Sprintf("Материалы проверены в выбранной GTA: %d словарей текстур.", n)})
+		}
 	}
 
 	if e := applyGraphicsAtmosphere(s.Game, s.Graphics); e != nil {

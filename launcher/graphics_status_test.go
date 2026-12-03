@@ -20,11 +20,11 @@ func TestGraphicsReportUsesRenderedFrames(t *testing.T) {
 		t.Fatal("empty report cannot establish that rendering is active")
 	}
 	path := filepath.Join(s.Game, graphicsReportName)
-	report := "preset=1\npost_hook=1\nworld_hook=1\nshader=0\nstreet=1\nfps=59\n"
+	report := "preset=1\npost_hook=1\nworld_hook=1\nshader=0\nstreet=1\nfps=59\np95_ms=21\nreason=8\nshader_profile=3\ncompare=0\n"
 	if err := os.WriteFile(path, []byte(report), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if got := graphicsStatusLine(s); !strings.Contains(got, "Шейдер —") || !strings.Contains(got, "сцена да · 59 FPS") {
+	if got := graphicsStatusLine(s); !strings.Contains(got, "Шейдер —") || !strings.Contains(got, "сцена да · 59 FPS · P95 21 мс") {
 		t.Fatal(got)
 	}
 	if err := os.WriteFile(path, []byte(report+"fps=2000\n"), 0600); err != nil {

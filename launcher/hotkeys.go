@@ -239,6 +239,6 @@ func writeHotkeyProfile(ctx context.Context, game, host, port string, bindings K
 	if graphics.StockMaterials || graphics.Preset == 3 {
 		world = 0
 	}
-	return atomicWrite(path, []byte(fmt.Sprintf("[keys]\nHosts=%s\nPort=%d\nMenu=%d\nInteract=%d\n[graphics]\nPreset=%d\nEffects=%d\nBrightness=%d\nWorld=%d\n", list, n,
-		chooseKey(bindings.Menu, menuKeyChoices[:]), chooseKey(bindings.Interact, interactKeyChoices[:]), graphics.Preset, graphics.Effects, graphics.Brightness, world)))
+	return atomicWrite(path, []byte(fmt.Sprintf("[keys]\nHosts=%s\nPort=%d\nMenu=%d\nInteract=%d\n[graphics]\nPreset=%d\nEffects=%d\nBrightness=%d\nWorld=%d\nDisabled=%d\n", list, n,
+		chooseKey(bindings.Menu, menuKeyChoices[:]), chooseKey(bindings.Interact, interactKeyChoices[:]), graphics.Preset, graphics.Effects, graphics.Brightness, world, graphics.Disabled)))
 }

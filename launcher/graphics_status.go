@@ -18,6 +18,10 @@ type graphicsReport struct {
 	Shader    bool `json:"shader_drew"`
 	Street    bool `json:"street_effects_drew"`
 	FPS       int  `json:"sample_fps"`
+	P95       int  `json:"p95_frame_ms,omitempty"`
+	Reason    int  `json:"shader_state"`
+	Pipeline  int  `json:"shader_profile"`
+	Compare   bool `json:"compare_mode"`
 }
 
 func resetGraphicsReport(game string) error {
@@ -45,7 +49,8 @@ func readGraphicsReport(game string) *graphicsReport {
 	if err != nil || len(raw) == 0 || len(raw) > 256 {
 		return nil
 	}
-	limits := map[string]int{"preset": 3, "post_hook": 1, "world_hook": 1, "shader": 1, "street": 1, "fps": 1000}
+	limits := map[string]int{"preset": 3, "post_hook": 1, "world_hook": 1, "shader": 1, "street": 1, "fps": 1000,
+		"p95_ms": 100, "reason": 8, "shader_profile": 3, "compare": 1}
 	values := map[string]int{}
 	for _, line := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
 		key, value, cut := strings.Cut(line, "=")
@@ -57,12 +62,15 @@ func readGraphicsReport(game string) *graphicsReport {
 		}
 		values[key] = n
 	}
-	if len(values) != len(limits) {
-		return nil
+	for _, key := range []string{"preset", "post_hook", "world_hook", "shader", "street", "fps"} {
+		if _, ok := values[key]; !ok {
+			return nil
+		}
 	}
 	return &graphicsReport{
 		Preset: values["preset"], PostHook: values["post_hook"] == 1, WorldHook: values["world_hook"] == 1,
 		Shader: values["shader"] == 1, Street: values["street"] == 1, FPS: values["fps"],
+		P95: values["p95_ms"], Reason: values["reason"], Pipeline: values["shader_profile"], Compare: values["compare"] == 1,
 	}
 }
 
@@ -81,6 +89,19 @@ func graphicsStatusLine(s Settings) string {
 	if !report.PostHook {
 		return "Клиент не подключил шейдер"
 	}
+	if report.Compare {
+		return "Сравнение A/B · эффекты отключены в GTA"
+	}
+	if !report.Shader {
+		reason := map[int]string{
+			2: "точка отрисовки недоступна", 3: "Direct3D не готов",
+			4: "шейдер не поддерживается", 5: "размер кадра недоступен",
+			6: "кадр не скопирован", 7: "ошибка отрисовки",
+		}[report.Reason]
+		if reason != "" {
+			return "Шейдер · " + reason
+		}
+	}
 	if report.FPS == 0 {
 		return "Ожидаю первый замер в игре"
 	}
@@ -91,5 +112,9 @@ func graphicsStatusLine(s Settings) string {
 	if report.Street {
 		lighting = "да"
 	}
-	return fmt.Sprintf("Шейдер %s · сцена %s · %d FPS", shader, lighting, report.FPS)
+	line := fmt.Sprintf("Шейдер %s · сцена %s · %d FPS", shader, lighting, report.FPS)
+	if report.P95 > 0 {
+		line += fmt.Sprintf(" · P95 %d мс", report.P95)
+	}
+	return line
 }

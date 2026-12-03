@@ -28,8 +28,16 @@ jobs:
           $p = Start-Process $file -ArgumentList '/install','/quiet','/norestart' -Wait -PassThru
           if ($p.ExitCode -notin @(0,3010,1638)) { throw "Runtime setup failed: $($p.ExitCode)" }
       - name: Test real Windows server and saves
+        env:
+          ZS_GRAPHICS_FIXTURE: ${{ runner.temp }}/zs-graphics-fixture.bmp
         working-directory: launcher
         run: go test -v -timeout 8m ./...
+      - name: Save Direct3D comparison fixture
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: graphics-d3d9-fixture
+          path: ${{ runner.temp }}/zs-graphics-fixture.bmp
+          if-no-files-found: ignore
       - name: Build and capture launcher
         working-directory: launcher
         shell: pwsh

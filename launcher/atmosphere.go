@@ -78,14 +78,23 @@ func wastelandTimecycle(raw []byte) ([]byte, bool) {
 	return []byte(strings.Join(lines, "\n")), true
 }
 
+const (
+	disableColour = 1 << iota
+	disableBloom
+	disableEdges
+	disableContact
+)
+
 type GraphicsSettings struct {
 	StockMaterials bool `json:"stock_materials,omitempty"`
+	Disabled       int  `json:"disabled_effects,omitempty"`
 	Preset         int  `json:"preset"`
 	Effects        int  `json:"effects"`
 	Brightness     int  `json:"brightness"`
 }
 
 func (g GraphicsSettings) normalized() GraphicsSettings {
+	g.Disabled &= disableColour | disableBloom | disableEdges | disableContact
 	if g.Preset < 0 || g.Preset > 3 {
 		g.Preset = 0
 	}
@@ -150,7 +159,7 @@ func blackoutTimecycle(original []byte, graphics GraphicsSettings) ([]byte, bool
 
 func applyGraphicsAtmosphere(game string, graphics GraphicsSettings) error {
 	graphics = graphics.normalized()
-	return installTimecycle(game, graphics.Preset == 3, func(original []byte) ([]byte, bool) {
+	return installTimecycle(game, graphics.Preset == 3 || graphics.Disabled&disableColour != 0, func(original []byte) ([]byte, bool) {
 		return blackoutTimecycle(original, graphics)
 	})
 }

@@ -14,7 +14,15 @@ import (
 
 // Edit selected PC texture dictionaries in the player's own game. Alpha,
 // compressed texel indices, UVs and unsupported encodings are preserved.
-const maxWorldDictionaries = 64
+const maxWorldDictionaries = 72
+
+func textureVariation(dictionary, texture string) uint32 {
+	var hash uint32 = 2166136261
+	for _, value := range dictionary + "/" + texture {
+		hash = (hash ^ uint32(value)) * 16777619
+	}
+	return hash
+}
 
 func worldDictionary(name string) bool {
 	if !strings.HasSuffix(name, ".txd") || strings.ContainsAny(name, "/\\:") {
@@ -60,23 +68,34 @@ func surfacePalette(dictionary, name string) (kind int) {
 	return 0
 }
 
-func materialTone(kind, w, h, x, y, r, g, b int) (int, int, int) {
+func materialTone(kind, w, h, x, y, r, g, b int, seed uint32) (int, int, int) {
 	u, v := float64(x)/float64(w), float64(y)/float64(h)
 	shade := 0.0
 	if w >= 8 && h >= 8 {
-		noise := uint32(x*5953 + y*3671 + kind*104729)
+		noise := uint32(x*5953+y*3671+kind*104729) ^ seed
 		noise ^= noise << 13
 		noise ^= noise >> 17
 		shade = float64(noise%13) - 6
 		switch kind {
 		case 1:
-			seam := .48 + .14*math.Sin(v*13) + .034*math.Sin(v*43)
-			if math.Abs(u-seam) < .012+1/float64(w) && v > .18 && v < .92 {
-				shade -= 28
+			phase := float64(seed&255) * (.9 / 255)
+			seam := .30 + phase*.37 + .13*math.Sin(v*13+phase) + .026*math.Sin(v*48)
+			gate := math.Sin(v*7+phase) + .45*math.Sin(v*21)
+			if math.Abs(u-seam) < .006+.45/float64(w) && gate > -.16 {
+				shade -= 31
 			}
-			branch := .31 + .53*v + .018*math.Sin(v*61)
-			if v < .51 && v > .34 && math.Abs(u-branch) < .013 {
-				shade -= 18
+			branch := seam + (v-.42)*.89
+			if v < .58 && v > .32 && math.Abs(u-branch) < .008 {
+				shade -= 17
+			}
+			// A broad repair patch retains stock lane markings at the surface.
+			dx, dy := (u-.24-phase*.25)*4.6, (v-.67)*5.4
+			d := dx*dx + dy*dy + .095*math.Sin(u*81+v*43)
+			if d < .78 {
+				shade -= (1 - d) * 17
+			}
+			if r > 154 && g > 130 && (r-b > 44 || g-b < 33) {
+				shade += 7
 			}
 		case 2:
 			shade += 12*math.Sin(u*41+math.Sin(v*18)) + 7*math.Sin(v*35)
@@ -112,12 +131,12 @@ func materialTone(kind, w, h, x, y, r, g, b int) (int, int, int) {
 	return channel(r, warm[kind][0]), channel(g, warm[kind][1]), channel(b, warm[kind][2])
 }
 
-func color565(rgb uint16, kind, w, h, x, y int) uint16 {
-	r, g, b := materialTone(kind, w, h, x, y, int(rgb>>11)*255/31, (int(rgb>>5)&63)*255/63, (int(rgb)&31)*255/31)
+func color565(rgb uint16, kind, w, h, x, y int, seed uint32) uint16 {
+	r, g, b := materialTone(kind, w, h, x, y, int(rgb>>11)*255/31, (int(rgb>>5)&63)*255/63, (int(rgb)&31)*255/31, seed)
 	return uint16(((r*31+127)/255)<<11 | ((g*63+127)/255)<<5 | ((b*31 + 127) / 255))
 }
 
-func ageMip(pixels []byte, format uint32, kind, w, h int) bool {
+func ageMip(pixels []byte, format uint32, kind, w, h int, seed uint32) bool {
 	switch format {
 	case 0x31545844, 0x33545844, 0x35545844: // DXT1/3/5
 		block, offset := 8, 0
@@ -132,7 +151,7 @@ func ageMip(pixels []byte, format uint32, kind, w, h int) bool {
 			for x := 0; x < bw; x++ {
 				at := (y*bw+x)*block + offset
 				left, right := le.Uint16(pixels[at:]), le.Uint16(pixels[at+2:])
-				a, b := color565(left, kind, bw, bh, x, y), color565(right, kind, bw, bh, x, y)
+				a, b := color565(left, kind, bw, bh, x, y, seed), color565(right, kind, bw, bh, x, y, seed)
 				// BC1 switches its alpha/palette interpretation on endpoint order.
 				if block == 8 && (left > right) != (a > b) {
 					continue
@@ -148,7 +167,7 @@ func ageMip(pixels []byte, format uint32, kind, w, h int) bool {
 		for y := 0; y < h; y++ {
 			for x := 0; x < w; x++ {
 				at := (y*w + x) * 4
-				r, g, b := materialTone(kind, w, h, x, y, int(pixels[at+2]), int(pixels[at+1]), int(pixels[at]))
+				r, g, b := materialTone(kind, w, h, x, y, int(pixels[at+2]), int(pixels[at+1]), int(pixels[at]), seed)
 				pixels[at], pixels[at+1], pixels[at+2] = byte(b), byte(g), byte(r)
 			}
 		}
@@ -177,6 +196,7 @@ func ageNativeTexture(data []byte, dictionary string) bool {
 		return false
 	}
 	updated := append([]byte(nil), data...)
+	seed := textureVariation(dictionary, texture)
 	at := 88
 	for i := 0; i < mips; i++ {
 		if at+4 > len(data) {
@@ -188,7 +208,7 @@ func ageNativeTexture(data []byte, dictionary string) bool {
 			return false
 		}
 		end := at + int(size)
-		if !ageMip(updated[at:end], format, kind, max(1, w>>i), max(1, h>>i)) {
+		if !ageMip(updated[at:end], format, kind, max(1, w>>i), max(1, h>>i), seed) {
 			return false
 		}
 		at = end
@@ -358,4 +378,50 @@ func updateWorldMaterials(ctx context.Context, game string, restore bool) error 
 		return nil
 	}
 	return applyModelEntries(ctx, file, dir, desired, receipt)
+}
+
+// Count installed street dictionaries by reading the archive used by GTA.
+func verifyWorldMaterials(game string) (int, error) {
+	raw, err := os.ReadFile(filepath.Join(game, ".zs-models", "receipt.json"))
+	if os.IsNotExist(err) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	var receipt modelReceipt
+	if err := json.Unmarshal(raw, &receipt); err != nil {
+		return 0, err
+	}
+	file, err := os.Open(filepath.Join(game, "models", "gta3.img"))
+	if err != nil {
+		return 0, err
+	}
+	defer file.Close()
+	selected := func(name string) bool {
+		return worldDictionary(name) && receipt.Installed[name] != ""
+	}
+	_, slots, err := imgEntries(file, selected, true)
+	if err != nil {
+		return 0, err
+	}
+	verified := 0
+	for name, expected := range receipt.Installed {
+		if !selected(name) {
+			continue
+		}
+		slot, ok := slots[name]
+		if !ok {
+			return 0, fmt.Errorf("в архиве GTA отсутствует %s", name)
+		}
+		entry, err := imgRead(file, slot)
+		if err != nil {
+			return 0, err
+		}
+		if modelHash(entry) != expected {
+			return 0, fmt.Errorf("контрольная сумма материалов %s изменилась", name)
+		}
+		verified++
+	}
+	return verified, nil
 }

@@ -14,6 +14,9 @@
 #define VFX_SPRAY 13
 #define VFX_DRIFT 14
 #define VFX_PUDDLE 15
+#define VFX_NEON 16
+#define VFX_MIRAGE 17
+#define VFX_REFLECTION 18
 
 new PlayerText:VisualText[MAX_PLAYERS];
 new bool:VisualReady[MAX_PLAYERS],VisualLast[MAX_PLAYERS][760];
@@ -111,8 +114,9 @@ stock bool:VisualSurface(Float:x,Float:y,Float:z,&Float:floor) {
 }
 stock VisualWet(region,now) {
     if(VisualRain(BlackoutWeather(region,ClimateStep))) return 9;
-    new remaining=VisualDryAt[region]-now;
-    return remaining>0 ? min(9,(remaining+32)/33) : 0;
+    new const drySecondsPerLevel[]={33,43,27,18,38};
+    new remaining=VisualDryAt[region]-now,span=drySecondsPerLevel[region];
+    return remaining>0 ? min(9,(remaining+span-1)/span) : 0;
 }
 stock bool:VisualRoadPlane(Float:x,Float:y,Float:radius,&Float:floor) {
     if(!TerrainWalkable(x,y,floor)) return false;
@@ -139,18 +143,31 @@ stock VisualStreetEmit(p,text[],size,&count,region,wet,weather,hour) {
         new Float:x=StreetScene[s][StreetX],Float:y=StreetScene[s][StreetY],Float:a=StreetScene[s][StreetHeading],Float:z;
         if(!StreetSceneGround(s,z) || floatabs(z-PZ[p])>12.0) continue;
         new Float:dx=floatsin(a,degrees),Float:dy=floatcos(a,degrees);
-        // Alternating intact lights leave dark stretches between powered fixtures.
-        if(BlackoutNight(hour) && s%3!=2 && VisualRoadPlane(x,y,3.5,z))
+        new bool:night=BlackoutNight(hour);
+        if(night && s%3!=2 && VisualRoadPlane(x,y,3.5,z))
             VisualAdd(text,size,count,VFX_LAMP_POOL,x,y,z,a,region==REGION_SF?5.0:5.8);
         if(wet && VisualRoadPlane(x,y,4.5,z)) {
             VisualAdd(text,size,count,VFX_DAMP_ROAD,x,y,z,a,6.0);
             new Float:sx=x-dy*3.6,Float:sy=y+dx*3.6;
-            if(wet>=3 && VisualRoadPlane(sx,sy,2.5,z)) VisualAdd(text,size,count,VFX_PUDDLE,sx,sy,z+0.02,a,2.45);
+            if(wet>=3 && VisualRoadPlane(sx,sy,2.5,z)) {
+                VisualAdd(text,size,count,VFX_PUDDLE,sx,sy,z+0.02,a,2.45);
+                if(StreetDetailedEffects[p] && night && s%3!=2 && i<2)
+                    VisualAdd(text,size,count,VFX_REFLECTION,sx,sy,z+0.042,a,2.3);
+            }
         }
         if(region==REGION_RURAL && hour<10 && (hour>=4 || weather==15) && i<2)
             VisualAdd(text,size,count,VFX_GROUND_FOG,x-dy*10.0,y+dx*10.0,z+0.62,a,7.0);
         if(region==REGION_DESERT && i<2)
             VisualAdd(text,size,count,VFX_DRIFT,x,y,z+0.45,a+20.0,6.5);
+        if(StreetDetailedEffects[p] && i<2) {
+            if(region==REGION_LV && night && s%3!=2) {
+                new Float:edgeX=x+dy*10.4,Float:edgeY=y-dx*10.4,Float:floor;
+                if(TerrainHeight(edgeX,edgeY,floor) && floatabs(floor-z)<1.8)
+                    VisualAdd(text,size,count,VFX_NEON,edgeX,edgeY,floor+3.8,a,2.9);
+            }
+            if(region==REGION_DESERT && hour>=11 && hour<=17 && distances[i]>900.0)
+                VisualAdd(text,size,count,VFX_MIRAGE,x,y,z+0.9,a,6.7);
+        }
     }
 }
 stock VisualVehicleEmit(p,const v,text[],size,&count,wet) {
@@ -172,9 +189,12 @@ stock VisualVehicleEmit(p,const v,text[],size,&count,wet) {
     if(mode) {
         new Float:reach=mode==1?9.0:mode==2?15.0:19.0;
         VisualAdd(text,size,count,VFX_BEAM,x+dx*cy*0.45,y+dy*cy*0.45,z+(mode==3?cz*0.35:0.1),a,reach);
+        new Float:previous=z;
         for(new sample=1;StreetEffectsReady[p] && sample<=2;sample++) {
-            new Float:d=reach*(sample==1?0.36:0.70),Float:tx=x+dx*d,Float:ty=y+dy*d;
-            if(!VisualRoadPlane(tx,ty,2.4,floor) || floatabs(floor-z)>2.0) break;
+            new Float:d=reach*(sample==1?0.40:0.76),Float:tx=x+dx*d,Float:ty=y+dy*d;
+            if(!VisualRoadPlane(tx,ty,2.4,floor) || floatabs(floor-previous)>1.6 ||
+               CampBlocksCrossing(x,y,tx,ty,floor+0.8)) break;
+            previous=floor;
             VisualAdd(text,size,count,VFX_LAMP_POOL,tx,ty,floor,a,(sample==1?1.7:2.65));
         }
     }
@@ -249,7 +269,8 @@ stock VisualUpdatePlayer(p) {
     return 1;
 }
 stock VisualTick() {
-    for(new region;region<sizeof VisualDryAt;region++) if(VisualRain(BlackoutWeather(region,ClimateStep))) VisualDryAt[region]=gettime()+295;
+    new const drying[]={297,387,243,162,342};
+    for(new region;region<sizeof VisualDryAt;region++) if(VisualRain(BlackoutWeather(region,ClimateStep))) VisualDryAt[region]=gettime()+drying[region];
     for(new v=1;v<MAX_VEHICLES;v++) if(VehicleID[v] || VisualCarIdentity[v]) VisualCarUpdate(v);
 }
 forward VisualPulse();

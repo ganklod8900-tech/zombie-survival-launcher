@@ -50,7 +50,7 @@ static int read_world_signal(const char *text) {
         int k,x,y,z,angle,size;
         if (count==ZS_VISUAL_MAX || !visual_number(&scan,&k,',') || !visual_number(&scan,&x,',') ||
             !visual_number(&scan,&y,',') || !visual_number(&scan,&z,',') || !visual_number(&scan,&angle,',') ||
-            !visual_number(&scan,&size,';') || k<1 || k>15 || abs(x)>=30000 || abs(y)>=30000 ||
+            !visual_number(&scan,&size,';') || k<1 || k>18 || abs(x)>=30000 || abs(y)>=30000 ||
             z< -10000 || z>170000 || angle<0 || angle>=360 || size<2 || size>270) {
             clear_visual();
             return 1;
@@ -183,6 +183,34 @@ static void draw_street_effect(IDirect3DDevice9 *device,const ZSVisual *v,ZSVec 
         }
         break;
     }
+    case 16: // Light from a visible sign. Its colour is reused by the wet surface.
+        IDirect3DDevice9_SetRenderState(device,D3DRS_DESTBLEND,D3DBLEND_ONE);
+        visual_disk(device,p,camera_right,camera_up,v->size*.64f,v->size*.23f,((DWORD)(132.f*strength)<<24)|0x00E892CFu);
+        visual_disk(device,p,camera_right,camera_up,v->size*.38f,v->size*.061f,((DWORD)(179.f*strength)<<24)|0x00FFC8E9u);
+        IDirect3DDevice9_SetRenderState(device,D3DRS_DESTBLEND,D3DBLEND_INVSRCALPHA);
+        break;
+    case 17: // Distant heat haze, kept above the road and away from the HUD.
+        if (graphics_profile==2) {
+            for (int i=0;i<3;i++) {
+                ZSVec line=visual_offset(p,ahead,(float)i*1.6f);
+                line.z+=sinf(clock*3.4f+(float)i)*.14f;
+                visual_disk(device,line,camera_right,camera_up,v->size*.6f,.13f,((DWORD)(37.f*strength)<<24)|0x00E8C39Au);
+            }
+        }
+        break;
+    case 18: // A local glossy reflection tied to the light, with terrain depth.
+        if (visual_wet<3) break;
+        IDirect3DDevice9_SetRenderState(device,D3DRS_DESTBLEND,D3DBLEND_ONE);
+        for (int i=0;i<3;i++) {
+            ZSVec streak=visual_offset(p,ahead,(i-1)*v->size*.17f);
+            streak.z+=.013f;
+            float ripple=.66f+.34f*sinf(clock*2.1f+i*1.9f);
+            alpha=(DWORD)(strength*wet*(i==1?78.f:32.f)*ripple);
+            visual_disk(device,streak,ahead,side,v->size*.55f,v->size*.19f,
+                        (alpha<<24)|(graphics_region==2?0x00ECA4DBu:0x00BCD2DDu));
+        }
+        IDirect3DDevice9_SetRenderState(device,D3DRS_DESTBLEND,D3DBLEND_INVSRCALPHA);
+        break;
     case 13:
         for (int wheel=-1;wheel<=1;wheel+=2) {
             for (int i=0;i<(graphics_profile==2?4:2);i++) {
@@ -259,6 +287,7 @@ static void draw_world_graphics(IDirect3DDevice9 *device) {
         if (v->kind>=10) {
             draw_street_effect(device,v,ahead,side,camera_right,camera_up,clock,strength);
         } else if (v->kind==1) {
+            if (graphics_disabled&FX_CONTACT) continue;
             DWORD alpha=(DWORD)(strength*100.0f);
             visual_disk(device,p,ahead,side,v->size,v->size>.9f?v->size*.57f:v->size*.77f,alpha<<24);
         } else if (v->kind==2 || v->kind==9) {
@@ -303,6 +332,7 @@ static void draw_world_graphics(IDirect3DDevice9 *device) {
 }
 
 typedef IDirect3D9 * (WINAPI *ZSCreateD3D9)(UINT);
+#include "zs_render_fixture.h"
 
 __declspec(dllexport) int WINAPI ZS_TestWorldDepth(void) {
     HMODULE dll=LoadLibraryExW(L"d3d9.dll",NULL,LOAD_LIBRARY_SEARCH_SYSTEM32);
@@ -361,7 +391,7 @@ __declspec(dllexport) int WINAPI ZS_TestWorldDepth(void) {
         IDirect3DSurface9_UnlockRect(readback);
         if (!ok) goto done;
     }
-    result=1;
+    result=save_graphics_fixture(device,target,readback);
 done:
     if (readback) IDirect3DSurface9_Release(readback);
     if (target) IDirect3DSurface9_Release(target);
