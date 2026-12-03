@@ -1,4 +1,4 @@
-param([string]$Executable,[string]$Output,[string]$FriendOutput,[string]$SettingsOutput)
+param([string]$Executable,[string]$Output,[string]$FriendOutput,[string]$SettingsOutput,[string]$ErrorOutput)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 Add-Type @'
@@ -62,7 +62,24 @@ try {
    $caption.Clear() | Out-Null
    [ZSNativeCapture]::SendMessageTimeout($playHandle,0xD,[IntPtr]$caption.Capacity,$caption,2,2000,[ref]$chars) | Out-Null
    if ($caption.ToString() -ne 'Подключиться') { throw "Friend action did not change: $caption" }
+   $label = [ZSNativeCapture]::GetDlgItem($p.MainWindowHandle,140)
+   $caption.Clear() | Out-Null
+   [ZSNativeCapture]::SendMessageTimeout($label,0xD,[IntPtr]$caption.Capacity,$caption,2,2000,[ref]$chars) | Out-Null
+   if ($caption.ToString() -ne 'Пароль сервера, если нужен') { throw "Missing optional password label: $caption" }
    Save-Window $p.MainWindowHandle $FriendOutput
+ }
+ if ($ErrorOutput) {
+   [ZSNativeCapture]::PostMessage($p.MainWindowHandle,0x111,[IntPtr]105,[IntPtr]::Zero) | Out-Null
+   $dialog = [IntPtr]::Zero
+   for ($i = 0; $i -lt 30; $i++) {
+     Start-Sleep -Milliseconds 150
+     $dialog = [ZSNativeCapture]::FindWindow('#32770','Zombie Survival')
+     if ($dialog -ne [IntPtr]::Zero) { break }
+   }
+   if ($dialog -eq [IntPtr]::Zero) { throw 'Empty server address did not show a validation error' }
+   Save-Window $dialog $ErrorOutput
+   [ZSNativeCapture]::PostMessage($dialog,0x10,[IntPtr]::Zero,[IntPtr]::Zero) | Out-Null
+   Start-Sleep -Milliseconds 300
  }
  if ($SettingsOutput) {
    [ZSNativeCapture]::PostMessage($p.MainWindowHandle,0x111,[IntPtr]110,[IntPtr]::Zero) | Out-Null

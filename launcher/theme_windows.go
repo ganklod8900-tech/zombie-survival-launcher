@@ -3,6 +3,7 @@
 package main
 
 import (
+	"math"
 	"syscall"
 	"unsafe"
 )
@@ -13,6 +14,32 @@ var themedButtons = map[uintptr]bool{}
 var themeReady bool
 var mainScale = 1.0
 var playStage int
+var progressShown, progressGoal float64
+var progressMotion bool
+
+func setStageProgress(goal float64) {
+	progressGoal = math.Min(5, math.Max(0, goal))
+	if !progressMotion || goal == 0 {
+		progressShown = progressGoal
+		repaintStageProgress()
+		return
+	}
+	user32.NewProc("SetTimer").Call(hwnd, 3, 20, 0)
+}
+func animateStageProgress() {
+	gap := progressGoal - progressShown
+	if math.Abs(gap) < 0.025 {
+		progressShown = progressGoal
+		user32.NewProc("KillTimer").Call(hwnd, 3)
+	} else {
+		progressShown += gap * 0.24
+	}
+	repaintStageProgress()
+}
+func repaintStageProgress() {
+	r := nativeRect{int32(px(606)), int32(px(498)), int32(px(902)), int32(px(503))}
+	user32.NewProc("InvalidateRect").Call(hwnd, uintptr(unsafe.Pointer(&r)), 0)
+}
 
 func px(v int) int { return int(float64(v)*mainScale + 0.5) }
 func configureWindowDPI() {
@@ -85,9 +112,15 @@ func initTheme() {
 	heroFont = font(int32(px(38)), 700)
 	fontStatus = font(int32(px(20)), 600)
 	themeReady = true
-	// Dark title bar on supported Windows versions; failure is harmless on older ones.
+	darkTitleBar(hwnd)
+	var animate int32
+	ok, _, _ := user32.NewProc("SystemParametersInfoW").Call(0x1042, 0, uintptr(unsafe.Pointer(&animate)), 0)
+	progressMotion = ok != 0 && animate != 0
+}
+
+func darkTitleBar(window uintptr) {
 	yes := int32(1)
-	syscall.NewLazyDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute").Call(hwnd, 20, uintptr(unsafe.Pointer(&yes)), 4)
+	syscall.NewLazyDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute").Call(window, 20, uintptr(unsafe.Pointer(&yes)), 4)
 }
 func closeTheme() {
 	for _, h := range []uintptr{backgroundBrush, cardBrush, editBrush, accentBrush, smallFont, heroFont, fontStatus} {
@@ -139,11 +172,11 @@ func drawThemeScene(h, dc uintptr) {
 	drawLabel(dc, "ПОДКЛЮЧЕНИЕ", nativeRect{606, 173, 898, 200}, colorAccent, smallFont, 0)
 	for i := 0; i < 5; i++ {
 		x := int32(606 + i*59)
-		bar := editBrush
-		if playStage > i {
-			bar = accentBrush
+		fill(dc, nativeRect{x, 498, x + 55, 502}, editBrush)
+		fraction := math.Min(1, math.Max(0, progressShown-float64(i)))
+		if fraction > 0 {
+			fill(dc, nativeRect{x, 498, x + int32(55*fraction), 502}, accentBrush)
 		}
-		fill(dc, nativeRect{x, 498, x + 55, 502}, bar)
 	}
 }
 

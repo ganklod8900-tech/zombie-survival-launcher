@@ -20,7 +20,7 @@ var accountField, friendsField, credentialsField uintptr
 var toolField, portSettingsField, menuKeyField, interactKeyField uintptr
 var settingsTabs [6][]uintptr
 var settingsPage int
-var keepRunningField, savesList, settingsNotice, useEmbeddedField uintptr
+var keepRunningField, savesList, settingsNotice, useEmbeddedField, settingsCancel uintptr
 var worldBackups []string
 var graphicsField, effectsField, brightnessField, stockMaterialsField uintptr
 var graphicsOptions [7]uintptr
@@ -67,6 +67,7 @@ func openPanelTab(first int) {
 		errorBox(fmt.Errorf("Не удалось открыть настройки"))
 		return
 	}
+	darkTitleBar(panel)
 	settingsTabs = [6][]uintptr{}
 	page := -1
 	ctl := func(class, caption string, style uint32, x, y, w, h, id int) uintptr {
@@ -106,7 +107,9 @@ func openPanelTab(first int) {
 		btn(name, 18+i*143, 18, 135, tabFirstID+i)
 	}
 	btn("Сохранить настройки", 20, 450, 245, applyID)
-	settingsNotice = ctl("STATIC", "", 0, 282, 457, 570, 33, 0)
+	settingsNotice = ctl("STATIC", "", 0, 282, 452, 417, 47, 0)
+	settingsCancel = ctl("BUTTON", "Отменить", 0x10000, 714, 450, 131, 38, cancelPlayID)
+	showControl(settingsCancel, false)
 	page = 0
 	lab("Классическая GTA San Andreas", 20, 85, 350)
 	btn("Выбрать GTA…", 20, 124, 245, chooseID)

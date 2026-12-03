@@ -22,6 +22,12 @@ const downloadMax int64 = 150 << 20
 
 var downloadLimit atomic.Int64
 
+type downloadProgressKey struct{}
+
+func withDownloadProgress(ctx context.Context, report func(int)) context.Context {
+	return context.WithValue(ctx, downloadProgressKey{}, report)
+}
+
 type partialMeta struct {
 	URL  string `json:"url"`
 	SHA  string `json:"sha256"`
@@ -68,6 +74,7 @@ func download(ctx context.Context, url, digest, destination string, progress fun
 	return downloadWithLimit(ctx, url, digest, destination, downloadLimit.Load(), progress)
 }
 func downloadWithLimit(ctx context.Context, url, digest, destination string, limit int64, progress func(string)) error {
+	report, _ := ctx.Value(downloadProgressKey{}).(func(int))
 	if h, e := hashFile(destination); e == nil && h == digest {
 		return nil
 	}
@@ -156,6 +163,9 @@ func downloadWithLimit(ctx context.Context, url, digest, destination string, lim
 			response.Body.Close()
 			return errors.New("Файл превышает лимит 150 МБ")
 		}
+		if report != nil && total > 0 {
+			report(int(offset * 100 / total))
+		}
 		if total > offset {
 			if e := checkFreeSpace(filepath.Dir(destination), uint64(total-offset)); e != nil {
 				response.Body.Close()
@@ -231,6 +241,9 @@ func downloadWithLimit(ctx context.Context, url, digest, destination string, lim
 					done := offset + received
 					rate := float64(received) / time.Since(started).Seconds()
 					if total > 0 {
+						if report != nil {
+							report(int(done * 100 / total))
+						}
 						remaining := total - done
 						if remaining < 0 {
 							remaining = 0
@@ -281,6 +294,9 @@ func downloadWithLimit(ctx context.Context, url, digest, destination string, lim
 			return e
 		}
 		os.Remove(metaFile)
+		if report != nil {
+			report(100)
+		}
 		return nil
 	}
 	return errors.New("Не удалось возобновить загрузку; повтори попытку")
