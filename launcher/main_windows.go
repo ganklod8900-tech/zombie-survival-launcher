@@ -364,8 +364,7 @@ func command(id int) {
 		}
 		persist()
 		startTask("Проверяю и восстанавливаю компоненты лаунчера…", func() (string, string, error) {
-			notice, e := preparePlayClient(rootContext, s)
-			if e != nil {
+			if e := preparePlayClient(rootContext, s); e != nil {
 				return "", "", e
 			}
 			if updateSource.URL != "" {
@@ -373,7 +372,7 @@ func command(id int) {
 					return "", "", e
 				}
 			}
-			return withClientNotice("Клиент и подписанный пакет проверены. Можно играть.", notice), "", nil
+			return "Клиент и подписанный пакет проверены. Можно играть.", "", nil
 		})
 	case clientID:
 		s := settings()
@@ -383,8 +382,8 @@ func command(id int) {
 		}
 		persist()
 		startCancelableTask("Устанавливаю клиент…", func(ctx context.Context) (string, string, error) {
-			notice, e := preparePlayClient(ctx, s)
-			return withClientNotice("Клиент установлен. Можно играть.", notice), "", e
+			e := preparePlayClient(ctx, s)
+			return "Клиент установлен. Можно играть.", "", e
 		})
 	case updateID:
 		if updateSource.URL == "" {

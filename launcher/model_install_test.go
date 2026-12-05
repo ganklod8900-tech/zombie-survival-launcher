@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
@@ -77,7 +78,7 @@ func readGameModels(t *testing.T, game string) map[string][]byte {
 func TestOriginalInfectedModelsRebindInstallRestore(t *testing.T) {
 	game, originals := syntheticGameIMG(t)
 	ctx := context.Background()
-	if installed, err := prepareOptionalSurvivalModels(ctx, game); err != nil || !installed {
+	if err := prepareSurvivalModels(ctx, game); err != nil {
 		t.Fatalf("compatible model set not installed: %v", err)
 	}
 	installed := readGameModels(t, game)
@@ -316,51 +317,126 @@ func TestStockInfectedArchiveIsRepairedWithExistingReceipt(t *testing.T) {
 	}
 }
 
-func TestMissingOptionalModelAllowsLocalAndFriendPlay(t *testing.T) {
-	game, _ := syntheticGameIMG(t)
+func TestMissingModelIsInsertedAndRestoredAcrossDirectorySector(t *testing.T) {
+	game, originals := syntheticGameIMG(t)
 	path := filepath.Join(game, "models", "gta3.img")
-	archive, err := os.ReadFile(path)
+	image, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Simulate a readable IMG in which the base character is stored elsewhere.
-	at := 8 + (len(infectedNames)-1)*32 + 8
-	clear(archive[at : at+24])
-	copy(archive[at:at+24], "otherped.dff")
-	if err = os.WriteFile(path, archive, 0600); err != nil {
+	missing := infectedNames[len(infectedNames)-1]
+	missingAt := 8 + (len(infectedNames)-1)*32 + 8
+	clear(image[missingAt : missingAt+24])
+	copy(image[missingAt:missingAt+24], "otherped.dff")
+	// A directory of 63 entries fits in one sector. One more entry overlaps
+	// the first payload sector, where a live unrelated asset also points.
+	for i := len(infectedNames); i < 63; i++ {
+		at := 8 + i*32
+		copy(image[at:at+8], image[8:16])
+		copy(image[at+8:at+32], fmt.Sprintf("unrelated_%d.dff", i))
+	}
+	le.PutUint32(image[4:8], 63)
+	if err = os.WriteFile(path, image, 0600); err != nil {
 		t.Fatal(err)
 	}
-	for _, own := range []bool{true, false} {
-		hostStarted, connectStarted := false, false
-		err = runPlayFlow(context.Background(), own, playSteps{
-			Client: func(ctx context.Context) error {
-				installed, err := prepareOptionalSurvivalModels(ctx, game)
-				if installed {
-					t.Fatal("an incomplete pack was reported installed")
-				}
-				return err
-			},
-			Host:    func(context.Context) error { hostStarted = true; return nil },
-			Connect: func(context.Context) error { connectStarted = true; return nil },
-		})
-		if err != nil || hostStarted != own || !connectStarted {
-			t.Fatalf("own=%v host=%v connect=%v err=%v", own, hostStarted, connectStarted, err)
+	ctx := context.Background()
+	for i := 0; i < 2; i++ {
+		if err = prepareSurvivalModels(ctx, game); err != nil {
+			t.Fatal(err)
+		}
+		models := readGameModels(t, game)
+		standalone, err := infectedModels.ReadFile("assets/infected/" + missing)
+		if err != nil || !bytes.Equal(models[missing], standalone) {
+			t.Fatal("the missing slot did not receive the actual bundled DFF", err)
 		}
 	}
-	after, err := os.ReadFile(path)
-	if err != nil || !bytes.Equal(archive, after) {
-		t.Fatal("optional fallback changed the original IMG", err)
-	}
-	if _, err = os.Stat(filepath.Join(game, ".zs-models", "receipt.json")); !os.IsNotExist(err) {
-		t.Fatal("fallback created a model installation receipt", err)
-	}
-
-	// A damaged directory must not be mistaken for a compatible fallback.
-	copy(archive[:4], "BAD!")
-	if err = os.WriteFile(path, archive, 0600); err != nil {
+	if err = updateSurvivalModels(ctx, game, true); err != nil {
 		t.Fatal(err)
 	}
-	if installed, err := prepareOptionalSurvivalModels(context.Background(), game); installed || err == nil {
-		t.Fatal("corrupt archive was accepted", err)
+	file, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	header, slots, err := imgEntries(file, func(string) bool { return true }, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if le.Uint32(header[4:8]) != 63 {
+		t.Fatal("restore failed to remove the added model")
+	}
+	if _, exists := slots[missing]; exists {
+		t.Fatal("added slot survived restore")
+	}
+	for name, expected := range originals {
+		if name == missing {
+			name = "otherped.dff"
+		}
+		if got, err := imgRead(file, slots[name]); err != nil || !bytes.Equal(got, expected) {
+			t.Fatalf("%s not preserved: %v", name, err)
+		}
+	}
+	if got, err := imgRead(file, slots["unrelated_62.dff"]); err != nil || !bytes.Equal(got, originals[infectedNames[0]]) {
+		t.Fatal("payload overlapping the grown directory was damaged", err)
+	}
+}
+
+func TestJournalRestoresFirstSectorAfterDirectoryExpansion(t *testing.T) {
+	game, _ := syntheticGameIMG(t)
+	path := filepath.Join(game, "models", "gta3.img")
+	image, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, err := os.OpenFile(path, os.O_RDWR, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	dir := filepath.Join(game, ".zs-models")
+	journal := filepath.Join(dir, "pending.json")
+	const expandedEnd = 2056
+	raw, err := json.Marshal(modelJournal{Header: image[:expandedEnd], Size: int64(len(image))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = atomicWrite(journal, raw); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = file.WriteAt([]byte("OVERLAP!"), 2048); err != nil {
+		t.Fatal(err)
+	}
+	if err = recoverModelJournal(file, journal); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(path); err != nil || !bytes.Equal(got, image) {
+		t.Fatal("journal did not restore first-sector bytes", err)
+	}
+}
+
+func TestInstallsAuthoredPackWhenAllSourceModelsAreMissing(t *testing.T) {
+	game, _ := syntheticGameIMG(t)
+	path := filepath.Join(game, "models", "gta3.img")
+	image, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range infectedNames {
+		at := 8 + 32*i + 8
+		clear(image[at : at+24])
+		copy(image[at:at+24], fmt.Sprintf("source_%d.dff", i))
+	}
+	if err = os.WriteFile(path, image, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err = prepareSurvivalModels(context.Background(), game); err != nil {
+		t.Fatal(err)
+	}
+	installed := readGameModels(t, game)
+	for _, name := range infectedNames {
+		authored, err := infectedModels.ReadFile("assets/infected/" + name)
+		if err != nil || !bytes.Equal(installed[name], authored) {
+			t.Fatalf("%s was not installed from the bundled pack: %v", name, err)
+		}
 	}
 }

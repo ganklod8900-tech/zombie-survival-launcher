@@ -93,6 +93,7 @@ stock TickHordes() {
             Zombie[i]=INVALID_PLAYER_ID;
             continue;
         }
+        if(!InfectedCanAct(i)) continue;
         new target=InfectedVisualTarget(i,x,y,z),noise=HeardNoise(x,y,z),now=gettime();
         if(ZDomain[i]==0 && ClosestHuman(x,y,z,160.0)==INVALID_PLAYER_ID && noise<0) {
             NPC_Destroy(n);Zombie[i]=INVALID_PLAYER_ID;continue;
@@ -133,12 +134,7 @@ stock TickHordes() {
             if(hp<=0.0) DestroyObject(StructureObject[blocked]);
         }
         else if(target!=INVALID_PLAYER_ID && IsPlayerInRangeOfPoint(target,1.7,x,y,z)) {
-            NPC_StopMove(n);
-            NPC_MeleeAttack(n,1000);
-            if(Seconds%2==0) {
-                Hurt(target,InfectedHit(ZKind[i]),true);
-                if(Infection[target]<=0.0 && random(100)<30) Infection[target]=1.0;
-            }
+            StartInfectedSwing(i,target);
         }
         else if(target!=INVALID_PLAYER_ID) {
             InfectedStep(i,x,y,z,ZTrail[i][0],ZTrail[i][1],InfectedMove(ZKind[i]));

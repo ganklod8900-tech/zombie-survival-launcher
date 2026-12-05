@@ -363,13 +363,13 @@ stock RaidNPCStep(slot) {
         return 1;
     }
     if(floatabs(z-300.9)>0.22) NPC_SetPos(n,x,y,300.9);
+    if(!InfectedCanAct(slot)) return 1;
     if(target!=INVALID_PLAYER_ID) {
         GetPlayerPos(target,ZTrail[slot][0],ZTrail[slot][1],ZTrail[slot][2]);
         ZMemoryUntil[slot]=gettime()+5;
     }
     if(target!=INVALID_PLAYER_ID && best<2.9) {
-        NPC_StopMove(n);NPC_MeleeAttack(n,1000);
-        if(Seconds%2==0) Hurt(target,InfectedHit(ZKind[slot]),true);
+        StartInfectedSwing(slot,target);
     }
     else if(ZMemoryUntil[slot]>gettime()) {
         new Float:tx=ZTrail[slot][0],Float:ty=ZTrail[slot][1];
@@ -412,6 +412,7 @@ stock RaidSpawnGuards(site) {
                 ZKind[s]=guard%4;
                 ZCreated[s]=gettime();
                 ZCredited[s]=false;
+                ResetInfectedSenses(s);
                 NPC_Spawn(npc);
                 NPC_SetVirtualWorld(npc,LW_RAID_WORLD+site);
                 NPC_SetSkin(npc,InfectedSkin(ZKind[s],RegionAt(LWRaidEntry[site][0],LWRaidEntry[site][1]),guard));

@@ -37,6 +37,8 @@ stock ScreamInfected(slot,target,Float:x,Float:y,Float:z) {
 }
 
 new ZMemoryUntil[ZCOUNT],ZWanderAt[ZCOUNT];
+new ZStunnedUntil[ZCOUNT],ZSwingReadyAt[ZCOUNT],ZSwingSerial[ZCOUNT];
+new bool:ZStunned[ZCOUNT],bool:ZSwingCooldown[ZCOUNT];
 new Float:ZTrail[ZCOUNT][3];
 
 stock ResetInfectedSenses(slot) {
@@ -45,6 +47,71 @@ stock ResetInfectedSenses(slot) {
     ZMemoryUntil[slot]=0;
     ZWanderAt[slot]=0;
     ZTarget[slot]=INVALID_PLAYER_ID;
+    ZStunned[slot]=false;
+    ZSwingCooldown[slot]=false;
+    ZSwingSerial[slot]++;
+}
+stock InfectedSlot(npcid) {
+    if(!NPC_IsValid(npcid)) return -1;
+    for(new slot;slot<ZCOUNT;slot++) if(Zombie[slot]==npcid) return slot;
+    return -1;
+}
+stock bool:InfectedCanAct(slot) {
+    if(!ZStunned[slot]) return true;
+    if(ZStunnedUntil[slot]-GetTickCount()>0) return false;
+    ZStunned[slot]=false;
+    NPC_ClearAnimations(Zombie[slot]);
+    return true;
+}
+stock StaggerInfected(slot,WEAPON:weaponid) {
+    new n=Zombie[slot],duration=weaponid>=WEAPON_FIST && weaponid<=WEAPON_CANE ? 1050:700;
+    ZStunned[slot]=true;
+    ZStunnedUntil[slot]=GetTickCount()+duration;
+    ZSwingSerial[slot]++;
+    ZSwingCooldown[slot]=false;
+    ZScreamWindup[slot]=0;
+    NPC_StopMeleeAttack(n);
+    NPC_StopMove(n);
+    NPC_ClearAnimations(n);
+    NPC_ApplyAnimation(n,"PED","HIT_front",4.1,false,false,false,false,duration);
+    return 1;
+}
+forward LandInfectedSwing(slot,npcid,serial,target,generation);
+public LandInfectedSwing(slot,npcid,serial,target,generation) {
+    if(Zombie[slot]!=npcid || ZSwingSerial[slot]!=serial || !NPC_IsValid(npcid) || NPC_IsDead(npcid) ||
+        !InfectedCanAct(slot) || !NPC_IsMeleeAttacking(npcid) || Generation[target]!=generation || !Auth[target] || !Spawned[target] || DownUntil[target] ||
+        NPC_GetVirtualWorld(npcid)!=GetPlayerVirtualWorld(target) || NPC_GetInterior(npcid)!=GetPlayerInterior(target)) return 1;
+    new Float:x,Float:y,Float:z;
+    if(!NPC_GetPos(npcid,x,y,z) || !IsPlayerInRangeOfPoint(target,1.9,x,y,z)) return 1;
+    if(Hurt(target,InfectedHit(ZKind[slot]),true) && ZDomain[slot]!=2 && Infection[target]<=0.0 && random(100)<30) Infection[target]=1.0;
+    return 1;
+}
+stock StartInfectedSwing(slot,target) {
+    if(!InfectedCanAct(slot)) return 0;
+    new n=Zombie[slot],now=GetTickCount();
+    NPC_StopMove(n);
+    if(ZSwingCooldown[slot] && ZSwingReadyAt[slot]-now>0) return 0;
+    ZSwingCooldown[slot]=true;
+    ZSwingReadyAt[slot]=now+1900;
+    NPC_MeleeAttack(n,700);
+    SetTimerEx("LandInfectedSwing",440,false,"iiiii",slot,n,++ZSwingSerial[slot],target,Generation[target]);
+    return 1;
+}
+public OnNPCTakeDamage(npcid,issuerid,Float:amount,WEAPON:weaponid,bodypart) {
+    #pragma unused bodypart
+    new slot=InfectedSlot(npcid);
+    if(slot>=0 && !NPC_IsDead(npcid) && issuerid>=0 && issuerid<MAX_PLAYERS && Auth[issuerid] && Spawned[issuerid] && amount>0.0) StaggerInfected(slot,weaponid);
+    return 1;
+}
+public OnNPCGiveDamage(npcid,damagedid,Float:amount,WEAPON:weaponid,bodypart) {
+    #pragma unused amount,weaponid,bodypart
+    // The animation can trigger a native melee report. Only the timed swing
+    // above owns infected damage, so a late report cannot hit after a stagger.
+    if(InfectedSlot(npcid)<0) return 1;
+    if(damagedid>=0 && damagedid<MAX_PLAYERS && Auth[damagedid] && Spawned[damagedid]) {
+        SetPlayerHealth(damagedid,HP[damagedid]);SetPlayerArmour(damagedid,Armour[damagedid]);
+    }
+    return 0;
 }
 stock Float:InfectedSightRange(kind,bool:crouched,bool:night,difficulty) {
     new Float:range=kind==2 ? 40.0:kind==1 ? 36.0:kind==3 ? 25.0:32.0;

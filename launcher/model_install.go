@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -19,24 +20,14 @@ import (
 var infectedModels embed.FS
 var infectedNames = []string{"swmotr3.dff", "wmoprea.dff", "swmotr5.dff", "wmoice.dff", "wmosci.dff", "wmyconb.dff", "cwmofr.dff"}
 
-var errMissingInfectedModels = errors.New("в models/gta3.img отсутствуют исходные модели для замены")
-
-// Model upgrades can be skipped on a readable archive with an incomplete set.
-// A broken directory, failed write, or incomplete transaction is still an error.
-func prepareOptionalSurvivalModels(ctx context.Context, game string) (bool, error) {
+func prepareSurvivalModels(ctx context.Context, game string) error {
 	if err := ctx.Err(); err != nil {
-		return false, err
+		return err
 	}
 	if err := updateSurvivalModels(ctx, game, false); err != nil {
-		if errors.Is(err, errMissingInfectedModels) {
-			return false, ctx.Err()
-		}
-		return false, err
+		return err
 	}
-	if err := verifySurvivalModels(game); err != nil {
-		return false, fmt.Errorf("Не удалось проверить модели заражённых в выбранной GTA: %w", err)
-	}
-	return true, ctx.Err()
+	return verifySurvivalModels(game)
 }
 
 type imgSlot struct {
@@ -50,6 +41,7 @@ type cachedIMGEntry struct {
 }
 
 type modelReceipt struct {
+	Added     map[string]bool                      `json:"added,omitempty"`
 	Original  map[string]string                    `json:"original"`
 	Installed map[string]string                    `json:"installed"`
 	Cached    map[string]map[string]cachedIMGEntry `json:"cached,omitempty"`
@@ -62,15 +54,17 @@ type modelJournal struct {
 }
 
 func modelHash(data []byte) string { sum := sha256.Sum256(data); return hex.EncodeToString(sum[:]) }
-func imgDirectory(file *os.File) ([]byte, map[string]imgSlot, error) {
-	header, slots, err := imgEntries(file, func(name string) bool {
-		for _, wanted := range infectedNames {
-			if name == wanted {
-				return true
-			}
+func infectedModelName(name string) bool {
+	for _, wanted := range infectedNames {
+		if name == wanted {
+			return true
 		}
-		return false
-	}, true)
+	}
+	return false
+}
+
+func imgDirectory(file *os.File) ([]byte, map[string]imgSlot, error) {
+	header, slots, err := imgEntries(file, infectedModelName, true)
 	if err == nil && len(slots) != len(infectedNames) {
 		missing := make([]string, 0, len(infectedNames)-len(slots))
 		for _, name := range infectedNames {
@@ -78,7 +72,7 @@ func imgDirectory(file *os.File) ([]byte, map[string]imgSlot, error) {
 				missing = append(missing, name)
 			}
 		}
-		err = fmt.Errorf("%w: %s", errMissingInfectedModels, strings.Join(missing, ", "))
+		err = fmt.Errorf("В models/gta3.img не найдены записи: %s", strings.Join(missing, ", "))
 	}
 	return header, slots, err
 }
@@ -196,8 +190,24 @@ func reusableIMGEntry(file *os.File, header []byte, fileSize int64, entry cached
 	return err == nil && bytes.Equal(existing, expected)
 }
 
-func applyModelEntries(ctx context.Context, file *os.File, dir string, models map[string][]byte, receipt modelReceipt) (err error) {
-	header, slots, e := imgEntries(file, func(name string) bool { _, ok := models[name]; return ok }, true)
+func applyModelEntries(ctx context.Context, file *os.File, dir string, models map[string][]byte, receipt modelReceipt) error {
+	return applyIMGChanges(ctx, file, dir, models, nil, receipt)
+}
+
+func applyIMGChanges(ctx context.Context, file *os.File, dir string, models map[string][]byte, remove map[string]bool, receipt modelReceipt) (err error) {
+	header, slots, e := imgEntries(file, func(name string) bool { _, want := models[name]; return want }, true)
+	if e != nil {
+		return e
+	}
+	if !imgChangesAllowed(models, slots, receipt.Added) {
+		return errors.New("Неполный комплект записей IMG")
+	}
+	names := make([]string, 0, len(models))
+	for name := range models {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	updated, e := rewriteIMGDirectory(header, names, slots, remove)
 	if e != nil {
 		return e
 	}
@@ -210,7 +220,17 @@ func applyModelEntries(ctx context.Context, file *os.File, dir string, models ma
 	if readErr != nil && !os.IsNotExist(readErr) {
 		return readErr
 	}
-	raw, _ := json.Marshal(modelJournal{Header: header, Size: info.Size(), Receipt: priorReceipt, HadReceipt: readErr == nil})
+	backup := header
+	if len(updated) > len(header) {
+		// A larger directory can use some of the first file's sector. Journal
+		// every overwritten byte, not just the old directory.
+		bytesToSave := min(int64(len(updated)), info.Size())
+		backup = make([]byte, bytesToSave)
+		if _, e = file.ReadAt(backup, 0); e != nil {
+			return e
+		}
+	}
+	raw, _ := json.Marshal(modelJournal{Header: backup, Size: info.Size(), Receipt: priorReceipt, HadReceipt: readErr == nil})
 	if e = atomicWrite(journalPath, raw); e != nil {
 		return e
 	}
@@ -222,16 +242,19 @@ func applyModelEntries(ctx context.Context, file *os.File, dir string, models ma
 			}
 		}
 	}()
-	updated := append([]byte(nil), header...)
 	next := (info.Size() + 2047) / 2048
-	if len(slots) != len(models) {
-		return errors.New("Неполный комплект записей IMG")
+	if len(updated) > len(header) {
+		if e = relocateIMGPrefix(ctx, file, updated, info.Size(), &next); e != nil {
+			return e
+		}
 	}
-	names := make([]string, 0, len(models))
-	for name := range models {
-		names = append(names, name)
+	offsets := make(map[string]int, len(models))
+	for at := 8; at < len(updated); at += 32 {
+		name := strings.ToLower(string(bytes.TrimRight(updated[at+8:at+32], "\x00")))
+		if _, wanted := models[name]; wanted {
+			offsets[name] = at
+		}
 	}
-	sort.Strings(names)
 	if receipt.Cached == nil {
 		receipt.Cached = map[string]map[string]cachedIMGEntry{}
 	}
@@ -245,12 +268,18 @@ func applyModelEntries(ctx context.Context, file *os.File, dir string, models ma
 		if cached == nil {
 			cached = map[string]cachedIMGEntry{}
 		}
-		at := slots[name].at
-		if current, err := imgRead(file, slots[name]); err == nil {
-			cached[modelHash(current)] = cachedIMGEntry{le.Uint32(header[at:]), le.Uint32(header[at+4:])}
+		at := offsets[name]
+		if slot, exists := slots[name]; exists {
+			if current, readErr := imgRead(file, slot); readErr == nil {
+				sector, sizes := le.Uint32(header[slot.at:]), le.Uint32(header[slot.at+4:])
+				if nextSector := le.Uint32(updated[at:]); nextSector != sector {
+					sector = nextSector
+				}
+				cached[modelHash(current)] = cachedIMGEntry{sector, sizes}
+			}
 		}
 		target := cached[targetHash]
-		if !reusableIMGEntry(file, header, info.Size(), target, data) {
+		if !reusableIMGEntry(file, updated, info.Size(), target, data) {
 			count := (len(data) + 2047) / 2048
 			if count < 1 || count > 2048 || next+int64(count) > int64(^uint32(0)) {
 				return errors.New("Модель или текстура слишком велика")
@@ -305,6 +334,75 @@ func applyModelEntries(ctx context.Context, file *os.File, dir string, models ma
 	committed = true
 	return nil
 }
+func imgChangesAllowed(models map[string][]byte, slots map[string]imgSlot, added map[string]bool) bool {
+	for name := range models {
+		if _, exists := slots[name]; !exists && (!added[name] || !infectedModelName(name)) {
+			return false
+		}
+	}
+	return true
+}
+
+func rewriteIMGDirectory(header []byte, names []string, slots map[string]imgSlot, remove map[string]bool) ([]byte, error) {
+	updated := append([]byte(nil), header[:8]...)
+	for at := 8; at < len(header); at += 32 {
+		name := strings.ToLower(string(bytes.TrimRight(header[at+8:at+32], "\x00")))
+		if !remove[name] {
+			updated = append(updated, header[at:at+32]...)
+		}
+	}
+	for _, name := range names {
+		if _, exists := slots[name]; exists {
+			continue
+		}
+		at := len(updated)
+		updated = append(updated, make([]byte, 32)...)
+		copy(updated[at+8:at+32], name)
+	}
+	count := (len(updated) - 8) / 32
+	if count < 1 || count > 40000 {
+		return nil, errors.New("Каталог IMG слишком велик для новых моделей")
+	}
+	le.PutUint32(updated[4:], uint32(count))
+	return updated, nil
+}
+
+// Only existing entries in the sector claimed by a growing directory move.
+func relocateIMGPrefix(ctx context.Context, file *os.File, header []byte, oldSize int64, next *int64) error {
+	relocated := map[cachedIMGEntry]uint32{}
+	for at := 8; at < len(header); at += 32 {
+		sector := le.Uint32(header[at:])
+		sizes := le.Uint32(header[at+4:])
+		if sector == 0 && sizes == 0 {
+			continue
+		} // newly allocated entry
+		start := int64(sector) * 2048
+		if start >= int64(len(header)) {
+			continue
+		}
+		sectors := int64(max(sizes&0xffff, sizes>>16))
+		if start == 0 || sectors == 0 || start+sectors*2048 > oldSize || *next+sectors > int64(^uint32(0)) {
+			return errors.New("Повреждена запись под расширяемым каталогом IMG")
+		}
+		key := cachedIMGEntry{sector, sizes}
+		destination, exists := relocated[key]
+		if !exists {
+			destination = uint32(*next)
+			if _, err := file.Seek(*next*2048, io.SeekStart); err != nil {
+				return err
+			}
+			reader := io.NewSectionReader(file, start, sectors*2048)
+			if _, err := io.Copy(file, contextReader{ctx, reader}); err != nil {
+				return err
+			}
+			*next += sectors
+			relocated[key] = destination
+		}
+		le.PutUint32(header[at:], destination)
+	}
+	return nil
+}
+
 func updateSurvivalModels(ctx context.Context, game string, restore bool) error {
 	img := filepath.Join(game, "models", "gta3.img")
 	dir := filepath.Join(game, ".zs-models")
@@ -342,7 +440,7 @@ func updateSurvivalModels(ctx context.Context, game string, restore bool) error 
 	if e = recoverModelJournal(file, filepath.Join(dir, "pending.json")); e != nil {
 		return e
 	}
-	_, slots, e := imgDirectory(file)
+	_, slots, e := imgEntries(file, infectedModelName, true)
 	if e != nil {
 		return e
 	}
@@ -355,19 +453,38 @@ func updateSurvivalModels(ctx context.Context, game string, restore bool) error 
 	} else if !os.IsNotExist(e) {
 		return e
 	}
+	if receipt.Added == nil {
+		receipt.Added = map[string]bool{}
+	}
+
 	originals := map[string][]byte{}
 	desired := map[string][]byte{}
-	same := true
+	remove := map[string]bool{}
+	changed := false
 	for _, name := range infectedNames {
 		if e = ctx.Err(); e != nil {
 			return e
 		}
-		data, e := imgRead(file, slots[name])
-		if e != nil {
-			return fmt.Errorf("%s: %w", name, e)
+		slot, exists := slots[name]
+		if restore && !exists {
+			continue
 		}
-		if expected := receipt.Installed[name]; expected != "" && modelHash(data) != expected && modelHash(data) != receipt.Original[name] {
-			return fmt.Errorf("%s изменён другим модом после установки ZS; сохранены обе версии, автоматическая замена остановлена", name)
+		var data []byte
+		if exists {
+			data, e = imgRead(file, slot)
+			if e != nil {
+				return fmt.Errorf("%s: %w", name, e)
+			}
+			if expected := receipt.Installed[name]; expected != "" && modelHash(data) != expected && modelHash(data) != receipt.Original[name] {
+				return fmt.Errorf("%s изменён другим модом после установки ZS; автоматическая замена остановлена", name)
+			}
+		}
+		if restore && receipt.Added[name] {
+			remove[name] = true
+			delete(receipt.Added, name)
+			delete(receipt.Installed, name)
+			changed = true
+			continue
 		}
 		originalPath := filepath.Join(dir, "original", name)
 		if e = noLinkedParents(game, originalPath); e != nil {
@@ -381,10 +498,8 @@ func updateSurvivalModels(ctx context.Context, game string, restore bool) error 
 			if modelHash(originals[name]) != expected {
 				return errors.New("Повреждена резервная модель " + name)
 			}
-		} else {
+		} else if exists && !receipt.Added[name] {
 			if restore {
-				// Receipt may already contain only the independent texture pack.
-				desired[name] = data
 				continue
 			}
 			if _, e = os.Lstat(originalPath); !os.IsNotExist(e) {
@@ -397,43 +512,50 @@ func updateSurvivalModels(ctx context.Context, game string, restore bool) error 
 			receipt.Original[name] = modelHash(data)
 		}
 		if restore {
+			if originals[name] == nil {
+				continue
+			}
 			desired[name] = originals[name]
 		} else {
-			authored, e := infectedModels.ReadFile("assets/infected/" + name)
-			if e != nil {
-				return e
+			authored, readErr := infectedModels.ReadFile("assets/infected/" + name)
+			if readErr != nil {
+				return readErr
 			}
-			desired[name], e = bindPedModel(originals[name], authored)
-			if e != nil {
-				return fmt.Errorf("%s: %w", name, e)
+			if originals[name] != nil {
+				desired[name], e = bindPedModel(originals[name], authored)
+				if e != nil {
+					return fmt.Errorf("%s: %w", name, e)
+				}
+			} else {
+				// Full authored DFF, including its pedestrian rig and vertex colors.
+				desired[name] = authored
+			}
+			if !exists {
+				receipt.Added[name] = true
 			}
 		}
-		if !bytes.Equal(desired[name], data) {
-			same = false
-		}
+		changed = changed || !bytes.Equal(desired[name], data)
 	}
-	if same {
+	if !changed {
 		return nil
 	}
-	// Finish validating all models before writing any source-game entry.
-	for _, name := range infectedNames {
-		if restore && receipt.Original[name] == "" {
-			continue
-		}
-		originalPath := filepath.Join(dir, "original", name)
-		if _, e := os.Stat(originalPath); os.IsNotExist(e) {
-			if e = atomicWrite(originalPath, originals[name]); e != nil {
-				return e
+	// Validate all entries and their backups before writing to the archive.
+	for name, data := range desired {
+		if original := originals[name]; original != nil {
+			originalPath := filepath.Join(dir, "original", name)
+			if _, e = os.Stat(originalPath); os.IsNotExist(e) {
+				if e = atomicWrite(originalPath, original); e != nil {
+					return e
+				}
 			}
 		}
-		receipt.Installed[name] = modelHash(desired[name])
-	}
-	if restore {
-		for _, name := range infectedNames {
+		if restore {
 			delete(receipt.Installed, name)
+		} else {
+			receipt.Installed[name] = modelHash(data)
 		}
 	}
-	return applyModelEntries(ctx, file, dir, desired, receipt)
+	return applyIMGChanges(ctx, file, dir, desired, remove, receipt)
 }
 
 // Verify the entries GTA will actually read from the selected installation.

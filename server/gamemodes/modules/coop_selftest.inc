@@ -65,6 +65,23 @@ stock HordeSelfTest() {
     EmitNoise(42,1500.0,-1400.0,13.5,170.0,30);TickHordes();TickHordes();
     new count,attracted;for(new i;i<ZCOUNT;i++) if(NPC_IsValid(Zombie[i])) {count++;if(ZTarget[i]==-2) attracted++;}
     Test(count==3 && attracted==3,"native noise burst respects NPC cap and targets sound");
+    for(new s;s<ZCOUNT;s++) if(NPC_IsValid(Zombie[s])) {
+        new z=Zombie[s],serial;
+        NPC_SetPos(z,1500.5,-1400.0,13.5);
+        NPC_SetHealth(proxy,100.0);HP[proxy]=100.0;Armour[proxy]=0.0;
+        Test(StartInfectedSwing(s,proxy)==1,"infected winds up before scripted damage");
+        serial=ZSwingSerial[s];
+        OnNPCTakeDamage(z,proxy,6.0,WEAPON_FIST,3);
+        LandInfectedSwing(s,z,serial,proxy,Generation[proxy]);
+        Test(!InfectedCanAct(s) && !NPC_IsMeleeAttacking(z) && !StartInfectedSwing(s,proxy) && HP[proxy]==100.0,
+            "a real NPC stagger cancels queued melee damage and blocks new swings");
+        Test(!OnNPCGiveDamage(z,proxy,9.0,WEAPON_FIST,3) && HP[proxy]==100.0,"late native melee reports cannot damage a stunned player target");
+        ZStunnedUntil[s]=GetTickCount()-1;
+        Test(InfectedCanAct(s) && StartInfectedSwing(s,proxy),"infected can attack again when stagger expires");
+        LandInfectedSwing(s,z,ZSwingSerial[s],proxy,Generation[proxy]);
+        Test(HP[proxy]<100.0,"a completed swing still deals scripted damage");
+        break;
+    }
     for(new i;i<ZCOUNT;i++) if(NPC_IsValid(Zombie[i])) {NPC_Destroy(Zombie[i]);Zombie[i]=INVALID_PLAYER_ID;}
     Auth[proxy]=false;Spawned[proxy]=false;NPC_Destroy(proxy);ZombieLimit=limit;Seconds=seconds;for(new i;i<NOISE_SLOTS;i++) NoiseUntil[i]=0;return 1;
 }

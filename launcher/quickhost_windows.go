@@ -41,71 +41,51 @@ func showCredentials(root string, c LocalCredential) {
 	post(result{Credentials: "Ник: " + c.Nickname + "\r\nЛичный токен (ввести в игре): " + c.Token + "\r\nПароль сервера (в лаунчере): " + password})
 }
 
-const modelFallbackNotice = "Архив GTA оставлен как есть: исходные записи для новых моделей отсутствуют."
-
-func preparePlayClient(ctx context.Context, s Settings) (string, error) {
+func preparePlayClient(ctx context.Context, s Settings) error {
 	post(result{Stage: 1, Text: "Проверяем клиент, файлы игры и обновления…"})
 	if e := download(ctx, clientURL, clientSHA, clientFile, func(m string) { post(result{Text: m}) }); e != nil {
-		return "", e
+		return e
 	}
 	if e := ensureHostPrerequisites(ctx, s); e != nil {
-		return "", e
+		return e
 	}
 	if e := ensureDirectX(ctx, s); e != nil {
-		return "", e
+		return e
 	}
 	if gameProcessRunning() {
-		return "", fmt.Errorf("Закрой GTA перед установкой или восстановлением клиента, затем нажми «Играть»")
+		return fmt.Errorf("Закрой GTA перед установкой или восстановлением клиента, затем нажми «Играть»")
 	}
 	if e := ensureNativeClient(ctx, s, os.Getenv("LOCALAPPDATA"), cacheRoot(s, appDir), func(m string) { post(result{Text: m}) }); e != nil {
-		return "", e
+		return e
 	}
 	if e := installHotkeyClient(ctx, s.Game); e != nil {
-		return "", e
+		return e
 	}
 
-	notice := ""
 	if !s.ClassicModels {
-		post(result{Text: "Проверяем модели заражённых…"})
-		installed, e := prepareOptionalSurvivalModels(ctx, s.Game)
-		if e != nil {
-			return "", e
+		post(result{Text: "Устанавливаем модели заражённых…"})
+		if e := prepareSurvivalModels(ctx, s.Game); e != nil {
+			return e
 		}
-		if installed {
-			post(result{Text: "Модели заражённых проверены: 7 из 7 в архиве выбранной GTA."})
-		} else {
-			notice = modelFallbackNotice
-			recordDiagnostic("infected_models_missing")
-			post(result{Text: notice})
-		}
+		post(result{Text: "Модели заражённых установлены и проверены: 7 из 7."})
 	}
-	// The material installer also edits gta3.img. Keep that archive intact for
-	// this run if its model layout did not match our add-on.
-	if notice == "" {
-		stockMaterials := s.Graphics.StockMaterials || s.Graphics.Preset == 3
-		if e := updateWorldMaterials(ctx, s.Game, stockMaterials); e != nil {
-			recordDiagnostic("materials_" + diagnosticCode(e))
-			post(result{Text: "Сохраняю текущие материалы GTA. " + e.Error()})
-		} else if !stockMaterials {
-			n, e := verifyWorldMaterials(s.Game)
-			if e != nil || n == 0 {
-				recordDiagnostic("materials_unverified")
-				post(result{Text: "Проверка материалов не нашла готового комплекта в архиве выбранной GTA."})
-			} else {
-				post(result{Text: fmt.Sprintf("Материалы проверены в выбранной GTA: %d словарей текстур.", n)})
-			}
+	stockMaterials := s.Graphics.StockMaterials || s.Graphics.Preset == 3
+	if e := updateWorldMaterials(ctx, s.Game, stockMaterials); e != nil {
+		recordDiagnostic("materials_" + diagnosticCode(e))
+		post(result{Text: "Сохраняю текущие материалы GTA. " + e.Error()})
+	} else if !stockMaterials {
+		n, e := verifyWorldMaterials(s.Game)
+		if e != nil || n == 0 {
+			recordDiagnostic("materials_unverified")
+			post(result{Text: "Проверка материалов не нашла готового комплекта в архиве выбранной GTA."})
+		} else {
+			post(result{Text: fmt.Sprintf("Материалы проверены в выбранной GTA: %d словарей текстур.", n)})
 		}
 	}
 	if e := applyGraphicsAtmosphere(s.Game, s.Graphics); e != nil {
 		post(result{Text: "Использую исходную цветокоррекцию. " + e.Error()})
 	}
-	return notice, ctx.Err()
-}
-func withClientNotice(message, notice string) string {
-	if notice == "" {
-		return message
-	}
-	return message + "\r\n" + notice
+	return ctx.Err()
 }
 func quickHost() { playSelected(true) }
 func playSelected(own bool) {
@@ -176,13 +156,8 @@ func playSelected(own bool) {
 				return "", "", err
 			}
 		}
-		var clientNotice string
 		e := runPlayFlow(ctx, own, playSteps{
-			Client: func(ctx context.Context) error {
-				var err error
-				clientNotice, err = preparePlayClient(ctx, s)
-				return err
-			},
+			Client: func(ctx context.Context) error { return preparePlayClient(ctx, s) },
 			Host: func(ctx context.Context) error {
 				post(result{Stage: 2, Text: "Подготавливаем мир и проверяем сохранение…"})
 				if e := ensureVerifiedWorld(ctx, worldChecks{
@@ -274,7 +249,7 @@ func playSelected(own bool) {
 		if token != "" {
 			message = "В окне входа GTA нажми Ctrl+V и Enter. Личный токен уже в буфере обмена."
 		}
-		return withClientNotice(message, clientNotice), "", e
+		return message, "", e
 	})
 }
 
